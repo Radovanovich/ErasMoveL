@@ -11,6 +11,9 @@
         "supportEmail": "ridvandemir.rd@gmail.com",
         "authorizedRedirectUris": [
           "https://erasmovel.firebaseapp.com/__/auth/handler",
+          "https://erasmovel.vercel.app",
+          "https://erasmovel-ridvandemirrd-3815.vercel.app",
+          "https://erasmovel-git-main-ridvandemirrd-3815.vercel.app",
           "http://localhost:3000"
         ]
       }
