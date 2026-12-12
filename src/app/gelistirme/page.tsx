@@ -1,21 +1,34 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
+  CheckCircle2,
   CheckSquare,
   Clock,
   FileCheck2,
   History,
   MessageSquarePlus,
   Plus,
+  RefreshCw,
   Save,
+  ShieldAlert,
+  Sparkles,
+  ThumbsDown,
+  ThumbsUp,
+  TrendingUp,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
 import { runConsistencyChecks } from "@/lib/erasmus/consistency";
+import type { ProjectReviewResult } from "@/app/api/ai/review-project/route";
 
-type WorkspaceTab = "canvas" | "tasks_calendar" | "versions_approvals";
+type WorkspaceTab =
+  | "canvas"
+  | "ai_review"
+  | "tasks_calendar"
+  | "versions_approvals";
 
 export default function CoDevelopmentPage() {
   const {
@@ -43,6 +56,46 @@ export default function CoDevelopmentPage() {
   const [newTaskAssignee, setNewTaskAssignee] = useState("");
   const [newTaskCountry, setNewTaskCountry] = useState("TR");
   const [newTaskDue, setNewTaskDue] = useState("Şubat 2027");
+
+  // Yapay Zekâ Proje İnceleme Durumu
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reviewResult, setReviewResult] = useState<ProjectReviewResult | null>(
+    null
+  );
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("completed") === "1") {
+        setActiveTab("ai_review");
+      }
+    }
+  }, []);
+
+  const handleRunAiReview = async () => {
+    setReviewLoading(true);
+    setReviewError(null);
+    try {
+      const res = await fetch("/api/ai/review-project", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ draft }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setReviewError(
+          data.messageTr || "Proje incelemesi şu anda tamamlanamadı."
+        );
+        return;
+      }
+      setReviewResult(data as ProjectReviewResult);
+    } catch {
+      setReviewError("İnceleme servisine bağlanılamadı.");
+    } finally {
+      setReviewLoading(false);
+    }
+  };
 
   const checks = useMemo(() => runConsistencyChecks(draft), [draft]);
   const okChecks = checks.filter((c) => c.severity === "ok").length;
@@ -226,6 +279,18 @@ export default function CoDevelopmentPage() {
               </button>
               <button
                 type="button"
+                onClick={() => setActiveTab("ai_review")}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 font-label text-label-md transition-colors ${
+                  activeTab === "ai_review"
+                    ? "border-light-secondary text-light-secondary"
+                    : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
+                }`}
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>Proje İnceleme &amp; Strateji</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveTab("tasks_calendar")}
                 className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 font-label text-label-md transition-colors ${
                   activeTab === "tasks_calendar"
@@ -320,7 +385,232 @@ export default function CoDevelopmentPage() {
               </div>
             )}
 
-            {/* SEKME 2: GÖREVLER VE SON TARİHLER */}
+            {/* SEKME 2: YAPAY ZEKÂ PROJE İNCELEME & KABUL/RET STRATEJİSİ */}
+            {activeTab === "ai_review" && (
+              <div className="p-gutter-md sm:p-gutter-lg flex flex-col gap-5">
+                <div className="p-4 rounded-sm bg-light-surface-container-low border border-light-primary-container flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex flex-col gap-1">
+                    <span className="font-mono text-[11px] text-light-primary font-bold uppercase">
+                      Kabul &amp; Ret Kalıplarına Dayalı Uzman Değerlendirme
+                    </span>
+                    <h2 className="font-headline text-title-lg text-light-on-surface">
+                      Yapay Zekâ Destekli Proje İnceleme
+                    </h2>
+                    <p className="text-body-sm text-light-on-surface-variant">
+                      Projenizi geçmişte kabul edilen ve reddedilen Erasmus+ başvurularının değerlendirme stratejileriyle karşılaştırın; artıları, eksikleri ve tahmini hazırlık yüzdesini görün.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={reviewLoading}
+                    onClick={handleRunAiReview}
+                    className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-md transition-colors disabled:opacity-60"
+                  >
+                    {reviewLoading ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        <span>İnceleniyor...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-4 h-4" />
+                        <span>
+                          {reviewResult ? "Yeniden İncele" : "Projeyi İncele"}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {reviewError && (
+                  <div className="p-3 rounded-sm bg-red-50 border border-light-error text-red-950 text-body-sm flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>{reviewError}</span>
+                  </div>
+                )}
+
+                {!reviewResult && !reviewLoading && (
+                  <div className="p-6 rounded-sm border border-dashed border-light-outline-variant bg-light-surface-container-low/40 text-center flex flex-col items-center gap-2">
+                    <TrendingUp className="w-7 h-7 text-light-primary" />
+                    <p className="font-headline text-title-md text-light-on-surface">
+                      İnceleme raporu henüz oluşturulmadı
+                    </p>
+                    <p className="text-body-sm text-light-on-surface-variant max-w-lg">
+                      Yukarıdaki <strong>&ldquo;Projeyi İncele&rdquo;</strong> düğmesine tıkladığınızda yapay zekâ, projenizin {draft.actionCode} ölçütlerine uyumunu, güçlü ve zayıf yönlerini ve kabul/ret strateji analizini hazırlar.
+                    </p>
+                  </div>
+                )}
+
+                {reviewResult && (
+                  <div className="flex flex-col gap-5">
+                    {/* Tahmini Kabul / Hazırlık Yüzdesi & Özet */}
+                    <div className="p-4 rounded-sm bg-light-surface-container-lowest border-2 border-light-primary-container grid grid-cols-1 md:grid-cols-[200px_1fr] gap-4 items-center">
+                      <div className="flex flex-col items-center justify-center p-3 rounded-sm bg-light-surface-container-low border border-light-outline-variant text-center">
+                        <span className="font-mono text-[11px] uppercase text-light-on-surface-variant">
+                          Tahmini Kabul Uyumu
+                        </span>
+                        <span
+                          className={`font-headline text-4xl font-bold mt-1 ${
+                            reviewResult.estimatedAcceptancePct >= 75
+                              ? "text-green-700"
+                              : reviewResult.estimatedAcceptancePct >= 55
+                              ? "text-light-primary"
+                              : "text-light-error"
+                          }`}
+                        >
+                          %{reviewResult.estimatedAcceptancePct}
+                        </span>
+                        <span className="font-label text-label-sm text-light-on-surface mt-1">
+                          {reviewResult.verdictLabelTr}
+                        </span>
+                        <span className="font-mono text-[10px] text-light-on-surface-variant mt-1">
+                          {reviewResult.mode === "gemini_live"
+                            ? "Gemini Canlı Analiz"
+                            : "Kural Tabanlı Analiz"}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col gap-3">
+                        <p className="text-body-md text-light-on-surface">
+                          {reviewResult.summaryTr}
+                        </p>
+                        {/* 100 Puanlık Ölçüt Dağılımı */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {reviewResult.criterionBreakdown.map((item, i) => {
+                            const pct = Math.min(
+                              100,
+                              Math.round(
+                                (item.estimatedPoints /
+                                  Math.max(1, item.maxPoints)) *
+                                  100
+                              )
+                            );
+                            return (
+                              <div
+                                key={i}
+                                className="p-2.5 rounded-sm bg-light-surface-container-low/70 border border-light-outline-variant flex flex-col gap-1"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-label text-label-sm text-light-on-surface">
+                                    {item.criterionTr}
+                                  </span>
+                                  <span className="font-mono text-mono-sm font-bold text-light-primary shrink-0">
+                                    {item.estimatedPoints}/{item.maxPoints}
+                                  </span>
+                                </div>
+                                <div className="w-full h-1.5 rounded-full bg-light-surface-container overflow-hidden">
+                                  <div
+                                    className="h-full bg-light-primary rounded-full"
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                                <span className="text-[11px] text-light-on-surface-variant">
+                                  {item.commentTr}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Artılar & Eksikler */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="p-4 rounded-sm bg-green-50/60 border border-green-700/30 flex flex-col gap-2.5">
+                        <div className="flex items-center gap-2 text-green-900">
+                          <ThumbsUp className="w-4 h-4 shrink-0" />
+                          <h3 className="font-headline text-title-md">
+                            Artılar (Güçlü Yönler)
+                          </h3>
+                        </div>
+                        <ul className="flex flex-col gap-2 text-body-sm text-green-950">
+                          {reviewResult.pros.map((pro, idx) => (
+                            <li key={idx} className="flex items-start gap-2">
+                              <CheckCircle2 className="w-4 h-4 text-green-700 shrink-0 mt-0.5" />
+                              <span>{pro}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="p-4 rounded-sm bg-amber-50/70 border border-amber-600/40 flex flex-col gap-2.5">
+                        <div className="flex items-center gap-2 text-amber-950">
+                          <ThumbsDown className="w-4 h-4 shrink-0" />
+                          <h3 className="font-headline text-title-md">
+                            Eksikler &amp; Ret Riskleri
+                          </h3>
+                        </div>
+                        <ul className="flex flex-col gap-2 text-body-sm text-amber-950">
+                          {reviewResult.cons.map((con, idx) => (
+                            <li key={idx} className="flex items-start gap-2">
+                              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                              <span>{con}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+
+                    {/* Kabul Edilen vs Reddedilen Projeler Analiz Stratejisi */}
+                    <div className="flex flex-col gap-2.5">
+                      <h3 className="font-headline text-title-md text-light-on-surface">
+                        Kabul Edilen ve Reddedilen Projelerden Çıkarılan Strateji
+                      </h3>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        {reviewResult.acceptedVsRejectedStrategy.map(
+                          (st, idx) => (
+                            <div
+                              key={idx}
+                              className="p-3.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-2 text-body-sm"
+                            >
+                              <span className="font-headline text-label-lg text-light-primary">
+                                {st.patternTr}
+                              </span>
+                              <div className="text-[12px] text-green-900">
+                                <strong>Kabul Edilenler:</strong>{" "}
+                                {st.acceptedPracticeTr}
+                              </div>
+                              <div className="text-[12px] text-amber-950">
+                                <strong>Reddedilenler:</strong>{" "}
+                                {st.rejectedPitfallTr}
+                              </div>
+                              <div className="pt-2 mt-auto border-t border-light-outline-variant text-[12px] text-light-on-surface">
+                                <strong className="text-light-secondary">
+                                  Bu Proje İçin Öneri:
+                                </strong>{" "}
+                                {st.actionForThisProjectTr}
+                              </div>
+                            </div>
+                          )
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Öncelikli Düzeltme Adımları */}
+                    {reviewResult.priorityFixes.length > 0 && (
+                      <div className="p-4 rounded-sm bg-light-surface-container-lowest border border-light-primary-container flex flex-col gap-2">
+                        <h3 className="font-headline text-title-md text-light-on-surface">
+                          Başvuru Öncesi Öncelikli Düzeltme Adımları
+                        </h3>
+                        <ol className="list-decimal list-inside flex flex-col gap-1.5 text-body-sm text-light-on-surface">
+                          {reviewResult.priorityFixes.map((fix, idx) => (
+                            <li key={idx}>{fix}</li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+
+                    {/* Şeffaflık Notu */}
+                    <div className="p-3 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex items-start gap-2 text-[12px] text-light-on-surface-variant">
+                      <ShieldAlert className="w-4 h-4 text-light-secondary shrink-0 mt-0.5" />
+                      <span>{reviewResult.disclaimerTr}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* SEKME 3: GÖREVLER VE SON TARİHLER */}
             {activeTab === "tasks_calendar" && (
               <div className="p-gutter-md sm:p-gutter-lg flex flex-col gap-4">
                 <div className="flex flex-col divide-y divide-light-outline-variant border border-light-outline-variant rounded-sm">

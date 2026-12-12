@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
@@ -9,14 +10,20 @@ import {
   BookOpen,
   Calendar,
   CheckCircle2,
+  ChevronDown,
   Download,
   ExternalLink,
   FileText,
+  Lock,
+  PencilLine,
   Plus,
   ShieldAlert,
   Sparkles,
   Trash2,
+  Unlock,
+  UserPlus,
   Users,
+  X,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { MiniEuropeMapCard } from "@/components/map/MiniEuropeMapCard";
@@ -51,6 +58,7 @@ const STEPS: { id: StudioStep; num: string; label: string }[] = [
 ];
 
 export default function ProjectStudioPage() {
+  const router = useRouter();
   const {
     draft,
     updateDraft,
@@ -62,10 +70,55 @@ export default function ProjectStudioPage() {
   } = useErasMoveL();
 
   const [activeStep, setActiveStep] = useState<StudioStep>("action_framework");
+  const [customTopicUnlocked, setCustomTopicUnlocked] = useState(false);
   const [aiIdeaInput, setAiIdeaInput] = useState("");
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiHelperMessage, setAiHelperMessage] = useState<string | null>(null);
   const [exportSuccessNote, setExportSuccessNote] = useState<string | null>(null);
+  const [projectFinished, setProjectFinished] = useState(false);
+
+  // Katılımcı Ekle kartı yerel durumu
+  const [participants, setParticipants] = useState<
+    { id: string; name: string; country: string; role: string; color: string }[]
+  >([
+    { id: "pt-1", name: "Elif Yılmaz", country: "TR", role: "Öğretmen", color: "bg-light-primary" },
+    { id: "pt-2", name: "Marco Rossi", country: "IT", role: "Öğretmen", color: "bg-light-secondary" },
+    { id: "pt-3", name: "Sofia García", country: "ES", role: "Öğretmen", color: "bg-light-tertiary" },
+    { id: "pt-4", name: "Piotr Kowalski", country: "PL", role: "Öğretmen", color: "bg-purple-700" },
+  ]);
+  const [showParticipantList, setShowParticipantList] = useState(false);
+  const [newParticipantName, setNewParticipantName] = useState("");
+  const [newParticipantCountry, setNewParticipantCountry] = useState("TR");
+  const [newParticipantRole, setNewParticipantRole] = useState("Öğretmen");
+
+  const handleAddParticipant = () => {
+    const trimmed = newParticipantName.trim();
+    if (!trimmed) return;
+    const colors = ["bg-light-primary", "bg-light-secondary", "bg-light-tertiary", "bg-purple-700"];
+    setParticipants((prev) => [
+      ...prev,
+      {
+        id: `pt-${Date.now()}`,
+        name: trimmed,
+        country: newParticipantCountry,
+        role: newParticipantRole,
+        color: colors[prev.length % colors.length],
+      },
+    ]);
+    setNewParticipantName("");
+  };
+
+  const handleRemoveParticipant = (id: string) => {
+    setParticipants((prev) => prev.filter((p) => p.id !== id));
+  };
+
+  const canAddToDevelopment = activeStep === "consistency_export" && projectFinished;
+
+  const handlePromoteToDevelopment = () => {
+    if (!canAddToDevelopment) return;
+    saveVersionSnapshot("Proje tamamlandı ve Geliştirme Alanına eklendi");
+    router.push("/gelistirme?from=studio&completed=1");
+  };
 
   // Yeni ortak ekleme yerel alanları
   const [newPartnerName, setNewPartnerName] = useState("");
@@ -113,7 +166,10 @@ export default function ProjectStudioPage() {
           callYear: draft.callYear,
           priorityTheme: draft.priorityTheme,
           targetAgeGroup: draft.targetAgeGroup,
-          ideaPrompt: aiIdeaInput || draft.title,
+          ideaPrompt:
+            customTopicUnlocked && aiIdeaInput.trim()
+              ? aiIdeaInput.trim()
+              : draft.title,
           institutionName: profile.institutionName,
           countryIso2: profile.countryIso2,
         }),
@@ -700,46 +756,223 @@ ${draft.workPackages
                   </label>
                 </div>
 
-                {/* Yapay Zekâ ile Erasmus+ Proje Taslağı Üretici (Doğrulanmış Çağrı Bağlamlı) */}
-                <div className="p-3.5 rounded-sm bg-light-surface-container border-2 border-light-primary flex flex-col gap-2.5">
+                {/* Katılımcı Ekle Kartı */}
+                <div className="p-4 rounded-sm bg-light-surface-container-lowest border border-light-primary-container flex flex-col gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-headline text-title-md text-light-primary">
-                      <Sparkles className="w-4 h-4" />
-                      <span>Yapay Zekâ ile {draft.actionCode} Proje Taslağı Üret</span>
-                    </span>
-                    <span className="font-mono text-[11px] px-2 py-0.5 rounded-sm bg-light-surface-container-lowest border border-light-primary/40 text-light-on-surface">
-                      Kaynak: {spec.sourceMeta.verificationState === "verified" ? "2026 Doğrulanmış Rehber" : "Doğrulanmalı"}
-                    </span>
+                    <div className="inline-flex items-center gap-2">
+                      <UserPlus className="w-4 h-4 text-light-primary" />
+                      <span className="font-headline text-title-md text-light-on-surface">
+                        Katılımcı Ekle
+                      </span>
+                      <span className="px-2 py-0.5 rounded-sm bg-light-primary/10 text-light-primary font-mono text-mono-sm font-bold">
+                        {participants.length}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowParticipantList((v) => !v)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-sm border border-light-outline-variant bg-light-surface-container-low hover:border-light-primary font-label text-label-sm text-light-on-surface transition-colors"
+                    >
+                      <span>Katılımcı Listesi</span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 transition-transform ${
+                          showParticipantList ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
                   </div>
-                  <p className="text-body-sm text-light-on-surface-variant">
-                    Proje fikrinizi birkaç cümleyle yazın; sistem yalnızca doğrulanmış {draft.callYear} Program Rehberi kurallarına göre özet, ihtiyaç analizi, hedefler, iş paketleri ve bütçe gerekçesini üretsin.
-                  </p>
+
+                  {/* Katılımcı Çipleri */}
+                  <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-light-outline-variant">
+                    {participants.map((pt) => {
+                      const initials = pt.name
+                        .split(" ")
+                        .map((w) => w[0])
+                        .join("")
+                        .slice(0, 2)
+                        .toUpperCase();
+                      return (
+                        <span
+                          key={pt.id}
+                          className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-sm border border-light-primary-container bg-light-surface-container-low text-body-sm text-light-on-surface"
+                        >
+                          <span
+                            className={`w-6 h-6 rounded-full ${pt.color} text-white font-mono text-[11px] font-bold inline-flex items-center justify-center shrink-0`}
+                          >
+                            {initials}
+                          </span>
+                          <span className="font-label text-label-sm">
+                            {pt.name} ({pt.country})
+                          </span>
+                          {showParticipantList && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveParticipant(pt.id)}
+                              aria-label={`${pt.name} katılımcısını kaldır`}
+                              className="text-light-on-surface-variant hover:text-light-error"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+
+                  {/* Hızlı Katılımcı Ekleme Satırı */}
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input
                       type="text"
-                      value={aiIdeaInput}
-                      onChange={(e) => setAiIdeaInput(e.target.value)}
-                      placeholder="Örn. Lise öğrencileriyle akıllı geri dönüşüm ve iklim veri okuryazarlığı atölyeleri..."
-                      className="flex-1 px-3 py-2 rounded-sm border border-light-primary-container bg-light-surface-container-lowest text-body-sm"
+                      value={newParticipantName}
+                      onChange={(e) => setNewParticipantName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddParticipant();
+                        }
+                      }}
+                      placeholder="Katılımcı adı ve soyadı..."
+                      className="flex-1 px-3 py-2 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm focus:border-light-primary outline-none"
                     />
+                    <select
+                      aria-label="Katılımcı Ülkesi"
+                      value={newParticipantCountry}
+                      onChange={(e) => setNewParticipantCountry(e.target.value)}
+                      className="px-3 py-2 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm"
+                    >
+                      {ERASMUS_COUNTRIES.slice(0, 33).map((c) => (
+                        <option key={c.iso2} value={c.iso2}>
+                          {c.iso2}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Katılımcı Rolü"
+                      value={newParticipantRole}
+                      onChange={(e) => setNewParticipantRole(e.target.value)}
+                      className="px-3 py-2 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm"
+                    >
+                      <option value="Öğretmen">Öğretmen</option>
+                      <option value="Öğrenci">Öğrenci</option>
+                      <option value="Koordinatör">Koordinatör</option>
+                      <option value="Yönetici">Yönetici</option>
+                      <option value="Gençlik Çalışanı">Gençlik Çalışanı</option>
+                    </select>
                     <button
                       type="button"
-                      disabled={aiGenerating}
-                      onClick={handleGenerateProjectWithAi}
-                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-md shrink-0 disabled:opacity-60"
+                      onClick={handleAddParticipant}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-md shrink-0 transition-colors"
                     >
-                      <Sparkles className="w-4 h-4" />
-                      <span>
-                        {aiGenerating ? "Taslak Üretiliyor..." : "Yapay Zekâ ile Oluştur"}
-                      </span>
+                      <Plus className="w-4 h-4" />
+                      <span>Ekle</span>
                     </button>
                   </div>
-                  {aiHelperMessage && (
-                    <div className="p-2.5 rounded-sm bg-light-surface-container-lowest border border-light-primary/50 text-body-sm text-light-on-surface">
-                      {aiHelperMessage}
-                    </div>
-                  )}
                 </div>
+
+                {/* Konuyu Ben Belirleyeceğim (Kilitlenebilir Anahtar Kartı) */}
+                <div className="p-4 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-start gap-2">
+                      <PencilLine className="w-4 h-4 text-light-primary mt-1 shrink-0" />
+                      <div>
+                        <h3 className="font-headline text-title-md text-light-on-surface">
+                          Konuyu Ben Belirleyeceğim
+                        </h3>
+                        <p className="text-body-sm text-light-on-surface-variant">
+                          Seçilmezse bu alan pasif kalır ve konuyu yapay zeka belirler.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-sm font-mono text-[11px] font-bold border ${
+                          customTopicUnlocked
+                            ? "bg-light-primary/10 text-light-primary border-light-primary/40"
+                            : "bg-light-surface-container-low text-light-on-surface-variant border-light-outline-variant"
+                        }`}
+                      >
+                        {customTopicUnlocked ? (
+                          <>
+                            <Unlock className="w-3 h-3" />
+                            <span>AÇIK</span>
+                          </>
+                        ) : (
+                          <>
+                            <Lock className="w-3 h-3" />
+                            <span>KİLİTLİ</span>
+                          </>
+                        )}
+                      </span>
+
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={customTopicUnlocked}
+                        onClick={() => setCustomTopicUnlocked((v) => !v)}
+                        className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low hover:border-light-primary transition-colors"
+                      >
+                        <span
+                          className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                            customTopicUnlocked
+                              ? "bg-light-primary"
+                              : "bg-light-outline-variant"
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                              customTopicUnlocked ? "translate-x-4" : "translate-x-1"
+                            }`}
+                          />
+                        </span>
+                        <span className="font-label text-label-sm text-light-on-surface">
+                          {customTopicUnlocked
+                            ? "Konuyu Ben Yazacağım"
+                            : "Yapay Zeka Üretecek"}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <label className="flex flex-col gap-1.5">
+                    <span className="font-label text-label-sm text-light-on-surface">
+                      Özel Proje Konusu &amp; Fikrim
+                    </span>
+                    <textarea
+                      rows={3}
+                      disabled={!customTopicUnlocked}
+                      value={aiIdeaInput}
+                      onChange={(e) => setAiIdeaInput(e.target.value)}
+                      placeholder="Konuyu kendiniz belirlemek için yukarıdaki 'Konuyu Ben Belirleyeceğim' anahtarını açın..."
+                      className={`w-full px-3 py-2.5 rounded-sm border text-body-sm outline-none transition-colors ${
+                        customTopicUnlocked
+                          ? "border-light-primary bg-light-surface-container-lowest text-light-on-surface"
+                          : "border-light-outline-variant bg-light-surface-container-low/70 text-light-on-surface-variant cursor-not-allowed"
+                      }`}
+                    />
+                  </label>
+                </div>
+
+                {/* Tam Genişlik Yapay Zeka ile Oluştur Düğmesi */}
+                <button
+                  type="button"
+                  disabled={aiGenerating}
+                  onClick={handleGenerateProjectWithAi}
+                  className="w-full min-h-[50px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-headline text-title-md transition-colors disabled:opacity-60 shadow-sm"
+                >
+                  <Sparkles className="w-5 h-5" />
+                  <span>
+                    {aiGenerating
+                      ? "Yapay Zeka ile Proje Oluşturuluyor..."
+                      : "Yapay Zeka ile Oluştur"}
+                  </span>
+                </button>
+
+                {aiHelperMessage && (
+                  <div className="p-3 rounded-sm bg-light-surface-container-low border border-light-primary/50 text-body-sm text-light-on-surface">
+                    {aiHelperMessage}
+                  </div>
+                )}
 
                 <div className="flex justify-end pt-2 border-t border-light-outline-variant">
                   <button
@@ -1598,6 +1831,39 @@ ${draft.workPackages
                   </div>
                 )}
 
+                {/* Son Aşama Onayı: Proje Bitti / Tamamlandı */}
+                <div className="p-4 rounded-sm bg-light-surface-container-low border border-light-primary-container flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <label className="inline-flex items-start gap-2.5 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={projectFinished}
+                      onChange={(e) => setProjectFinished(e.target.checked)}
+                      className="mt-1 w-4 h-4 accent-light-primary"
+                    />
+                    <span className="flex flex-col">
+                      <strong className="font-label text-label-md text-light-on-surface">
+                        Proje artık bitti, Geliştirme Alanına eklemeye hazır
+                      </strong>
+                      <span className="text-body-sm text-light-on-surface-variant">
+                        Bu onay işaretlendiğinde &ldquo;Geliştirme Alanına Ekle&rdquo; düğmesi aktif olur ve yapay zekâ inceleme bölümü açılır.
+                      </span>
+                    </span>
+                  </label>
+                  <button
+                    type="button"
+                    disabled={!canAddToDevelopment}
+                    onClick={handlePromoteToDevelopment}
+                    className={`shrink-0 inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-sm font-label text-label-md transition-colors ${
+                      canAddToDevelopment
+                        ? "bg-light-secondary text-light-on-secondary hover:opacity-95 shadow-sm"
+                        : "bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant cursor-not-allowed opacity-60"
+                    }`}
+                  >
+                    <span>Geliştirme Alanına Ekle</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+
                 {/* Sürümlü Çıktı İndirme Düğmeleri */}
                 <div className="pt-2 border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1620,18 +1886,45 @@ ${draft.workPackages
                       <span>Yapılandırılmış Şema (.JSON)</span>
                     </button>
                   </div>
-
-                  <Link
-                    href="/gelistirme"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-light-secondary text-light-on-secondary font-label text-label-md"
-                  >
-                    <span>Ortak Geliştirme Alanına Geç</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
                 </div>
               </div>
             )}
           </article>
+
+          {/* Alt Durum Çubuğu: Geliştirme Alanına Ekle (Son aşama + Proje Bitti onayına kadar pasif) */}
+          <section
+            aria-label="Geliştirme Alanına Aktarım Durumu"
+            className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+          >
+            <div className="text-body-sm text-light-on-surface-variant">
+              {canAddToDevelopment ? (
+                <span className="text-green-800 font-label">
+                  Proje tamamlandı olarak işaretlendi. Artık Geliştirme Alanına ekleyip yapay zekâ incelemesini başlatabilirsiniz.
+                </span>
+              ) : activeStep === "consistency_export" ? (
+                <span>
+                  Son aşamadasınız. Yukarıdaki <strong>&ldquo;Proje artık bitti&rdquo;</strong> onayını işaretlediğinizde düğme aktif olur.
+                </span>
+              ) : (
+                <span>
+                  <strong>Geliştirme Alanına Ekle</strong> düğmesi, 05. son aşamaya gelinip proje tamamlandı olarak işaretlendiğinde aktif olur.
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              disabled={!canAddToDevelopment}
+              onClick={handlePromoteToDevelopment}
+              className={`shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-sm font-label text-label-md transition-colors ${
+                canAddToDevelopment
+                  ? "bg-light-primary text-light-on-primary hover:bg-light-tertiary shadow-sm"
+                  : "bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant cursor-not-allowed opacity-55"
+              }`}
+            >
+              <span>Geliştirme Alanına Ekle</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </section>
         </main>
 
         {/* SAĞ SÜTUN: Çalışma Ağım, Mesaj Odası ve Çağrı Takvimi */}

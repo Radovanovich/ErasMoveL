@@ -1,0 +1,9 @@
+# Ensure binary media assets are never altered by CRLF line-ending conversion
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
