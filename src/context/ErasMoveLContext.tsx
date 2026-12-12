@@ -127,7 +127,10 @@ interface ErasMoveLContextValue {
   partnershipRequests: PartnershipRequestRecord[];
   sendPartnershipRequest: (announcement: PartnerAnnouncement, note: string) => void;
   draft: ProjectPreparationDraft;
+  lastSavedAt: string | null;
   updateDraft: (patch: Partial<ProjectPreparationDraft>) => void;
+  duplicateDraft: () => void;
+  archiveAndResetDraft: () => void;
   resetDraftToTemplate: (actionCode: ActionCode, callYear: CallYear) => void;
   versions: DraftVersionSnapshot[];
   saveVersionSnapshot: (note: string) => void;
@@ -143,12 +146,13 @@ interface ErasMoveLContextValue {
   addComment: (sectionLabel: string, text: string) => void;
   colleagues: ColleagueConnection[];
   acceptColleagueInvite: (id: string) => void;
+  declineOrRemoveColleague: (id: string) => void;
   inviteColleague: (
     name: string,
     institution: string,
     countryIso2: string,
     city: string
-  ) => void;
+  ) => { ok: boolean; reason?: string };
   threads: ConversationThread[];
   sendMessageToThread: (threadId: string, text: string) => void;
   markThreadRead: (threadId: string) => void;
@@ -257,6 +261,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
   >([]);
   const [draft, setDraft] =
     useState<ProjectPreparationDraft>(INITIAL_PROJECT_DRAFT);
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [versions, setVersions] =
     useState<DraftVersionSnapshot[]>(INITIAL_VERSIONS);
   const [tasks, setTasks] = useState<CollaborativeTask[]>(INITIAL_TASKS);
@@ -526,6 +531,13 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
           threads,
           notifications,
           activeRoomCode,
+        })
+      );
+      setLastSavedAt(
+        new Date().toLocaleTimeString("tr-TR", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
         })
       );
     } catch {
@@ -980,6 +992,34 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const duplicateDraft = () => {
+    const copyId = `draft-copy-${Date.now()}`;
+    const baseTitle = draft.title.replace(/\s*\(Kopya\)$/i, "");
+    const copyTitle = `${baseTitle} (Kopya)`;
+    updateDraft({
+      id: copyId,
+      title: copyTitle,
+    });
+    const snap: DraftVersionSnapshot = {
+      id: `v-${Date.now()}`,
+      versionLabel: `v1.0 · Kopya (${copyId.slice(-4)})`,
+      author: `${profile.coordinatorName} (${profile.countryIso2})`,
+      createdAt: new Date().toLocaleTimeString("tr-TR", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      note: `"${draft.title}" taslağından yeni kimlik ve bağımsız sürümle kopyalandı.`,
+      actionCode: draft.actionCode,
+      callYear: draft.callYear,
+    };
+    setVersions([snap]);
+  };
+
+  const archiveAndResetDraft = () => {
+    saveVersionSnapshot(`Arşivlendi: ${draft.title}`);
+    resetDraftToTemplate(draft.actionCode, draft.callYear);
+  };
+
   const saveVersionSnapshot = (note: string) => {
     const nextNum = versions.length + 1;
     const snap: DraftVersionSnapshot = {
@@ -1082,18 +1122,44 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const declineOrRemoveColleague = (id: string) => {
+    setColleagues((prev) => prev.filter((c) => c.id !== id));
+    const fb = getFirebaseClient();
+    if (fb && authUser?.isFirebaseAuth && !id.startsWith("c-")) {
+      void updateDoc(doc(fb.db, "friendships", id), {
+        status: "declined",
+        updatedAt: serverTimestamp(),
+      }).catch(() => {});
+    }
+  };
+
   const inviteColleague = (
     name: string,
     institution: string,
     countryIso2: string,
     city: string
-  ) => {
-    if (!name.trim() || !institution.trim()) return;
+  ): { ok: boolean; reason?: string } => {
+    const cleanName = name.trim();
+    const cleanOrg = institution.trim();
+    if (!cleanName || !cleanOrg) {
+      return { ok: false, reason: "Ad ve kurum adı zorunludur." };
+    }
+    const duplicate = colleagues.some(
+      (c) =>
+        c.name.toLowerCase() === cleanName.toLowerCase() &&
+        c.institution.toLowerCase() === cleanOrg.toLowerCase()
+    );
+    if (duplicate) {
+      return {
+        ok: false,
+        reason: `${cleanName} (${cleanOrg}) için zaten aktif bir bağlantı veya bekleyen davet mevcut.`,
+      };
+    }
     setColleagues((prev) => [
       {
         id: `c-${Date.now()}`,
-        name: name.trim(),
-        institution: institution.trim(),
+        name: cleanName,
+        institution: cleanOrg,
         countryIso2,
         city: city.trim() || "Avrupa",
         roleTitle: "Erasmus+ İrtibat Kişisi",
@@ -1102,6 +1168,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
       },
       ...prev,
     ]);
+    return { ok: true };
   };
 
   const sendMessageToThread = (threadId: string, text: string) => {
@@ -1178,7 +1245,10 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         partnershipRequests,
         sendPartnershipRequest,
         draft,
+        lastSavedAt,
         updateDraft,
+        duplicateDraft,
+        archiveAndResetDraft,
         resetDraftToTemplate,
         versions,
         saveVersionSnapshot,
@@ -1189,6 +1259,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         addComment,
         colleagues,
         acceptColleagueInvite,
+        declineOrRemoveColleague,
         inviteColleague,
         threads,
         sendMessageToThread,

@@ -23,14 +23,6 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 import { AmbientColorCloud } from "@/components/brand/AmbientColorCloud";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
 
-const PRIMARY_NAV = [
-  { href: "/stüdyo", match: "/studyo", labelTr: "Proje Stüdyosu", labelEn: "Project Studio", icon: Compass },
-  { href: "/harita", match: "/harita", labelTr: "Avrupa Haritası", labelEn: "Europe Map", icon: MapPin },
-  { href: "/gelistirme", match: "/gelistirme", labelTr: "Ortak Geliştirme", labelEn: "Co-Development", icon: FileEdit },
-  { href: "/ortaklar", match: "/ortaklar", labelTr: "Kurum & Ağ", labelEn: "Partners & Network", icon: Users },
-  { href: "/kaynaklar", match: "/kaynaklar", labelTr: "Çağrı Kaynakları", labelEn: "Call Library", icon: BookOpen },
-];
-
 // URL'lerde ASCII güvenli rota kullanımı (/studyo)
 const SAFE_PRIMARY_NAV = [
   { href: "/studyo", labelTr: "Proje Stüdyosu", labelEn: "Project Studio", icon: Compass },

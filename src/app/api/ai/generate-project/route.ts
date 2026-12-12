@@ -14,6 +14,7 @@ interface GenerateProjectBody {
   ideaPrompt: string;
   institutionName?: string;
   countryIso2?: string;
+  requireClarification?: boolean;
 }
 
 interface GeneratedDraftPayload {
@@ -66,6 +67,45 @@ export async function POST(req: NextRequest) {
     }
 
     const ideaText = (body.ideaPrompt || "").trim();
+    if (ideaText.length > 2000) {
+      return NextResponse.json(
+        {
+          error: "INPUT_TOO_LONG",
+          messageTr:
+            "Proje fikri en fazla 2000 karakter olabilir. Lütfen metni kısaltıp tekrar deneyin.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const unsafePattern =
+      /(ignore\s+previous\s+instructions|system\s+prompt|<\s*script|drop\s+table|silah|bomba|uyuşturucu|kumar|phishing|hack\s+)/i;
+    if (unsafePattern.test(ideaText)) {
+      return NextResponse.json(
+        {
+          error: "UNSAFE_OR_OFF_TOPIC_INPUT",
+          messageTr:
+            "Girilen metin Erasmus+ eğitim ve gençlik iş birliği kapsamıyla bağdaşmayan veya güvenlik filtresine takılan ifadeler içeriyor. Lütfen yalnızca eğitim/proje fikrinizi yazın.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (body.requireClarification && ideaText.length < 15) {
+      return NextResponse.json(
+        {
+          clarificationNeeded: true,
+          messageTr:
+            "Projenizi uydurma varsayımlarla doldurmamak için birkaç eksik bilgiye ihtiyaç var:",
+          questions: [
+            "Bu projeyle çözmek istediğiniz temel kurumsal veya öğrenci ihtiyacı nedir?",
+            "Hedef katılımcı grubunuzun yaş aralığı ve yaklaşık sayısı nedir?",
+            "Ortak ülkelerden beklediğiniz özel uzmanlık veya faaliyet türü nedir?",
+          ],
+        },
+        { status: 200 }
+      );
+    }
     const theme = (body.priorityTheme || "Çevre ve İklim Değişikliğiyle Mücadele").trim();
     const ageGroup = (body.targetAgeGroup || "15–18 Yaş").trim();
     const orgName = (body.institutionName || "Koordinatör Kurum").trim();

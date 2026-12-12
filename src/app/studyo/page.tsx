@@ -39,6 +39,7 @@ import {
   calculateKa122EstimatedTotalEur,
   DraftPartnerEntry,
   DraftWorkPackageEntry,
+  ProjectPreparationDraft,
   runConsistencyChecks,
 } from "@/lib/erasmus/consistency";
 
@@ -61,7 +62,10 @@ export default function ProjectStudioPage() {
   const router = useRouter();
   const {
     draft,
+    lastSavedAt,
     updateDraft,
+    duplicateDraft,
+    archiveAndResetDraft,
     resetDraftToTemplate,
     saveVersionSnapshot,
     colleagues,
@@ -74,6 +78,8 @@ export default function ProjectStudioPage() {
   const [aiIdeaInput, setAiIdeaInput] = useState("");
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiHelperMessage, setAiHelperMessage] = useState<string | null>(null);
+  const [clarificationQuestions, setClarificationQuestions] = useState<string[]>([]);
+  const [preAiBackup, setPreAiBackup] = useState<ProjectPreparationDraft | null>(null);
   const [exportSuccessNote, setExportSuccessNote] = useState<string | null>(null);
   const [projectFinished, setProjectFinished] = useState(false);
 
@@ -154,9 +160,10 @@ export default function ProjectStudioPage() {
     setAiHelperMessage(null);
   };
 
-  const handleGenerateProjectWithAi = async () => {
+  const handleGenerateProjectWithAi = async (skipClarification = false) => {
     setAiGenerating(true);
     setAiHelperMessage(null);
+    setClarificationQuestions([]);
     try {
       const res = await fetch("/api/ai/generate-project", {
         method: "POST",
@@ -169,9 +176,12 @@ export default function ProjectStudioPage() {
           ideaPrompt:
             customTopicUnlocked && aiIdeaInput.trim()
               ? aiIdeaInput.trim()
+              : customTopicUnlocked
+              ? ""
               : draft.title,
           institutionName: profile.institutionName,
           countryIso2: profile.countryIso2,
+          requireClarification: customTopicUnlocked && !skipClarification,
         }),
       });
       const data = await res.json();
@@ -182,6 +192,13 @@ export default function ProjectStudioPage() {
         return;
       }
 
+      if (data.clarificationNeeded && Array.isArray(data.questions)) {
+        setAiHelperMessage(data.messageTr);
+        setClarificationQuestions(data.questions);
+        return;
+      }
+
+      setPreAiBackup({ ...draft });
       updateDraft({
         title: data.title,
         durationMonths: data.durationMonths,
@@ -308,7 +325,9 @@ export default function ProjectStudioPage() {
     });
   };
 
-  const handleDownloadPreparationDraft = (format: "markdown" | "json") => {
+  const handleDownloadPreparationDraft = (
+    format: "markdown" | "json" | "word" | "print"
+  ) => {
     const budgetText =
       spec.budgetModel === "lump_sum"
         ? `Sabit Götürü Hibe (Lump Sum): ${draft.selectedLumpSumEur.toLocaleString(
@@ -317,6 +336,119 @@ export default function ProjectStudioPage() {
         : `Tahminî Birim Maliyet (Unit Cost) Çalışma Toplamı: ${ka122Totals.totalEur.toLocaleString(
             "tr-TR"
           )} EUR`;
+
+    const esc = (val: string) =>
+      val
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    const verificationLabel =
+      spec.sourceMeta.verificationState === "verified"
+        ? "2026 Rehber Çerçevesiyle Doğrulandı"
+        : "RESMÎ KAYNAKLA DOĞRULANMALI (Ön Hazırlık)";
+
+    if (format === "word" || format === "print") {
+      const htmlDoc = `<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<title>ErasMoveL — Başvuru Hazırlık Taslağı (${esc(draft.actionCode)} ${draft.callYear})</title>
+<style>
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #1f1a2e; max-width: 820px; margin: 28px auto; padding: 0 18px; line-height: 1.5; }
+  .banner { border: 2px solid #9f1239; background: #fff1f2; padding: 12px 14px; margin-bottom: 18px; font-size: 13px; }
+  .meta { background: #f5f3ff; border: 1px solid #d8b4fe; padding: 12px 14px; font-size: 13px; margin-bottom: 20px; }
+  h1 { font-size: 20px; color: #4c1d95; margin: 0 0 6px 0; }
+  h2 { font-size: 15px; color: #5b21b6; border-bottom: 1px solid #ddd6fe; padding-bottom: 4px; margin-top: 20px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+  th, td { border: 1px solid #d4d4d8; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #f4f4f5; }
+  @media print { body { margin: 10mm; } .no-print { display: none; } }
+</style>
+</head>
+<body>
+  <div class="banner">
+    <strong>RESMÎ BAŞVURU FORMU DEĞİLDİR — BAŞVURU HAZIRLIK TASLAĞIDIR</strong><br/>
+    Bu belge, Avrupa Komisyonu (Erasmus+ and European Solidarity Corps platformu) veya Türkiye Ulusal Ajansı sistemine aktarım öncesi hazırlık amacıyla üretilmiştir. Hibe kazanımı veya uygunluk garantisi vermez.
+  </div>
+  <h1>${esc(draft.title)}</h1>
+  <div class="meta">
+    <strong>Şablon Sürümü:</strong> ErasMoveL Hazırlık Şablonu v1 · ${esc(draft.actionCode)} · Çağrı Yılı ${draft.callYear}<br/>
+    <strong>Dayanak Kaynak:</strong> ${esc(spec.sourceMeta.versionLabel)} (${esc(spec.sourceMeta.sourceUrl)})<br/>
+    <strong>Doğrulama Durumu:</strong> ${esc(verificationLabel)}<br/>
+    <strong>Oluşturulma Tarihi:</strong> ${new Date().toISOString().slice(0, 10)}
+  </div>
+  <h2>1. Proje Kimliği ve Bütçe Çerçevesi</h2>
+  <p><strong>Eylem Türü:</strong> ${esc(draft.actionCode)} — ${esc(spec.titleTr)}<br/>
+  <strong>Öncelik / Tema:</strong> ${esc(draft.priorityTheme)}<br/>
+  <strong>Hedef Kitle:</strong> ${esc(draft.targetAgeGroup)} · <strong>Süre:</strong> ${draft.durationMonths} Ay<br/>
+  <strong>Bütçe Modeli:</strong> ${esc(budgetText)}</p>
+  <h2>2. Özet, İhtiyaç Analizi ve Hedefler</h2>
+  <p><strong>Özet:</strong> ${esc(draft.summary)}</p>
+  <p><strong>İhtiyaç Analizi:</strong> ${esc(draft.needsAnalysis)}</p>
+  <p><strong>Hedefler:</strong> ${esc(draft.objectives)}</p>
+  <h2>3. Ortak Kurumlar (${draft.partners.length} Kurum)</h2>
+  <table>
+    <thead><tr><th>Kurum</th><th>Ülke / Şehir</th><th>OID</th><th>Rol &amp; Görev</th></tr></thead>
+    <tbody>
+      ${draft.partners
+        .map(
+          (p) =>
+            `<tr><td>${esc(p.orgName)}</td><td>${esc(p.countryIso2)} · ${esc(p.city)}</td><td>${esc(p.oid)}</td><td>${esc(p.role)} — ${esc(p.assignedResponsibility)}</td></tr>`
+        )
+        .join("")}
+    </tbody>
+  </table>
+  <h2>4. İş Paketleri / Faaliyetler</h2>
+  <table>
+    <thead><tr><th>Kod</th><th>Başlık</th><th>Dönem</th><th>Pay</th><th>Göstergeler</th></tr></thead>
+    <tbody>
+      ${draft.workPackages
+        .map(
+          (w) =>
+            `<tr><td>${esc(w.code)}</td><td>${esc(w.title)}</td><td>Ay ${w.startMonth}–${w.endMonth}</td><td>%${w.allocatedSharePercent}</td><td>${esc(w.indicators)}</td></tr>`
+        )
+        .join("")}
+    </tbody>
+  </table>
+  <h2>5. Yaygınlaştırma, Sürdürülebilirlik, Risk ve Bütçe Gerekçesi</h2>
+  <p><strong>Yaygınlaştırma:</strong> ${esc(draft.disseminationPlan)}</p>
+  <p><strong>Sürdürülebilirlik:</strong> ${esc(draft.sustainabilityPlan)}</p>
+  <p><strong>Risk ve Kalite Önlemleri:</strong> ${esc(draft.riskMitigation)}</p>
+  <p><strong>Bütçe Gerekçesi:</strong> ${esc(draft.budgetJustification)}</p>
+  <h2>6. Otomatik Tutarlılık Özeti</h2>
+  <p>Kural Hatası: ${errorCount} · Uyarı: ${warningCount} · Uygun Kontrol: ${okCount}</p>
+</body>
+</html>`;
+
+      if (format === "print") {
+        const win = window.open("", "_blank", "noopener,noreferrer");
+        if (win) {
+          win.document.write(htmlDoc);
+          win.document.close();
+          win.focus();
+          win.print();
+          saveVersionSnapshot("Yazdırılabilir PDF görünümü açıldı");
+          setExportSuccessNote("Yazdırılabilir PDF penceresi açıldı (Yazdır > PDF Olarak Kaydet).");
+          return;
+        }
+      }
+
+      const wordFilename = `ErasMoveL_Basvuru_Hazirlik_Taslagi_${draft.actionCode}_${draft.callYear}.doc`;
+      const blob = new Blob(["\ufeff", htmlDoc], {
+        type: "application/msword;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = wordFilename;
+      a.click();
+      URL.revokeObjectURL(url);
+      saveVersionSnapshot("Hazırlık taslağı Word (.DOC) olarak indirildi");
+      setExportSuccessNote(`${wordFilename} bilgisayarınıza indirildi.`);
+      return;
+    }
 
     let content = "";
     let filename = "";
@@ -509,27 +641,55 @@ ${draft.workPackages
               </h1>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setActiveStep("consistency_export")}
-              className="shrink-0 inline-flex items-center gap-2 px-3 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low hover:border-light-primary text-body-sm"
-            >
-              {errorCount > 0 ? (
-                <span className="inline-flex items-center gap-1 text-light-error font-label">
-                  <AlertCircle className="w-4 h-4" />
-                  {errorCount} Kural Hatası
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-green-800 font-label">
-                  <CheckCircle2 className="w-4 h-4" />
-                  Temel Kurallar Uygun
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {lastSavedAt && (
+                <span className="font-mono text-[11px] text-light-on-surface-variant px-2 py-1 rounded-sm bg-light-surface-container-low border border-light-outline-variant">
+                  Son kayıt: {lastSavedAt}
                 </span>
               )}
-              <span className="text-light-on-surface-variant">·</span>
-              <span className="font-mono text-mono-sm text-light-secondary">
-                {warningCount} Uyarı
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  duplicateDraft();
+                  setExportSuccessNote("Proje yeni kimlik ve bağımsız sürümle kopyalandı.");
+                }}
+                className="px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low hover:border-light-primary font-label text-label-sm"
+              >
+                Kopyala
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  archiveAndResetDraft();
+                  setProjectFinished(false);
+                  setExportSuccessNote("Taslak arşivlenip temiz şablona sıfırlandı.");
+                }}
+                className="px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low hover:border-light-error text-light-on-surface-variant hover:text-light-error font-label text-label-sm"
+              >
+                Arşivle / Sıfırla
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveStep("consistency_export")}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low hover:border-light-primary text-body-sm"
+              >
+                {errorCount > 0 ? (
+                  <span className="inline-flex items-center gap-1 text-light-error font-label">
+                    <AlertCircle className="w-4 h-4" />
+                    {errorCount} Kural Hatası
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-green-800 font-label">
+                    <CheckCircle2 className="w-4 h-4" />
+                    Temel Kurallar Uygun
+                  </span>
+                )}
+                <span className="text-light-on-surface-variant">·</span>
+                <span className="font-mono text-mono-sm text-light-secondary">
+                  {warningCount} Uyarı
+                </span>
+              </button>
+            </div>
           </section>
 
           {/* 5 Adımlı Sekme Çubuğu */}
@@ -957,7 +1117,7 @@ ${draft.workPackages
                 <button
                   type="button"
                   disabled={aiGenerating}
-                  onClick={handleGenerateProjectWithAi}
+                  onClick={() => void handleGenerateProjectWithAi(false)}
                   className="w-full min-h-[50px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-headline text-title-md transition-colors disabled:opacity-60 shadow-sm"
                 >
                   <Sparkles className="w-5 h-5" />
@@ -969,8 +1129,37 @@ ${draft.workPackages
                 </button>
 
                 {aiHelperMessage && (
-                  <div className="p-3 rounded-sm bg-light-surface-container-low border border-light-primary/50 text-body-sm text-light-on-surface">
-                    {aiHelperMessage}
+                  <div className="p-3 rounded-sm bg-light-surface-container-low border border-light-primary/50 text-body-sm text-light-on-surface flex flex-col gap-2">
+                    <p>{aiHelperMessage}</p>
+                    {clarificationQuestions.length > 0 && (
+                      <div className="flex flex-col gap-1.5 pt-1 border-t border-light-outline-variant">
+                        <ul className="list-disc list-inside text-[12px] text-light-on-surface-variant">
+                          {clarificationQuestions.map((q, qi) => (
+                            <li key={qi}>{q}</li>
+                          ))}
+                        </ul>
+                        <button
+                          type="button"
+                          onClick={() => void handleGenerateProjectWithAi(true)}
+                          className="self-start px-3 py-1 rounded-sm bg-light-secondary text-light-on-secondary font-label text-label-sm"
+                        >
+                          Yine de Önerilen Çerçeveyle Üret
+                        </button>
+                      </div>
+                    )}
+                    {preAiBackup && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateDraft(preAiBackup);
+                          setPreAiBackup(null);
+                          setAiHelperMessage("Önceki taslağınız geri yüklendi.");
+                        }}
+                        className="self-start px-3 py-1 rounded-sm border border-light-primary text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors"
+                      >
+                        Önceki Taslağa Geri Al
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -1869,21 +2058,37 @@ ${draft.workPackages
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => handleDownloadPreparationDraft("markdown")}
+                      onClick={() => handleDownloadPreparationDraft("word")}
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-md transition-colors"
                     >
                       <FileText className="w-4 h-4" />
                       <span>
-                        Başvuru Hazırlık Taslağını İndir (.MD · {draft.actionCode} {draft.callYear})
+                        Word Taslağı İndir (.DOC · {draft.actionCode} {draft.callYear})
                       </span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDownloadPreparationDraft("json")}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm border border-light-primary text-light-primary hover:bg-light-surface-container-low font-label text-label-sm"
+                      onClick={() => handleDownloadPreparationDraft("print")}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm border border-light-secondary text-light-secondary hover:bg-light-surface-container-low font-label text-label-sm"
                     >
                       <Download className="w-4 h-4" />
-                      <span>Yapılandırılmış Şema (.JSON)</span>
+                      <span>PDF / Yazdır</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadPreparationDraft("markdown")}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm border border-light-primary text-light-primary hover:bg-light-surface-container-low font-label text-label-sm"
+                    >
+                      <FileText className="w-4 h-4" />
+                      <span>Markdown (.MD)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadPreparationDraft("json")}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low font-label text-label-sm"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Şema (.JSON)</span>
                     </button>
                   </div>
                 </div>

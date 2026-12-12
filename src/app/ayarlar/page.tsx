@@ -37,6 +37,7 @@ export default function AccountSettingsPage() {
 
   const handleClearLocalData = () => {
     try {
+      window.localStorage.removeItem("erasmovel_studio_state_v2");
       window.localStorage.removeItem("erasmovel_studio_state_v1");
       setStatusMsg(
         "Tarayıcı yerel verileri temizlendi. Sayfayı yenilediğinizde varsayılan demo durumuna dönülecektir."

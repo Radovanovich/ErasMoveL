@@ -12,6 +12,7 @@ import {
   Phone,
   Plus,
   UserPlus,
+  X,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
@@ -27,10 +28,12 @@ function PartnersPageContent() {
     sendPartnershipRequest,
     colleagues,
     acceptColleagueInvite,
+    declineOrRemoveColleague,
     inviteColleague,
     draft,
     updateDraft,
   } = useErasMoveL();
+  const [inviteStatusMsg, setInviteStatusMsg] = useState<string | null>(null);
 
   const [selectedId, setSelectedId] = useState<string>(
     initialId || announcements[0]?.id || "barcelona"
@@ -97,7 +100,12 @@ function PartnersPageContent() {
   const handleInviteColleague = (e: React.FormEvent) => {
     e.preventDefault();
     if (!invName.trim() || !invOrg.trim()) return;
-    inviteColleague(invName, invOrg, invCountry, invCity);
+    const res = inviteColleague(invName, invOrg, invCountry, invCity);
+    if (!res.ok && res.reason) {
+      setInviteStatusMsg(res.reason);
+      return;
+    }
+    setInviteStatusMsg(`${invName.trim()} (${invOrg.trim()}) için davet gönderildi.`);
     setInvName("");
     setInvOrg("");
     setInvCity("");
@@ -368,22 +376,33 @@ function PartnersPageContent() {
                           {col.institution} · {col.city}
                         </div>
                       </div>
-                      {col.relationStatus === "pending_incoming" ? (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {col.relationStatus === "pending_incoming" ? (
+                          <button
+                            type="button"
+                            onClick={() => acceptColleagueInvite(col.id)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Kabul Et</span>
+                          </button>
+                        ) : (
+                          <span className="font-mono text-[11px] text-light-on-surface-variant">
+                            {col.relationStatus === "pending_outgoing"
+                              ? "Davet Gönderildi"
+                              : "Bağlı"}
+                          </span>
+                        )}
                         <button
                           type="button"
-                          onClick={() => acceptColleagueInvite(col.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm shrink-0"
+                          onClick={() => declineOrRemoveColleague(col.id)}
+                          aria-label={`${col.name} bağlantısını kaldır veya reddet`}
+                          title="Kaldır / Reddet"
+                          className="inline-flex items-center justify-center w-7 h-7 rounded-sm border border-light-outline-variant text-light-on-surface-variant hover:text-light-error hover:border-light-error"
                         >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Kabul Et</span>
+                          <X className="w-3.5 h-3.5" />
                         </button>
-                      ) : (
-                        <span className="font-mono text-[11px] text-light-on-surface-variant shrink-0">
-                          {col.relationStatus === "pending_outgoing"
-                            ? "Davet Gönderildi"
-                            : "Bağlı"}
-                        </span>
-                      )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -432,6 +451,11 @@ function PartnersPageContent() {
                       className="px-2.5 py-1.5 rounded-sm border border-light-outline-variant text-body-sm"
                     />
                   </div>
+                  {inviteStatusMsg && (
+                    <div className="p-2 rounded-sm bg-light-surface-container-low border border-light-outline-variant text-[12px] text-light-on-surface">
+                      {inviteStatusMsg}
+                    </div>
+                  )}
                   <button
                     type="submit"
                     className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-primary text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors"
