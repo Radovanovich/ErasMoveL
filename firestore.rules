@@ -1,0 +1,667 @@
+rules_version = '2';
+
+// ===============================================================
+// ErasMoveL — Cloud Firestore Security Rules (Prototype)
+// ===============================================================
+//
+// Assumed Data Model
+// ===============================================================
+//
+// 1. Collection: users/{userId}
+//    Document ID: Firebase Auth UID (userId == uid)
+//    Access: Read by any authenticated user (coordinator/institution directory);
+//            Create/Update by owner only; Delete disallowed.
+//    NOTE (PII Review): `email` is included in this directory document per app
+//    requirements. Before broad production rollout, consider moving personal
+//    emails to a private subcollection (users/{userId}/private/contact) or
+//    limiting `email` to public institutional contact addresses only.
+//    Fields:
+//      - uid: string (required, immutable, == userId)
+//      - displayName: string (required, 1..120 chars)
+//      - email: string (optional, <= 254 chars, valid email if non-empty)
+//      - photoURL: string | null (optional, <= 500 chars, valid http(s) URL if non-empty)
+//      - institutionName: string (required, 1..200 chars)
+//      - oid: string (optional, <= 40 chars)
+//      - countryIso2: string (required, 2 uppercase ASCII letters)
+//      - city: string (optional, <= 120 chars)
+//      - coordinates: list<number> (optional, exactly 2 numbers [lon, lat])
+//      - institutionType: string (optional, <= 160 chars)
+//      - coordinatorTitle: string (optional, <= 160 chars)
+//      - accredited: bool (optional)
+//      - targetActions: list<string> (optional, max 10 items)
+//      - onboardingCompleted: bool (optional)
+//      - createdAt: timestamp (optional, immutable once set)
+//      - updatedAt: timestamp (required)
+//
+// 2. Collection: announcements/{announcementId}
+//    Document ID: Auto-generated or slug ID
+//    Access: Publicly readable (European map works before sign-in);
+//            Create by authenticated user (authorUid == auth.uid);
+//            Update/Delete by author only.
+//    Fields:
+//      - authorUid: string (required, immutable, == auth.uid)
+//      - authorName: string (optional, <= 120 chars)
+//      - institutionId: string (optional, <= 120 chars)
+//      - institutionName: string (required, 1..200 chars)
+//      - oid: string (required, 1..40 chars)
+//      - accredited: bool (optional)
+//      - countryIso2: string (required, 2 uppercase ASCII letters)
+//      - city: string (required, 1..120 chars)
+//      - coordinates: list<number> (optional, [lon, lat])
+//      - actionCode: string (required, in ['KA122-SCH', 'KA210-SCH', 'KA220-SCH', 'KA210-YOU'])
+//      - callYear: int (required, in [2026, 2027])
+//      - announcementType: string (optional, in ['partner_search', 'hosting_offer', 'consortium_invite'])
+//      - partnerSearchStatus: string (required, in ['open', 'reviewing', 'closed'])
+//      - topicTag: string (optional, 1..120 chars)
+//      - title: string (required, 1..200 chars)
+//      - summary: string (required, 1..2000 chars)
+//      - targetAgeRange: string (optional, <= 100 chars)
+//      - studentStaffRatio: string (optional, <= 100 chars)
+//      - languages: list<string> (optional, max 15 items)
+//      - completedErasmusCount: int (optional, 0..1000)
+//      - seekingPartnersCount: int (optional, 1..50)
+//      - durationMonths: int (optional, 1..60)
+//      - contactPerson: string (optional, <= 120 chars)
+//      - contactRole: string (optional, <= 120 chars)
+//      - contactEmail: string (optional, <= 254 chars)
+//      - contactPhone: string (optional, <= 50 chars)
+//      - addressAndWeb: string (optional, <= 300 chars)
+//      - publishedLabelTr: string (optional, <= 80 chars)
+//      - openProposals: list<map> (optional, max 10 items)
+//      - isDemoData: bool (optional)
+//      - createdAt: timestamp (required, immutable)
+//      - updatedAt: timestamp (required)
+//
+// 3. Collection: friendships/{friendshipId}
+//    Document ID: Deterministic pair ID or auto-ID
+//    Access: Read/Delete by participants in `users`;
+//            Create by requester (status == 'pending', users.size() == 2);
+//            Update by participants; only recipientUid may transition
+//            status from 'pending' -> 'accepted' | 'declined'.
+//    Fields:
+//      - users: list<string> (required, immutable, size == 2, distinct UIDs)
+//      - requesterUid: string (required, immutable)
+//      - recipientUid: string (required, immutable, != requesterUid)
+//      - status: string (required, in ['pending', 'accepted', 'declined'])
+//      - requesterName: string (required, 1..120 chars)
+//      - requesterOrg: string (optional, <= 200 chars)
+//      - requesterCountry: string (optional, <= 10 chars)
+//      - recipientName: string (required, 1..120 chars)
+//      - recipientOrg: string (optional, <= 200 chars)
+//      - recipientCountry: string (optional, <= 10 chars)
+//      - createdAt: timestamp (required, immutable)
+//      - updatedAt: timestamp (required)
+//
+// 4. Collection: conversations/{threadId}
+//    Access: Read/Update by participants in `participantUids`;
+//            Create by authenticated user in `participantUids` with createdBy == auth.uid;
+//            Delete disallowed.
+//    Fields:
+//      - participantUids: list<string> (required, 1..20 UIDs)
+//      - title: string (required, 1..200 chars)
+//      - type: string (required, in ['direct', 'project_group'])
+//      - actionBadge: string (optional, <= 30 chars)
+//      - participantsLabel: string (optional, <= 400 chars)
+//      - lastMessageText: string (optional, <= 1000 chars)
+//      - createdBy: string (required, immutable)
+//      - createdAt: timestamp (optional, immutable once set)
+//      - updatedAt: timestamp (required)
+//
+//    Subcollection: conversations/{threadId}/messages/{messageId}
+//    Access: Read/Create by participants of parent conversation;
+//            senderUid must match auth.uid; Update/Delete disallowed.
+//    Fields:
+//      - senderUid: string (required, == auth.uid)
+//      - senderName: string (optional, <= 120 chars)
+//      - senderCountry: string (optional, <= 10 chars)
+//      - text: string (required, 1..4000 chars)
+//      - createdAt: timestamp (required)
+//
+// 5. Collection: projects/{projectId}
+//    Access: Read/Update by members in `memberUids`;
+//            Create by owner (ownerUid == auth.uid, in memberUids);
+//            Only ownerUid may modify `memberUids` or delete the project.
+//    Fields:
+//      - ownerUid: string (required, immutable)
+//      - memberUids: list<string> (required, 1..25 UIDs, must contain ownerUid)
+//      - title: string (required, 1..240 chars)
+//      - actionCode: string (required, in ['KA122-SCH', 'KA210-SCH', 'KA220-SCH', 'KA210-YOU'])
+//      - callYear: int (required, in [2026, 2027])
+//      - durationMonths: int (required, 1..60)
+//      - draft: map (required, <= 60 top-level keys)
+//      - activeEditors: map (optional, <= 30 entries)
+//      - createdAt: timestamp (optional, immutable once set)
+//      - updatedAt: timestamp (required)
+//      - updatedByUid: string (required, == auth.uid)
+//
+//    Subcollection: projects/{projectId}/comments/{commentId}
+//    Access: Read/Create by project members; immutable (no update); author delete only.
+//    Fields: authorUid, author, countryIso2, sectionLabel, text, createdAt
+//
+//    Subcollection: projects/{projectId}/tasks/{taskId}
+//    Access: Read/Create/Update by project members; delete by creator or project owner.
+//    Fields: title, assignee, assigneeUid, countryIso2, dueLabel, completed, createdByUid, createdAt, updatedAt
+//
+//    Subcollection: projects/{projectId}/versions/{versionId}
+//    Access: Read/Create by project members; immutable (no update/delete).
+//    Fields: versionLabel, authorUid, author, note, actionCode, callYear, draftSnapshot, createdAt
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+         data[field].size() >= minLen &&
+         data[field].size() <= maxLen);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 500 &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidCountryIso2(code) {
+      return code is string && code.matches("^[A-Z]{2}$");
+    }
+
+    function isValidActionCode(code) {
+      return code in ['KA122-SCH', 'KA210-SCH', 'KA220-SCH', 'KA210-YOU'];
+    }
+
+    function isValidCallYear(year) {
+      return year is int && year in [2026, 2027];
+    }
+
+    function isValidCoordinates(coords) {
+      return coords is list &&
+        coords.size() == 2 &&
+        coords[0] is number && coords[0] >= -180 && coords[0] <= 180 &&
+        coords[1] is number && coords[1] >= -90 && coords[1] <= 90;
+    }
+
+    function isValidList(listVal, minSize, maxSize) {
+      return listVal is list &&
+        listVal.size() >= minSize &&
+        listVal.size() <= maxSize;
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isValidOptionalInt(data, field, minVal, maxVal) {
+      return !(field in data) ||
+        (data[field] is int && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidOptionalTimestamp(data, field) {
+      return !(field in data) || data[field] is timestamp;
+    }
+
+    // Parent existence + membership checks (prevents orphaned subcollection access)
+    function isConversationParticipant(threadId) {
+      return exists(/databases/$(database)/documents/conversations/$(threadId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/conversations/$(threadId)).data.participantUids;
+    }
+
+    function isProjectMember(projectId) {
+      return exists(/databases/$(database)/documents/projects/$(projectId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/projects/$(projectId)).data.memberUids;
+    }
+
+    function isProjectOwner(projectId) {
+      return exists(/databases/$(database)/documents/projects/$(projectId)) &&
+        get(/databases/$(database)/documents/projects/$(projectId)).data.ownerUid == request.auth.uid;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidUser(data, userId) {
+      return hasOnlyAllowedFields([
+          'uid', 'displayName', 'email', 'photoURL',
+          'institutionName', 'oid', 'countryIso2', 'city',
+          'coordinates', 'institutionType', 'coordinatorTitle',
+          'accredited', 'targetActions', 'onboardingCompleted',
+          'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['uid', 'displayName', 'institutionName', 'countryIso2', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        isValidString(data.displayName, 1, 120) &&
+        (!('email' in data) || data.email == '' || isValidEmail(data.email)) &&
+        (!('photoURL' in data) || data.photoURL == null || data.photoURL == '' || isValidUrl(data.photoURL)) &&
+        isValidString(data.institutionName, 1, 200) &&
+        isValidOptionalString(data, 'oid', 0, 40) &&
+        isValidCountryIso2(data.countryIso2) &&
+        isValidOptionalString(data, 'city', 0, 120) &&
+        (!('coordinates' in data) || isValidCoordinates(data.coordinates)) &&
+        isValidOptionalString(data, 'institutionType', 0, 160) &&
+        isValidOptionalString(data, 'coordinatorTitle', 0, 160) &&
+        isValidOptionalBool(data, 'accredited') &&
+        (!('targetActions' in data) || isValidList(data.targetActions, 0, 10)) &&
+        isValidOptionalBool(data, 'onboardingCompleted') &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return hasOnlyAllowedFields([
+          'authorUid', 'authorName', 'institutionId', 'institutionName',
+          'oid', 'accredited', 'countryIso2', 'city', 'coordinates',
+          'actionCode', 'callYear', 'announcementType', 'partnerSearchStatus',
+          'topicTag', 'title', 'summary', 'targetAgeRange', 'studentStaffRatio',
+          'languages', 'completedErasmusCount', 'seekingPartnersCount',
+          'durationMonths', 'contactPerson', 'contactRole', 'contactEmail',
+          'contactPhone', 'addressAndWeb', 'publishedLabelTr',
+          'openProposals', 'isDemoData', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'authorUid', 'institutionName', 'oid', 'countryIso2', 'city',
+          'actionCode', 'callYear', 'partnerSearchStatus', 'title', 'summary',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data.authorUid, 1, 128) &&
+        isValidOptionalString(data, 'authorName', 0, 120) &&
+        isValidOptionalString(data, 'institutionId', 0, 120) &&
+        isValidString(data.institutionName, 1, 200) &&
+        isValidString(data.oid, 1, 40) &&
+        isValidOptionalBool(data, 'accredited') &&
+        isValidCountryIso2(data.countryIso2) &&
+        isValidString(data.city, 1, 120) &&
+        (!('coordinates' in data) || isValidCoordinates(data.coordinates)) &&
+        isValidActionCode(data.actionCode) &&
+        isValidCallYear(data.callYear) &&
+        (!('announcementType' in data) || data.announcementType in ['partner_search', 'hosting_offer', 'consortium_invite']) &&
+        data.partnerSearchStatus in ['open', 'reviewing', 'closed'] &&
+        isValidOptionalString(data, 'topicTag', 1, 120) &&
+        isValidString(data.title, 1, 200) &&
+        isValidString(data.summary, 1, 2000) &&
+        isValidOptionalString(data, 'targetAgeRange', 0, 100) &&
+        isValidOptionalString(data, 'studentStaffRatio', 0, 100) &&
+        (!('languages' in data) || isValidList(data.languages, 0, 15)) &&
+        isValidOptionalInt(data, 'completedErasmusCount', 0, 1000) &&
+        isValidOptionalInt(data, 'seekingPartnersCount', 1, 50) &&
+        isValidOptionalInt(data, 'durationMonths', 1, 60) &&
+        isValidOptionalString(data, 'contactPerson', 0, 120) &&
+        isValidOptionalString(data, 'contactRole', 0, 120) &&
+        (!('contactEmail' in data) || data.contactEmail == '' || isValidEmail(data.contactEmail)) &&
+        isValidOptionalString(data, 'contactPhone', 0, 50) &&
+        isValidOptionalString(data, 'addressAndWeb', 0, 300) &&
+        isValidOptionalString(data, 'publishedLabelTr', 0, 80) &&
+        (!('openProposals' in data) || isValidList(data.openProposals, 0, 10)) &&
+        isValidOptionalBool(data, 'isDemoData') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFriendship(data) {
+      return hasOnlyAllowedFields([
+          'users', 'requesterUid', 'recipientUid', 'status',
+          'requesterName', 'requesterOrg', 'requesterCountry',
+          'recipientName', 'recipientOrg', 'recipientCountry',
+          'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'users', 'requesterUid', 'recipientUid', 'status',
+          'requesterName', 'recipientName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.users is list &&
+        data.users.size() == 2 &&
+        isValidString(data.users[0], 1, 128) &&
+        isValidString(data.users[1], 1, 128) &&
+        data.users[0] != data.users[1] &&
+        isValidString(data.requesterUid, 1, 128) &&
+        isValidString(data.recipientUid, 1, 128) &&
+        data.requesterUid != data.recipientUid &&
+        data.requesterUid in data.users &&
+        data.recipientUid in data.users &&
+        data.status in ['pending', 'accepted', 'declined'] &&
+        isValidString(data.requesterName, 1, 120) &&
+        isValidOptionalString(data, 'requesterOrg', 0, 200) &&
+        isValidOptionalString(data, 'requesterCountry', 0, 10) &&
+        isValidString(data.recipientName, 1, 120) &&
+        isValidOptionalString(data, 'recipientOrg', 0, 200) &&
+        isValidOptionalString(data, 'recipientCountry', 0, 10) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return hasOnlyAllowedFields([
+          'participantUids', 'title', 'type', 'actionBadge',
+          'participantsLabel', 'lastMessageText',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['participantUids', 'title', 'type', 'createdBy', 'updatedAt']) &&
+        isValidList(data.participantUids, 1, 20) &&
+        isValidString(data.title, 1, 200) &&
+        data.type in ['direct', 'project_group'] &&
+        isValidOptionalString(data, 'actionBadge', 0, 30) &&
+        isValidOptionalString(data, 'participantsLabel', 0, 400) &&
+        isValidOptionalString(data, 'lastMessageText', 0, 1000) &&
+        isValidString(data.createdBy, 1, 128) &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return hasOnlyAllowedFields([
+          'senderUid', 'senderName', 'senderCountry', 'text', 'createdAt'
+        ]) &&
+        hasRequiredFields(['senderUid', 'text', 'createdAt']) &&
+        isValidString(data.senderUid, 1, 128) &&
+        isValidOptionalString(data, 'senderName', 0, 120) &&
+        isValidOptionalString(data, 'senderCountry', 0, 10) &&
+        isValidString(data.text, 1, 4000) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return hasOnlyAllowedFields([
+          'ownerUid', 'memberUids', 'title', 'actionCode',
+          'callYear', 'durationMonths', 'draft', 'activeEditors',
+          'createdAt', 'updatedAt', 'updatedByUid'
+        ]) &&
+        hasRequiredFields([
+          'ownerUid', 'memberUids', 'title', 'actionCode',
+          'callYear', 'durationMonths', 'draft', 'updatedAt', 'updatedByUid'
+        ]) &&
+        isValidString(data.ownerUid, 1, 128) &&
+        isValidList(data.memberUids, 1, 25) &&
+        data.ownerUid in data.memberUids &&
+        isValidString(data.title, 1, 240) &&
+        isValidActionCode(data.actionCode) &&
+        isValidCallYear(data.callYear) &&
+        data.durationMonths is int && data.durationMonths >= 1 && data.durationMonths <= 60 &&
+        data.draft is map && data.draft.keys().size() <= 60 &&
+        (!('activeEditors' in data) || (data.activeEditors is map && data.activeEditors.keys().size() <= 30)) &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        data.updatedAt is timestamp &&
+        isValidString(data.updatedByUid, 1, 128);
+    }
+
+    function isValidProjectComment(data) {
+      return hasOnlyAllowedFields([
+          'authorUid', 'author', 'countryIso2', 'sectionLabel', 'text', 'createdAt'
+        ]) &&
+        hasRequiredFields(['authorUid', 'sectionLabel', 'text', 'createdAt']) &&
+        isValidString(data.authorUid, 1, 128) &&
+        isValidOptionalString(data, 'author', 0, 120) &&
+        isValidOptionalString(data, 'countryIso2', 0, 10) &&
+        isValidString(data.sectionLabel, 1, 120) &&
+        isValidString(data.text, 1, 2000) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidProjectTask(data) {
+      return hasOnlyAllowedFields([
+          'title', 'assignee', 'assigneeUid', 'countryIso2',
+          'dueLabel', 'completed', 'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['title', 'completed', 'createdByUid', 'createdAt']) &&
+        isValidString(data.title, 1, 240) &&
+        isValidOptionalString(data, 'assignee', 0, 120) &&
+        isValidOptionalString(data, 'assigneeUid', 0, 128) &&
+        isValidOptionalString(data, 'countryIso2', 0, 10) &&
+        isValidOptionalString(data, 'dueLabel', 0, 80) &&
+        data.completed is bool &&
+        isValidString(data.createdByUid, 1, 128) &&
+        data.createdAt is timestamp &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidProjectVersion(data) {
+      return hasOnlyAllowedFields([
+          'versionLabel', 'authorUid', 'author', 'note',
+          'actionCode', 'callYear', 'draftSnapshot', 'createdAt'
+        ]) &&
+        hasRequiredFields([
+          'versionLabel', 'authorUid', 'note', 'actionCode', 'callYear', 'createdAt'
+        ]) &&
+        isValidString(data.versionLabel, 1, 120) &&
+        isValidString(data.authorUid, 1, 128) &&
+        isValidOptionalString(data, 'author', 0, 160) &&
+        isValidString(data.note, 1, 1000) &&
+        isValidActionCode(data.actionCode) &&
+        isValidCallYear(data.callYear) &&
+        (!('draftSnapshot' in data) || (data.draftSnapshot is map && data.draftSnapshot.keys().size() <= 60)) &&
+        data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. Users / Institutional Coordinator Directory
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidUser(request.resource.data, userId);
+
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt'])) &&
+        isValidUser(request.resource.data, userId);
+
+      allow delete: if false;
+    }
+
+    // 2. European Map Partnership Announcements
+    match /announcements/{announcementId} {
+      // Explicitly public so the European partnership map renders before sign-in
+      allow read: if true;
+
+      allow create: if isAuthenticated() &&
+        request.resource.data.authorUid == request.auth.uid &&
+        isValidAnnouncement(request.resource.data);
+
+      allow update: if isAuthenticated() &&
+        resource.data.authorUid == request.auth.uid &&
+        areImmutableFieldsUnchanged(['authorUid', 'createdAt']) &&
+        isValidAnnouncement(request.resource.data);
+
+      allow delete: if isAuthenticated() &&
+        resource.data.authorUid == request.auth.uid;
+    }
+
+    // 3. Colleague / Friend Connections
+    match /friendships/{friendshipId} {
+      allow read: if isAuthenticated() &&
+        request.auth.uid in resource.data.users;
+
+      allow create: if isAuthenticated() &&
+        request.resource.data.requesterUid == request.auth.uid &&
+        request.auth.uid in request.resource.data.users &&
+        request.resource.data.users.size() == 2 &&
+        request.resource.data.status == 'pending' &&
+        isValidFriendship(request.resource.data);
+
+      allow update: if isAuthenticated() &&
+        request.auth.uid in resource.data.users &&
+        areImmutableFieldsUnchanged(['requesterUid', 'recipientUid', 'users', 'createdAt']) &&
+        (
+          request.resource.data.status == resource.data.status ||
+          (
+            request.auth.uid == resource.data.recipientUid &&
+            resource.data.status == 'pending' &&
+            request.resource.data.status in ['accepted', 'declined']
+          )
+        ) &&
+        isValidFriendship(request.resource.data);
+
+      allow delete: if isAuthenticated() &&
+        request.auth.uid in resource.data.users;
+    }
+
+    // 4. Direct & Project Group Conversations + Messages
+    match /conversations/{threadId} {
+      allow read: if isAuthenticated() &&
+        request.auth.uid in resource.data.participantUids;
+
+      allow create: if isAuthenticated() &&
+        request.auth.uid in request.resource.data.participantUids &&
+        request.resource.data.createdBy == request.auth.uid &&
+        isValidConversation(request.resource.data);
+
+      allow update: if isAuthenticated() &&
+        request.auth.uid in resource.data.participantUids &&
+        areImmutableFieldsUnchanged(['createdBy', 'type']) &&
+        (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt'])) &&
+        (
+          request.resource.data.participantUids == resource.data.participantUids ||
+          (
+            resource.data.type == 'project_group' &&
+            request.auth.uid == resource.data.createdBy &&
+            resource.data.createdBy in request.resource.data.participantUids
+          )
+        ) &&
+        isValidConversation(request.resource.data);
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isAuthenticated() &&
+          isConversationParticipant(threadId);
+
+        allow create: if isAuthenticated() &&
+          isConversationParticipant(threadId) &&
+          request.resource.data.senderUid == request.auth.uid &&
+          isValidMessage(request.resource.data);
+
+        allow update, delete: if false;
+      }
+    }
+
+    // 5. Real-Time Collaborative Erasmus+ Projects + Subcollections
+    match /projects/{projectId} {
+      allow read: if isAuthenticated() &&
+        request.auth.uid in resource.data.memberUids;
+
+      allow create: if isAuthenticated() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.auth.uid in request.resource.data.memberUids &&
+        request.resource.data.updatedByUid == request.auth.uid &&
+        isValidProject(request.resource.data);
+
+      allow update: if isAuthenticated() &&
+        request.auth.uid in resource.data.memberUids &&
+        areImmutableFieldsUnchanged(['ownerUid']) &&
+        (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt'])) &&
+        request.resource.data.updatedByUid == request.auth.uid &&
+        (
+          request.resource.data.memberUids == resource.data.memberUids ||
+          (
+            request.auth.uid == resource.data.ownerUid &&
+            resource.data.ownerUid in request.resource.data.memberUids
+          )
+        ) &&
+        isValidProject(request.resource.data);
+
+      allow delete: if isAuthenticated() &&
+        resource.data.ownerUid == request.auth.uid;
+
+      match /comments/{commentId} {
+        allow read: if isAuthenticated() &&
+          isProjectMember(projectId);
+
+        allow create: if isAuthenticated() &&
+          isProjectMember(projectId) &&
+          request.resource.data.authorUid == request.auth.uid &&
+          isValidProjectComment(request.resource.data);
+
+        allow update: if false;
+
+        allow delete: if isAuthenticated() &&
+          isProjectMember(projectId) &&
+          resource.data.authorUid == request.auth.uid;
+      }
+
+      match /tasks/{taskId} {
+        allow read: if isAuthenticated() &&
+          isProjectMember(projectId);
+
+        allow create: if isAuthenticated() &&
+          isProjectMember(projectId) &&
+          request.resource.data.createdByUid == request.auth.uid &&
+          isValidProjectTask(request.resource.data);
+
+        allow update: if isAuthenticated() &&
+          isProjectMember(projectId) &&
+          areImmutableFieldsUnchanged(['createdByUid', 'createdAt']) &&
+          isValidProjectTask(request.resource.data);
+
+        allow delete: if isAuthenticated() &&
+          isProjectMember(projectId) &&
+          (resource.data.createdByUid == request.auth.uid || isProjectOwner(projectId));
+      }
+
+      match /versions/{versionId} {
+        allow read: if isAuthenticated() &&
+          isProjectMember(projectId);
+
+        allow create: if isAuthenticated() &&
+          isProjectMember(projectId) &&
+          request.resource.data.authorUid == request.auth.uid &&
+          isValidProjectVersion(request.resource.data);
+
+        allow update, delete: if false;
+      }
+    }
+
+    // Default Deny All Other Paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
