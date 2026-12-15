@@ -15,6 +15,7 @@ import {
   ChevronRight,
   Edit3,
   FileText,
+  FileCheck2,
   FolderOpen,
   HelpCircle,
   Layers,
@@ -67,7 +68,7 @@ const PROJECT_TYPES: {
   },
   {
     code: "KA121-VET",
-    actionCode: "KA122-SCH",
+    actionCode: "KA121-VET",
     title: "Mesleki Eğitim Stajı",
     subtitle: "Meslek lisesi öğrenci ve usta öğreticiler",
   },
@@ -440,6 +441,14 @@ export default function ProjectStudioPage() {
                 <Calendar className="w-4 h-4 text-light-primary shrink-0" aria-hidden="true" />
                 <span className="font-label text-label-md">{t.mobilityCalendar}</span>
               </a>
+
+              <Link
+                href="/gelistirme?mode=manual"
+                className="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change"
+              >
+                <FileCheck2 className="w-4 h-4 text-light-primary shrink-0" aria-hidden="true" />
+                <span className="font-label text-label-md">{t.officialFormEditor}</span>
+              </Link>
             </nav>
 
             {/* Dinamik Haber Akışı */}

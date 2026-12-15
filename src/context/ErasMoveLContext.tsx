@@ -26,7 +26,10 @@ import {
 import { ActionCode, CallYear } from "@/lib/erasmus/rules";
 import { UiLocale } from "@/lib/i18n/translations";
 export type { UiLocale };
-import { ProjectPreparationDraft } from "@/lib/erasmus/consistency";
+import {
+  normalizeProjectDraft,
+  ProjectPreparationDraft,
+} from "@/lib/erasmus/consistency";
 import {
   ColleagueConnection,
   ConversationThread,
@@ -289,7 +292,9 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         if (parsed.announcements) setAnnouncements(parsed.announcements);
         if (parsed.partnershipRequests)
           setPartnershipRequests(parsed.partnershipRequests);
-        if (parsed.draft) setDraft(parsed.draft);
+        if (parsed.draft) {
+          setDraft(normalizeProjectDraft(parsed.draft, INITIAL_PROJECT_DRAFT));
+        }
         if (parsed.versions) setVersions(parsed.versions);
         if (parsed.tasks) setTasks(parsed.tasks);
         if (parsed.comments) setComments(parsed.comments);
@@ -311,7 +316,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         const msg = ev.data;
         if (!msg || typeof msg !== "object") return;
         if (msg.type === "DRAFT_SYNC" && msg.payload) {
-          setDraft(msg.payload);
+          setDraft(normalizeProjectDraft(msg.payload, INITIAL_PROJECT_DRAFT));
         } else if (msg.type === "ANNOUNCEMENTS_SYNC" && msg.payload) {
           setAnnouncements(msg.payload);
         } else if (msg.type === "THREADS_SYNC" && msg.payload) {
@@ -452,7 +457,12 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
           if (!docSnap.exists()) return;
           const data = docSnap.data();
           if (data.draft && data.updatedByUid !== authUser.uid) {
-            setDraft(data.draft as ProjectPreparationDraft);
+            setDraft(
+              normalizeProjectDraft(
+                data.draft as Partial<ProjectPreparationDraft>,
+                INITIAL_PROJECT_DRAFT
+              )
+            );
           }
           if (data.activeEditors && typeof data.activeEditors === "object") {
             const list = Object.values(
@@ -832,6 +842,78 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
   };
 
   const resetDraftToTemplate = (actionCode: ActionCode, callYear: CallYear) => {
+    if (actionCode === "KA121-VET") {
+      updateDraft({
+        ...INITIAL_PROJECT_DRAFT,
+        actionCode: "KA121-VET",
+        callYear,
+        accreditationCode: "[Kullanıcı Doğrulaması Gerekli: KA120-VET Akreditasyon Numaranız]",
+        title:
+          "EuroSkills VET: Yeşil Enerji ve Dijital Üretim Akredite Staj Programı",
+        titleEn:
+          "EuroSkills VET: Accredited Learner & Staff Mobility in Green Energy",
+        acronym: "EUROSKILLSVET",
+        durationMonths: 15,
+        targetAgeGroup: "16–19 Yaş Meslek Lisesi Öğrenicileri ve Alan Öğretmenleri",
+        summary: `${profile.institutionName} (${profile.countryIso2}) akredite KA120-VET Erasmus Planı doğrultusunda mesleki eğitim öğrencilerinin Avrupa işletmelerinde kısa dönem ve ErasmusPro stajları ile teknik öğretmenlerin işbaşı gözlem faaliyetlerini içeren 15 aylık birim maliyetli hareketlilik projesi.`,
+        summaryEn:
+          "Annual accredited VET mobility grant request implementing short-term and ErasmusPro work-based placements alongside VET staff job shadowing aligned with the approved Erasmus Plan.",
+        needsAnalysis:
+          "Bölgesel sanayi ve okul öz değerlendirme taramasına göre mesleki eğitim öğrencilerimizin yenilenebilir enerji otomasyonu ve yeşil üretim standartlarında uygulamalı Avrupa işletmesi deneyimine ihtiyacı vardır.",
+        objectives:
+          "Onaylı Erasmus Planı hedefleri doğrultusunda 15 ayda en az 20 VET öğrencisinin işletme staj yeterliliklerini ve 6 alan öğretmeninin güncel sektör pedagojisi becerilerini belgelendirmek.",
+        budgetJustification:
+          "KA121-VET (2026) birim maliyet kurallarına uygun olarak mesafe bantları, yeşil seyahat, öğrenici/ErasmusPro/personel günlük bireysel destekleri ve kurumsal destek kalemleri planlanmıştır; kesin günlük oranlar Ulusal Ajans sözleşmesiyle doğrulanır.",
+        partners: [
+          {
+            id: "p-tr",
+            orgName: profile.institutionName,
+            oid: profile.oid,
+            countryIso2: profile.countryIso2,
+            city: profile.city,
+            role: "applicant_coordinator",
+            assignedResponsibility:
+              "Akredite başvuru sahibi kurum: Yıllık Erasmus Planı uygulaması, öğrenme anlaşmaları, iş sağlığı-güvenliği ve Europass belgelendirme.",
+          },
+          {
+            id: "p-de-host",
+            orgName: "[Kullanıcı Doğrulaması Gerekli: Ev Sahibi Mesleki Kurum / İşletme (DE)]",
+            oid: "E10092741",
+            countryIso2: "DE",
+            city: "Köln",
+            role: "hosting_partner",
+            assignedResponsibility:
+              "Ev sahibi mesleki eğitim merkezi / işletme: Atölye staj mentorluğu ve işbaşı gözlem ev sahipliği.",
+          },
+        ],
+        workPackages: [
+          {
+            id: "fa-1",
+            code: "FA1",
+            title: "VET Öğrenici Kısa Dönem & ErasmusPro Staj Hareketliliği",
+            leadCountryIso2: "DE",
+            startMonth: 3,
+            endMonth: 12,
+            indicators:
+              "20 VET öğrencisi için Europass Hareketlilik Belgesi ve öğrenme çıktısı değerlendirmesi.",
+            allocatedSharePercent: 70,
+          },
+          {
+            id: "fa-2",
+            code: "FA2",
+            title: "Mesleki Alan Öğretmenleri İşbaşı Gözlem & Kurumsal Aktarım",
+            leadCountryIso2: profile.countryIso2,
+            startMonth: 4,
+            endMonth: 15,
+            indicators:
+              "6 personel hareketliliği (mentor başına azami 2 eşzamanlı gözlem) ve atölye modül güncellemesi.",
+            allocatedSharePercent: 30,
+          },
+        ],
+      });
+      return;
+    }
+
     if (actionCode === "KA122-SCH") {
       updateDraft({
         ...INITIAL_PROJECT_DRAFT,

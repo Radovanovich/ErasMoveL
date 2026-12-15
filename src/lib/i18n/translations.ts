@@ -123,6 +123,7 @@ export interface UiStrings {
   workspaceMenu: string;
   createWithAi: string;
   createManually: string;
+  officialFormEditor: string;
   devArea: string;
   myProjects: string;
   myDrafts: string;
@@ -202,6 +203,7 @@ const TR_STRINGS: UiStrings = {
   workspaceMenu: "Çalışma Alanı",
   createWithAi: "Yapay Zeka ile Proje Oluştur",
   createManually: "Projeyi Kendin Oluştur",
+  officialFormEditor: "Resmî Başvuru Formu (10 Adım)",
   devArea: "Geliştirme Alanı",
   myProjects: "Projelerim",
   myDrafts: "Taslaklarım",
@@ -281,6 +283,7 @@ const EN_STRINGS: UiStrings = {
   workspaceMenu: "Workspace",
   createWithAi: "Create Project with AI",
   createManually: "Create Project Manually",
+  officialFormEditor: "Official Application Form (10 Steps)",
   devArea: "Development Area",
   myProjects: "My Projects",
   myDrafts: "My Drafts",

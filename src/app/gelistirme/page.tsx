@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -9,10 +9,10 @@ import {
   Clock,
   FileCheck2,
   History,
+  Layers,
   MessageSquarePlus,
   Plus,
   RefreshCw,
-  Save,
   ShieldAlert,
   Sparkles,
   ThumbsDown,
@@ -20,11 +20,24 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { ActiveVariantBanner } from "@/components/erasmus/ActiveVariantBanner";
+import { ManualFormEditor } from "@/components/erasmus/ManualFormEditor";
+import { AiProposalBuilder } from "@/components/erasmus/AiProposalBuilder";
+import { StepExampleDrawer } from "@/components/erasmus/StepExampleDrawer";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
 import { runConsistencyChecks } from "@/lib/erasmus/consistency";
+import {
+  ALL_FORM_SECTION_KEYS,
+  ExampleTargetKey,
+  FormSectionKey,
+  evaluateStepCompleteness,
+} from "@/lib/erasmus/form-workflow";
+import { ActionCode, CallYear, getActionRuleSpec } from "@/lib/erasmus/rules";
 import type { ProjectReviewResult } from "@/app/api/ai/review-project/route";
 
 type WorkspaceTab =
+  | "manual_form"
+  | "ai_builder"
   | "canvas"
   | "ai_review"
   | "tasks_calendar"
@@ -33,7 +46,9 @@ type WorkspaceTab =
 export default function CoDevelopmentPage() {
   const {
     draft,
+    lastSavedAt,
     updateDraft,
+    resetDraftToTemplate,
     tasks,
     toggleTask,
     addTask,
@@ -47,7 +62,27 @@ export default function CoDevelopmentPage() {
     firebaseEnabled,
   } = useErasMoveL();
 
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>("canvas");
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>("manual_form");
+  const [activeManualStep, setActiveManualStep] =
+    useState<FormSectionKey>("call_context");
+  const [aiFocusSection, setAiFocusSection] = useState<FormSectionKey | null>(
+    null
+  );
+  const [hasPendingAiProposals, setHasPendingAiProposals] = useState(false);
+
+  // Örnek yan çekmecesi durumu
+  const fallbackTriggerRef = useRef<HTMLElement | null>(null);
+  const [exampleState, setExampleState] = useState<{
+    open: boolean;
+    key: ExampleTargetKey | null;
+    triggerRef: React.RefObject<HTMLElement | null>;
+  }>({
+    open: false,
+    key: null,
+    triggerRef: fallbackTriggerRef,
+  });
+
+  // Ortak çalışma & yorum durumu
   const [roomInput, setRoomInput] = useState(activeRoomCode);
   const [commentSection, setCommentSection] = useState("WP2 · Metodoloji");
   const [commentInput, setCommentInput] = useState("");
@@ -64,14 +99,75 @@ export default function CoDevelopmentPage() {
     null
   );
 
+  // URL sorgu parametrelerini ve hash (#projelerim) yönlendirmesini oku
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("completed") === "1") {
-        setActiveTab("ai_review");
-      }
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const modeParam = params.get("mode");
+    const stepParam = params.get("step") as FormSectionKey | null;
+
+    if (params.get("completed") === "1") {
+      setActiveTab("ai_review");
+    } else if (modeParam === "ai") {
+      setActiveTab("ai_builder");
+    } else if (modeParam === "manual") {
+      setActiveTab("manual_form");
+    }
+
+    if (stepParam && ALL_FORM_SECTION_KEYS.includes(stepParam)) {
+      setActiveManualStep(stepParam);
+    }
+
+    if (window.location.hash === "#projelerim") {
+      setActiveTab("versions_approvals");
     }
   }, []);
+
+  // Bekleyen uygulanmamış YZ önerileri varken sayfadan çıkışta uyar
+  useEffect(() => {
+    if (!hasPendingAiProposals) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasPendingAiProposals]);
+
+  const handleOpenExample = (
+    key: ExampleTargetKey,
+    triggerRef: React.RefObject<HTMLElement | null>
+  ) => {
+    setExampleState({ open: true, key, triggerRef });
+  };
+
+  const handleCloseExample = () => {
+    setExampleState((prev) => ({ ...prev, open: false }));
+  };
+
+  const handleChangeActionRulesOnly = (
+    nextAction: ActionCode,
+    nextYear: CallYear
+  ) => {
+    const spec = getActionRuleSpec(nextAction, nextYear);
+    const clampedDuration = Math.min(
+      spec.durationMonths.max,
+      Math.max(spec.durationMonths.min, draft.durationMonths)
+    );
+    const nextLump =
+      spec.budgetModel === "lump_sum"
+        ? spec.lumpSumTiersEur?.includes(draft.selectedLumpSumEur)
+          ? draft.selectedLumpSumEur
+          : spec.lumpSumTiersEur?.[0] ?? 60000
+        : draft.selectedLumpSumEur;
+
+    updateDraft({
+      actionCode: nextAction,
+      callYear: nextYear,
+      durationMonths: clampedDuration,
+      selectedLumpSumEur: nextLump,
+    });
+  };
 
   const handleRunAiReview = async () => {
     setReviewLoading(true);
@@ -98,6 +194,10 @@ export default function CoDevelopmentPage() {
   };
 
   const checks = useMemo(() => runConsistencyChecks(draft), [draft]);
+  const completeness = useMemo(
+    () => evaluateStepCompleteness(draft),
+    [draft]
+  );
   const okChecks = checks.filter((c) => c.severity === "ok").length;
   const progressPct = Math.round((okChecks / Math.max(1, checks.length)) * 100);
   const completedTasks = tasks.filter((t) => t.completed).length;
@@ -124,89 +224,69 @@ export default function CoDevelopmentPage() {
   };
 
   return (
-    <AppShell pageBadge="ORTAK GELİŞTİRME ALANI">
-      <main className="w-full max-w-[1320px] mx-auto px-gutter-sm sm:px-gutter-md lg:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-md">
-        {/* Üst Proje Panosu Şeridi + Çoklu Bilgisayar Ortak Çalışma Odası Kodu */}
-        <header className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-gutter-md sm:p-gutter-lg flex flex-col gap-3">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-mono-sm px-2 py-0.5 rounded-sm bg-light-secondary-container text-light-on-secondary-container">
-                  ORTAK ÇALIŞMA ALANI · {draft.actionCode} ({draft.callYear})
-                </span>
-                <span className="font-mono text-mono-sm text-light-primary">
-                  {versions[0]?.versionLabel || "v1.0"}
-                </span>
-                <span className="font-mono text-[11px] px-2 py-0.5 rounded-sm bg-green-50 border border-green-700/40 text-green-900">
-                  {firebaseEnabled
-                    ? "Firestore Canlı Eşitleme Aktif"
-                    : "Çoklu Sekme Canlı Senkron · Firebase Hazır"}
-                </span>
-              </div>
-              <h1 className="font-headline text-headline-md text-light-on-surface">
-                {draft.title}
-              </h1>
-              <p className="text-body-sm text-light-on-surface-variant">
-                Aynı oda koduna katılan tüm proje ortakları kendi bilgisayarlarından bu belgeyi eş zamanlı düzenleyebilir.
-              </p>
-            </div>
+    <AppShell pageBadge="PROJE OLUŞTURMA & ORTAK GELİŞTİRME ALANI">
+      <main className="w-full max-w-[1360px] mx-auto px-gutter-sm sm:px-gutter-md lg:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-md min-w-0">
+        {/* Aktif Eylem Varyantı, Kurallar, Tamamlanma & Kayıt Çubuğu */}
+        <ActiveVariantBanner
+          draft={draft}
+          overallPct={completeness.overallPct}
+          lastSavedAt={lastSavedAt}
+          hasUnsavedDirty={false}
+          onChangeActionRulesOnly={handleChangeActionRulesOnly}
+          onResetToActionTemplate={resetDraftToTemplate}
+          onSaveSnapshot={() =>
+            saveVersionSnapshot(
+              `Resmî form kaydı (%${completeness.overallPct} dolu · ${draft.actionCode})`
+            )
+          }
+        />
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+        {/* Ortak Oda Kodu ve Özet Göstergeleri */}
+        <section
+          aria-label="Ortak Çalışma Odası ve Özet Göstergeleri"
+          className="grid grid-cols-1 md:grid-cols-[1.5fr_1fr_1fr_1fr] gap-3"
+        >
+          <div className="bg-light-surface-container-lowest border border-light-primary-container rounded-sm p-3 flex flex-col justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-mono">
+              <span className="text-green-900">
+                {firebaseEnabled
+                  ? "Firestore Canlı Eşitleme"
+                  : "Çoklu Sekme + Yerel Kayıt Aktif"}
+              </span>
               <Link
                 href="/studyo"
-                className="px-3.5 py-2 rounded-sm border border-light-outline-variant bg-light-surface-container-low hover:border-light-primary font-label text-label-sm"
+                className="text-light-primary hover:underline font-label"
               >
-                Stüdyo Sihirbazına Dön
+                Çalışma Alanına Dön →
               </Link>
-              <button
-                type="button"
-                onClick={() => saveVersionSnapshot("Hızlı çalışma alanı kaydı")}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-sm"
-              >
-                <Save className="w-4 h-4" />
-                <span>Yeni Sürüm Kaydet</span>
-              </button>
             </div>
-          </div>
-
-          <div className="pt-2.5 border-t border-light-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-body-sm">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-label text-label-sm text-light-on-surface-variant">
-                Ortak Proje Oda Kodu:
-              </span>
               <input
                 type="text"
                 value={roomInput}
                 onChange={(e) => setRoomInput(e.target.value)}
                 aria-label="Ortak proje oda kodu"
-                className="px-2.5 py-1 rounded-sm border border-light-outline-variant bg-light-surface-container-low font-mono text-mono-sm w-44"
+                className="px-2.5 py-1 rounded-sm border border-light-outline-variant bg-light-surface-container-low font-mono text-mono-sm w-36 min-w-0"
               />
               <button
                 type="button"
                 onClick={() => joinCollaborativeRoom(roomInput)}
-                className="px-3 py-1 rounded-sm bg-light-primary/10 border border-light-primary text-light-primary font-label text-label-sm hover:bg-light-primary hover:text-light-on-primary transition-colors"
+                className="px-2.5 py-1 rounded-sm bg-light-primary/10 border border-light-primary text-light-primary font-label text-label-sm hover:bg-light-primary hover:text-light-on-primary transition-colors"
               >
-                Odaya Katıl / Eşitle
+                Odaya Katıl
               </button>
+              <span className="font-mono text-[11px] text-light-on-surface-variant truncate">
+                {activeEditors.length > 0
+                  ? activeEditors.map((e) => e.name).join(", ")
+                  : `Oda: ${activeRoomCode}`}
+              </span>
             </div>
-            <span className="font-mono text-[11px] text-light-on-surface-variant">
-              Aktif Oda: <strong className="text-light-primary">{activeRoomCode}</strong>
-              {activeEditors.length > 0
-                ? ` · Çevrimiçi Düzenleyiciler: ${activeEditors.map((e) => e.name).join(", ")}`
-                : " · Değişiklikler anında eşitlenir"}
-            </span>
           </div>
-        </header>
 
-        {/* 4'lü Pano Durum Göstergeleri (Bilgi hiyerarşisi için yatay özet şeridi) */}
-        <section
-          aria-label="Proje Durum Göstergeleri"
-          className="grid grid-cols-2 lg:grid-cols-4 gap-3"
-        >
-          <div className="bg-light-surface-container-lowest border border-light-primary-container rounded-sm p-3.5 flex flex-col gap-1">
+          <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-3 flex flex-col gap-1">
             <div className="flex items-center justify-between">
               <span className="font-label text-label-sm text-light-on-surface-variant">
-                Teknik Uyumluluk
+                Teknik Tutarlılık
               </span>
               <span className="font-mono text-mono-sm text-light-primary font-bold">
                 %{progressPct}
@@ -219,131 +299,182 @@ export default function CoDevelopmentPage() {
               />
             </div>
             <span className="text-[11px] text-light-on-surface-variant">
-              {okChecks} / {checks.length} tutarlılık ölçütü tamam
+              {okChecks}/{checks.length} ölçüt ·{" "}
+              {completeness.unresolvedPlaceholders.length} açık yer tutucu
             </span>
           </div>
 
-          <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-3.5 flex flex-col gap-0.5">
+          <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-3 flex flex-col gap-0.5">
             <span className="font-label text-label-sm text-light-on-surface-variant">
-              Görev Tamamlama
+              Ortaklık / Ev Sahibi
             </span>
-            <span className="font-title text-title-lg text-light-on-surface">
-              {completedTasks} / {tasks.length} Görev
-            </span>
-            <span className="text-[11px] text-light-on-surface-variant">
-              Ortak kurum sorumluluk takibi
-            </span>
-          </div>
-
-          <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-3.5 flex flex-col gap-0.5">
-            <span className="font-label text-label-sm text-light-on-surface-variant">
-              Konsorsiyum / Ortaklar
-            </span>
-            <span className="font-title text-title-lg text-light-on-surface">
+            <span className="font-title text-title-md text-light-on-surface">
               {draft.partners.length} Kurum
             </span>
-            <span className="text-[11px] text-light-on-surface-variant">
+            <span className="text-[11px] text-light-on-surface-variant truncate">
               {draft.partners.map((p) => p.countryIso2).join(" · ")}
             </span>
           </div>
 
-          <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-3.5 flex flex-col gap-0.5">
+          <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-3 flex flex-col gap-0.5">
             <span className="font-label text-label-sm text-light-on-surface-variant">
-              Kayıtlı Sürümler &amp; Yorumlar
+              Görevler &amp; Sürümler
             </span>
-            <span className="font-title text-title-lg text-light-on-surface">
-              {versions.length} Sürüm · {comments.length} Yorum
+            <span className="font-title text-title-md text-light-on-surface">
+              {completedTasks}/{tasks.length} Görev · {versions.length} Sürüm
             </span>
             <span className="text-[11px] text-light-secondary">
-              Yerel çalışma belleği etkin
+              {comments.length} inceleme yorumu
             </span>
           </div>
         </section>
 
-        {/* Çalışma Alanı Ana Bölgesi: Sol/Merkez Tuval + Sağ Ekip Yorumları */}
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-gutter-md items-start">
-          <section className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm flex flex-col">
-            {/* Sekmeler */}
-            <div className="px-gutter-md pt-3 border-b border-light-outline-variant flex flex-wrap items-center gap-2 bg-light-surface-container-low/60">
-              <button
-                type="button"
-                onClick={() => setActiveTab("canvas")}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 font-label text-label-md transition-colors ${
-                  activeTab === "canvas"
-                    ? "border-light-primary text-light-primary"
-                    : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
-                }`}
-              >
-                <FileCheck2 className="w-4 h-4" />
-                <span>Ortak Düzenleme Tuvali</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("ai_review")}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 font-label text-label-md transition-colors ${
-                  activeTab === "ai_review"
-                    ? "border-light-secondary text-light-secondary"
-                    : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
-                }`}
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Proje İnceleme &amp; Strateji</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("tasks_calendar")}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 font-label text-label-md transition-colors ${
-                  activeTab === "tasks_calendar"
-                    ? "border-light-primary text-light-primary"
-                    : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
-                }`}
-              >
-                <CheckSquare className="w-4 h-4" />
-                <span>Görevler &amp; Son Tarihler</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("versions_approvals")}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 font-label text-label-md transition-colors ${
-                  activeTab === "versions_approvals"
-                    ? "border-light-primary text-light-primary"
-                    : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
-                }`}
-              >
-                <History className="w-4 h-4" />
-                <span>Sürümler &amp; Ortak Onayı</span>
-              </button>
-            </div>
+        {/* Üst Mod Sekmeleri */}
+        <nav
+          aria-label="Proje Geliştirme Modları"
+          className="bg-light-surface-container-lowest border border-light-primary-container rounded-sm px-2 sm:px-4 pt-2 flex flex-wrap items-center gap-1.5"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveTab("manual_form")}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 font-label text-label-md transition-colors ${
+              activeTab === "manual_form"
+                ? "border-light-primary text-light-primary"
+                : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
+            }`}
+          >
+            <FileCheck2 className="w-4 h-4" aria-hidden="true" />
+            <span>Resmî Başvuru Formu (10 Adım · Manuel)</span>
+          </button>
 
-            {/* SEKME 1: ORTAK DÜZENLEME TUVALİ */}
+          <button
+            type="button"
+            onClick={() => setActiveTab("ai_builder")}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 font-label text-label-md transition-colors ${
+              activeTab === "ai_builder"
+                ? "border-light-primary text-light-primary"
+                : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
+            }`}
+          >
+            <Sparkles className="w-4 h-4" aria-hidden="true" />
+            <span>
+              YZ Destekli Proje Oluşturucu
+              {hasPendingAiProposals ? " •" : ""}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("canvas")}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 font-label text-label-md transition-colors ${
+              activeTab === "canvas"
+                ? "border-light-primary text-light-primary"
+                : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
+            }`}
+          >
+            <Layers className="w-4 h-4" aria-hidden="true" />
+            <span>Hızlı Ortak Tuval</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("ai_review")}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 font-label text-label-md transition-colors ${
+              activeTab === "ai_review"
+                ? "border-light-secondary text-light-secondary"
+                : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
+            }`}
+          >
+            <TrendingUp className="w-4 h-4" aria-hidden="true" />
+            <span>Kabul/Ret Strateji İncelemesi</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("tasks_calendar")}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 font-label text-label-md transition-colors ${
+              activeTab === "tasks_calendar"
+                ? "border-light-primary text-light-primary"
+                : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
+            }`}
+          >
+            <CheckSquare className="w-4 h-4" aria-hidden="true" />
+            <span>Görevler</span>
+          </button>
+
+          <button
+            id="projelerim"
+            type="button"
+            onClick={() => setActiveTab("versions_approvals")}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 font-label text-label-md transition-colors ${
+              activeTab === "versions_approvals"
+                ? "border-light-primary text-light-primary"
+                : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
+            }`}
+          >
+            <History className="w-4 h-4" aria-hidden="true" />
+            <span>Sürümler &amp; Projelerim</span>
+          </button>
+        </nav>
+
+        {/* Ana Sekme İçerikleri + Sağ Yorum Paneli (kompakt) */}
+        <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-gutter-md items-start min-w-0">
+          <div className="min-w-0">
+            {activeTab === "manual_form" && (
+              <ManualFormEditor
+                draft={draft}
+                activeStep={activeManualStep}
+                completenessSteps={completeness.steps}
+                unresolvedPlaceholders={completeness.unresolvedPlaceholders}
+                onSelectStep={setActiveManualStep}
+                onUpdateDraft={updateDraft}
+                onOpenExample={handleOpenExample}
+                onDraftStepWithAi={(step) => {
+                  setAiFocusSection(step);
+                  setActiveTab("ai_builder");
+                }}
+              />
+            )}
+
+            {activeTab === "ai_builder" && (
+              <AiProposalBuilder
+                draft={draft}
+                initialFocusSection={aiFocusSection}
+                onApplyDraftPatch={updateDraft}
+                onOpenExample={handleOpenExample}
+                onOpenManualStep={(step) => {
+                  setActiveManualStep(step);
+                  setActiveTab("manual_form");
+                }}
+                onDirtyStateChange={setHasPendingAiProposals}
+              />
+            )}
+
             {activeTab === "canvas" && (
-              <div className="p-gutter-md sm:p-gutter-lg flex flex-col gap-4">
+              <section className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-gutter-md sm:p-gutter-lg flex flex-col gap-4">
                 <div className="p-3.5 rounded-sm border-l-4 border-l-light-primary bg-light-surface-container-low/50 border border-light-outline-variant flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
                     <span className="font-label text-label-md text-light-primary">
                       1. Amaçlar ve Avrupa Katma Değeri
                     </span>
                     <span className="font-mono text-[11px] text-light-on-surface-variant">
-                      Koordinatör Bölümü
+                      Aynı Taslak Modeliyle Eşitlenir
                     </span>
                   </div>
                   <textarea
                     rows={3}
                     value={draft.objectives}
-                    onChange={(e) => updateDraft({ objectives: e.target.value })}
+                    onChange={(e) =>
+                      updateDraft({ objectives: e.target.value })
+                    }
                     className="w-full p-2.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm"
                   />
                 </div>
 
                 <div className="p-3.5 rounded-sm border-l-4 border-l-light-tertiary bg-light-surface-container-low/50 border border-light-outline-variant flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-label text-label-md text-light-tertiary">
-                      2. Metodoloji ve Faaliyet Kurgusu
-                    </span>
-                    <span className="font-mono text-[11px] text-light-on-surface-variant">
-                      Ortak Düzenlemeye Açık
-                    </span>
-                  </div>
+                  <span className="font-label text-label-md text-light-tertiary">
+                    2. Metodoloji ve Faaliyet Kurgusu
+                  </span>
                   <textarea
                     rows={3}
                     value={draft.activitiesAndMethodology}
@@ -382,12 +513,11 @@ export default function CoDevelopmentPage() {
                     />
                   </div>
                 </div>
-              </div>
+              </section>
             )}
 
-            {/* SEKME 2: YAPAY ZEKÂ PROJE İNCELEME & KABUL/RET STRATEJİSİ */}
             {activeTab === "ai_review" && (
-              <div className="p-gutter-md sm:p-gutter-lg flex flex-col gap-5">
+              <section className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-gutter-md sm:p-gutter-lg flex flex-col gap-5">
                 <div className="p-4 rounded-sm bg-light-surface-container-low border border-light-primary-container flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex flex-col gap-1">
                     <span className="font-mono text-[11px] text-light-primary font-bold uppercase">
@@ -397,7 +527,7 @@ export default function CoDevelopmentPage() {
                       Yapay Zekâ Destekli Proje İnceleme
                     </h2>
                     <p className="text-body-sm text-light-on-surface-variant">
-                      Projenizi geçmişte kabul edilen ve reddedilen Erasmus+ başvurularının değerlendirme stratejileriyle karşılaştırın; artıları, eksikleri ve tahmini hazırlık yüzdesini görün.
+                      Projenizi {draft.actionCode} ölçütleriyle karşılaştırın; güçlü yönleri ve ret riski oluşturan eksikleri görün.
                     </p>
                   </div>
                   <button
@@ -435,95 +565,57 @@ export default function CoDevelopmentPage() {
                     <p className="font-headline text-title-md text-light-on-surface">
                       İnceleme raporu henüz oluşturulmadı
                     </p>
-                    <p className="text-body-sm text-light-on-surface-variant max-w-lg">
-                      Yukarıdaki <strong>&ldquo;Projeyi İncele&rdquo;</strong> düğmesine tıkladığınızda yapay zekâ, projenizin {draft.actionCode} ölçütlerine uyumunu, güçlü ve zayıf yönlerini ve kabul/ret strateji analizini hazırlar.
-                    </p>
                   </div>
                 )}
 
                 {reviewResult && (
                   <div className="flex flex-col gap-5">
-                    {/* Tahmini Kabul / Hazırlık Yüzdesi & Özet */}
                     <div className="p-4 rounded-sm bg-light-surface-container-lowest border-2 border-light-primary-container grid grid-cols-1 md:grid-cols-[200px_1fr] gap-4 items-center">
                       <div className="flex flex-col items-center justify-center p-3 rounded-sm bg-light-surface-container-low border border-light-outline-variant text-center">
                         <span className="font-mono text-[11px] uppercase text-light-on-surface-variant">
                           Tahmini Kabul Uyumu
                         </span>
-                        <span
-                          className={`font-headline text-4xl font-bold mt-1 ${
-                            reviewResult.estimatedAcceptancePct >= 75
-                              ? "text-green-700"
-                              : reviewResult.estimatedAcceptancePct >= 55
-                              ? "text-light-primary"
-                              : "text-light-error"
-                          }`}
-                        >
+                        <span className="font-headline text-4xl font-bold mt-1 text-light-primary">
                           %{reviewResult.estimatedAcceptancePct}
                         </span>
                         <span className="font-label text-label-sm text-light-on-surface mt-1">
                           {reviewResult.verdictLabelTr}
                         </span>
-                        <span className="font-mono text-[10px] text-light-on-surface-variant mt-1">
-                          {reviewResult.mode === "gemini_live"
-                            ? "Gemini Canlı Analiz"
-                            : "Kural Tabanlı Analiz"}
-                        </span>
                       </div>
-
                       <div className="flex flex-col gap-3">
                         <p className="text-body-md text-light-on-surface">
                           {reviewResult.summaryTr}
                         </p>
-                        {/* 100 Puanlık Ölçüt Dağılımı */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          {reviewResult.criterionBreakdown.map((item, i) => {
-                            const pct = Math.min(
-                              100,
-                              Math.round(
-                                (item.estimatedPoints /
-                                  Math.max(1, item.maxPoints)) *
-                                  100
-                              )
-                            );
-                            return (
-                              <div
-                                key={i}
-                                className="p-2.5 rounded-sm bg-light-surface-container-low/70 border border-light-outline-variant flex flex-col gap-1"
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="font-label text-label-sm text-light-on-surface">
-                                    {item.criterionTr}
-                                  </span>
-                                  <span className="font-mono text-mono-sm font-bold text-light-primary shrink-0">
-                                    {item.estimatedPoints}/{item.maxPoints}
-                                  </span>
-                                </div>
-                                <div className="w-full h-1.5 rounded-full bg-light-surface-container overflow-hidden">
-                                  <div
-                                    className="h-full bg-light-primary rounded-full"
-                                    style={{ width: `${pct}%` }}
-                                  />
-                                </div>
-                                <span className="text-[11px] text-light-on-surface-variant">
-                                  {item.commentTr}
+                          {reviewResult.criterionBreakdown.map((item, i) => (
+                            <div
+                              key={i}
+                              className="p-2.5 rounded-sm bg-light-surface-container-low/70 border border-light-outline-variant flex flex-col gap-1"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-label text-label-sm">
+                                  {item.criterionTr}
+                                </span>
+                                <span className="font-mono text-mono-sm font-bold text-light-primary">
+                                  {item.estimatedPoints}/{item.maxPoints}
                                 </span>
                               </div>
-                            );
-                          })}
+                              <span className="text-[11px] text-light-on-surface-variant">
+                                {item.commentTr}
+                              </span>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     </div>
 
-                    {/* Artılar & Eksikler */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="p-4 rounded-sm bg-green-50/60 border border-green-700/30 flex flex-col gap-2.5">
+                      <div className="p-4 rounded-sm bg-green-50/60 border border-green-700/30 flex flex-col gap-2">
                         <div className="flex items-center gap-2 text-green-900">
                           <ThumbsUp className="w-4 h-4 shrink-0" />
-                          <h3 className="font-headline text-title-md">
-                            Artılar (Güçlü Yönler)
-                          </h3>
+                          <h3 className="font-headline text-title-md">Artılar</h3>
                         </div>
-                        <ul className="flex flex-col gap-2 text-body-sm text-green-950">
+                        <ul className="flex flex-col gap-1.5 text-body-sm text-green-950">
                           {reviewResult.pros.map((pro, idx) => (
                             <li key={idx} className="flex items-start gap-2">
                               <CheckCircle2 className="w-4 h-4 text-green-700 shrink-0 mt-0.5" />
@@ -532,15 +624,14 @@ export default function CoDevelopmentPage() {
                           ))}
                         </ul>
                       </div>
-
-                      <div className="p-4 rounded-sm bg-amber-50/70 border border-amber-600/40 flex flex-col gap-2.5">
+                      <div className="p-4 rounded-sm bg-amber-50/70 border border-amber-600/40 flex flex-col gap-2">
                         <div className="flex items-center gap-2 text-amber-950">
                           <ThumbsDown className="w-4 h-4 shrink-0" />
                           <h3 className="font-headline text-title-md">
                             Eksikler &amp; Ret Riskleri
                           </h3>
                         </div>
-                        <ul className="flex flex-col gap-2 text-body-sm text-amber-950">
+                        <ul className="flex flex-col gap-1.5 text-body-sm text-amber-950">
                           {reviewResult.cons.map((con, idx) => (
                             <li key={idx} className="flex items-start gap-2">
                               <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
@@ -551,68 +642,17 @@ export default function CoDevelopmentPage() {
                       </div>
                     </div>
 
-                    {/* Kabul Edilen vs Reddedilen Projeler Analiz Stratejisi */}
-                    <div className="flex flex-col gap-2.5">
-                      <h3 className="font-headline text-title-md text-light-on-surface">
-                        Kabul Edilen ve Reddedilen Projelerden Çıkarılan Strateji
-                      </h3>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        {reviewResult.acceptedVsRejectedStrategy.map(
-                          (st, idx) => (
-                            <div
-                              key={idx}
-                              className="p-3.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-2 text-body-sm"
-                            >
-                              <span className="font-headline text-label-lg text-light-primary">
-                                {st.patternTr}
-                              </span>
-                              <div className="text-[12px] text-green-900">
-                                <strong>Kabul Edilenler:</strong>{" "}
-                                {st.acceptedPracticeTr}
-                              </div>
-                              <div className="text-[12px] text-amber-950">
-                                <strong>Reddedilenler:</strong>{" "}
-                                {st.rejectedPitfallTr}
-                              </div>
-                              <div className="pt-2 mt-auto border-t border-light-outline-variant text-[12px] text-light-on-surface">
-                                <strong className="text-light-secondary">
-                                  Bu Proje İçin Öneri:
-                                </strong>{" "}
-                                {st.actionForThisProjectTr}
-                              </div>
-                            </div>
-                          )
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Öncelikli Düzeltme Adımları */}
-                    {reviewResult.priorityFixes.length > 0 && (
-                      <div className="p-4 rounded-sm bg-light-surface-container-lowest border border-light-primary-container flex flex-col gap-2">
-                        <h3 className="font-headline text-title-md text-light-on-surface">
-                          Başvuru Öncesi Öncelikli Düzeltme Adımları
-                        </h3>
-                        <ol className="list-decimal list-inside flex flex-col gap-1.5 text-body-sm text-light-on-surface">
-                          {reviewResult.priorityFixes.map((fix, idx) => (
-                            <li key={idx}>{fix}</li>
-                          ))}
-                        </ol>
-                      </div>
-                    )}
-
-                    {/* Şeffaflık Notu */}
                     <div className="p-3 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex items-start gap-2 text-[12px] text-light-on-surface-variant">
                       <ShieldAlert className="w-4 h-4 text-light-secondary shrink-0 mt-0.5" />
                       <span>{reviewResult.disclaimerTr}</span>
                     </div>
                   </div>
                 )}
-              </div>
+              </section>
             )}
 
-            {/* SEKME 3: GÖREVLER VE SON TARİHLER */}
             {activeTab === "tasks_calendar" && (
-              <div className="p-gutter-md sm:p-gutter-lg flex flex-col gap-4">
+              <section className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-gutter-md sm:p-gutter-lg flex flex-col gap-4">
                 <div className="flex flex-col divide-y divide-light-outline-variant border border-light-outline-variant rounded-sm">
                   {tasks.map((task) => (
                     <label
@@ -693,12 +733,11 @@ export default function CoDevelopmentPage() {
                     <span>Ekle</span>
                   </button>
                 </form>
-              </div>
+              </section>
             )}
 
-            {/* SEKME 3: SÜRÜMLER VE ONAY GEÇMİŞİ */}
             {activeTab === "versions_approvals" && (
-              <div className="p-gutter-md sm:p-gutter-lg flex flex-col gap-4">
+              <section className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-gutter-md sm:p-gutter-lg flex flex-col gap-4">
                 <form
                   onSubmit={handleSaveSnapshot}
                   className="flex flex-col sm:flex-row gap-2"
@@ -738,9 +777,9 @@ export default function CoDevelopmentPage() {
                     </div>
                   ))}
                 </div>
-              </div>
+              </section>
             )}
-          </section>
+          </div>
 
           {/* SAĞ PANEL: BÖLÜM BAZLI İNCELEME YORUMLARI */}
           <aside className="bg-light-surface-container-lowest border border-light-primary-container rounded-sm p-gutter-md flex flex-col gap-3">
@@ -785,11 +824,15 @@ export default function CoDevelopmentPage() {
                 onChange={(e) => setCommentSection(e.target.value)}
                 className="px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low text-body-sm"
               >
-                <option value="Amaçlar & Katma Değer">Amaçlar &amp; Katma Değer</option>
+                <option value="Amaçlar & Katma Değer">
+                  Amaçlar &amp; Katma Değer
+                </option>
                 <option value="WP1 · Yönetim">WP1 · Yönetim</option>
                 <option value="WP2 · Metodoloji">WP2 · Metodoloji</option>
                 <option value="Bütçe Dağılımı">Bütçe Dağılımı</option>
-                <option value="Yaygınlaştırma & OER">Yaygınlaştırma &amp; OER</option>
+                <option value="Yaygınlaştırma & OER">
+                  Yaygınlaştırma &amp; OER
+                </option>
               </select>
               <textarea
                 rows={2}
@@ -810,6 +853,16 @@ export default function CoDevelopmentPage() {
           </aside>
         </div>
       </main>
+
+      {/* Her Form Adımı İçin Erişilebilir Örnek Yan Çekmecesi */}
+      <StepExampleDrawer
+        open={exampleState.open}
+        stepKey={exampleState.key}
+        actionCode={draft.actionCode}
+        callYear={draft.callYear}
+        triggerRef={exampleState.triggerRef}
+        onClose={handleCloseExample}
+      />
     </AppShell>
   );
 }

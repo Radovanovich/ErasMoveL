@@ -29,22 +29,43 @@ export interface DraftWorkPackageEntry {
 export interface ProjectPreparationDraft {
   id: string;
   title: string;
+  titleEn: string;
+  acronym: string;
   actionCode: ActionCode;
   callYear: CallYear;
+  callRound: "R1" | "R2";
+  applicationLanguage: string;
+  nationalAgencyCode: string;
+  startDate: string;
+  accreditationCode: string;
   priorityTheme: string;
+  secondaryPriority: string;
   targetAgeGroup: string;
   durationMonths: number;
   summary: string;
+  summaryEn: string;
   needsAnalysis: string;
+  evidenceBaseline: string;
+  participantProfile: string;
+  barriersAndInclusion: string;
+  consultedStakeholders: string;
+  priorityAlignment: string;
+  europeanAddedValue: string;
   objectives: string;
+  smartIndicators: string;
+  cooperationGovernance: string;
   activitiesAndMethodology: string;
   disseminationPlan: string;
+  evaluationRecognition: string;
   sustainabilityPlan: string;
   riskMitigation: string;
+  safeguardingAndDataProtection: string;
+  greenAndDigitalPractices: string;
   budgetJustification: string;
+  annexChecklist: Record<string, boolean>;
   // KA210 / KA220 için seçilen götürü hibe
   selectedLumpSumEur: number;
-  // KA122 için birim maliyet çalışma parametreleri
+  // KA122 / KA121 için birim maliyet çalışma parametreleri
   ka122UnitParams: {
     travelDistanceBandId: string;
     isGreenTravel: boolean;
@@ -60,6 +81,132 @@ export interface ProjectPreparationDraft {
   partners: DraftPartnerEntry[];
   workPackages: DraftWorkPackageEntry[];
   updatedAt: string;
+}
+
+export const DEFAULT_ANNEX_CHECKLIST: Record<string, boolean> = {
+  declaration_on_honour: false,
+  partner_mandates: false,
+  timetable_annex: false,
+  oid_registration_verified: false,
+  erasmus_plan_or_quality_standards: false,
+};
+
+export function createEmptyDraftDefaults(
+  base?: Partial<ProjectPreparationDraft>
+): Omit<
+  ProjectPreparationDraft,
+  | "id"
+  | "title"
+  | "actionCode"
+  | "callYear"
+  | "priorityTheme"
+  | "targetAgeGroup"
+  | "durationMonths"
+  | "summary"
+  | "needsAnalysis"
+  | "objectives"
+  | "activitiesAndMethodology"
+  | "disseminationPlan"
+  | "sustainabilityPlan"
+  | "riskMitigation"
+  | "budgetJustification"
+  | "selectedLumpSumEur"
+  | "ka122UnitParams"
+  | "partners"
+  | "workPackages"
+  | "updatedAt"
+> {
+  return {
+    titleEn: base?.titleEn ?? "",
+    acronym: base?.acronym ?? "",
+    callRound: base?.callRound === "R2" ? "R2" : "R1",
+    applicationLanguage: base?.applicationLanguage ?? "TR",
+    nationalAgencyCode: base?.nationalAgencyCode ?? "TR01",
+    startDate: base?.startDate ?? "2026-09-01",
+    accreditationCode: base?.accreditationCode ?? "",
+    secondaryPriority: base?.secondaryPriority ?? "",
+    evidenceBaseline: base?.evidenceBaseline ?? "",
+    participantProfile: base?.participantProfile ?? "",
+    barriersAndInclusion: base?.barriersAndInclusion ?? "",
+    consultedStakeholders: base?.consultedStakeholders ?? "",
+    priorityAlignment: base?.priorityAlignment ?? "",
+    europeanAddedValue: base?.europeanAddedValue ?? "",
+    summaryEn: base?.summaryEn ?? "",
+    smartIndicators: base?.smartIndicators ?? "",
+    cooperationGovernance: base?.cooperationGovernance ?? "",
+    evaluationRecognition: base?.evaluationRecognition ?? "",
+    safeguardingAndDataProtection: base?.safeguardingAndDataProtection ?? "",
+    greenAndDigitalPractices: base?.greenAndDigitalPractices ?? "",
+    annexChecklist: {
+      ...DEFAULT_ANNEX_CHECKLIST,
+      ...(base?.annexChecklist || {}),
+    },
+  };
+}
+
+export function normalizeProjectDraft(
+  partial: Partial<ProjectPreparationDraft>,
+  fallback: ProjectPreparationDraft
+): ProjectPreparationDraft {
+  const merged = { ...fallback, ...partial };
+  return {
+    ...merged,
+    ...createEmptyDraftDefaults(merged),
+    ka122UnitParams: {
+      ...fallback.ka122UnitParams,
+      ...(partial.ka122UnitParams || {}),
+    },
+    partners: Array.isArray(partial.partners)
+      ? partial.partners
+      : fallback.partners,
+    workPackages: Array.isArray(partial.workPackages)
+      ? partial.workPackages
+      : fallback.workPackages,
+  };
+}
+
+export function extractVerificationPlaceholders(
+  draft: ProjectPreparationDraft
+): { fieldKey: string; placeholder: string }[] {
+  const textKeys: (keyof ProjectPreparationDraft)[] = [
+    "title",
+    "titleEn",
+    "accreditationCode",
+    "summary",
+    "summaryEn",
+    "needsAnalysis",
+    "evidenceBaseline",
+    "participantProfile",
+    "barriersAndInclusion",
+    "consultedStakeholders",
+    "priorityAlignment",
+    "europeanAddedValue",
+    "objectives",
+    "smartIndicators",
+    "cooperationGovernance",
+    "activitiesAndMethodology",
+    "disseminationPlan",
+    "evaluationRecognition",
+    "sustainabilityPlan",
+    "riskMitigation",
+    "safeguardingAndDataProtection",
+    "greenAndDigitalPractices",
+    "budgetJustification",
+  ];
+  const found: { fieldKey: string; placeholder: string }[] = [];
+  const regex = /\[Kullanıcı Doğrulaması Gerekli:[^\]]+\]/g;
+
+  for (const key of textKeys) {
+    const val = draft[key];
+    if (typeof val !== "string" || !val) continue;
+    const matches = val.match(regex);
+    if (matches) {
+      for (const m of matches) {
+        found.push({ fieldKey: String(key), placeholder: m });
+      }
+    }
+  }
+  return found;
 }
 
 export type ConsistencySeverity = "error" | "warning" | "ok";
@@ -88,7 +235,9 @@ export function calculateKa122EstimatedTotalEur(
   inclusionEur: number;
   totalEur: number;
 } {
-  const spec = getActionRuleSpec("KA122-SCH", draft.callYear);
+  const targetCode =
+    draft.actionCode === "KA121-VET" ? "KA121-VET" : "KA122-SCH";
+  const spec = getActionRuleSpec(targetCode, draft.callYear);
   const p = draft.ka122UnitParams;
   const totalPax = Math.max(0, p.learnerParticipants + p.staffParticipants);
 
@@ -266,26 +415,35 @@ export function runConsistencyChecks(
     });
   }
 
-  if (draft.actionCode === "KA122-SCH") {
+  if (draft.actionCode === "KA122-SCH" || draft.actionCode === "KA121-VET") {
     const hostingPartners = draft.partners.filter(
       (p) => p.role === "hosting_partner" || p.role === "full_partner"
     );
+    if (draft.actionCode === "KA121-VET" && !draft.accreditationCode?.trim()) {
+      results.push({
+        id: "ka121-accreditation-missing",
+        categoryTr: "Ülke & Ortaklık Uygunluğu",
+        severity: "error",
+        titleTr: "KA121-VET için geçerli KA120-VET akreditasyon kodu girilmedi",
+        detailTr:
+          "Akredite KA121-VET yıllık hibe talebinde onaylı KA120-VET akreditasyon numarası ve Erasmus Planı bağlantısı zorunludur.",
+      });
+    }
     if (hostingPartners.length === 0) {
       results.push({
-        id: "ka122-hosting-missing",
+        id: "ka1-hosting-missing",
         categoryTr: "Ülke & Ortaklık Uygunluğu",
         severity: "warning",
         titleTr: "Yurt dışı ev sahibi (hosting) kurum henüz tanımlanmadı",
-        detailTr:
-          "KA122-SCH başvurusunu tek okul yapar; ancak hareketlilik kalitesini kanıtlamak için en az 1 ev sahibi kurum planlanması güçlü biçimde önerilir.",
+        detailTr: `${draft.actionCode} başvurusunu tek kurum yapar; ancak öğrenme/staj hareketliliklerinin kalitesi için en az 1 yurt dışı ev sahibi kurum planlanması önerilir.`,
       });
     } else {
       results.push({
-        id: "ka122-hosting-ok",
+        id: "ka1-hosting-ok",
         categoryTr: "Ülke & Ortaklık Uygunluğu",
         severity: "ok",
         titleTr: `Tek başvuru sahibi + ${hostingPartners.length} ev sahibi kurum yapısı doğru`,
-        detailTr: "KA122-SCH tekil başvuru mantığına uyumlu.",
+        detailTr: `${draft.actionCode} tekil başvuru mantığına uyumlu.`,
       });
     }
   } else {
@@ -422,10 +580,10 @@ export function runConsistencyChecks(
       }
     }
   } else {
-    // KA122-SCH Unit Cost kontrolleri
+    // KA122-SCH / KA121-VET Unit Cost kontrolleri
     const p = draft.ka122UnitParams;
     const totalPax = p.learnerParticipants + p.staffParticipants;
-    if (totalPax > 30) {
+    if (draft.actionCode === "KA122-SCH" && totalPax > 30) {
       results.push({
         id: "ka122-max-30-pax",
         categoryTr: "Bütçe & Hibe Yöntemi",
@@ -437,7 +595,7 @@ export function runConsistencyChecks(
     }
     if (p.jobShadowingSameMentorConcurrent > 2) {
       results.push({
-        id: "ka122-job-shadowing-2026",
+        id: "ka1-job-shadowing-2026",
         categoryTr: "Hedef, Faaliyet & Gösterge Uyumu",
         severity: "error",
         titleTr: "2026 İşbaşı Gözlem (Job Shadowing) eşzamanlı katılımcı kuralı ihlali",
@@ -446,10 +604,10 @@ export function runConsistencyChecks(
       });
     } else {
       results.push({
-        id: "ka122-unitcost-ok",
+        id: "ka1-unitcost-ok",
         categoryTr: "Bütçe & Hibe Yöntemi",
         severity: "ok",
-        titleTr: "KA122-SCH birim maliyet parametreleri rehber sınırlarıyla uyumlu",
+        titleTr: `${draft.actionCode} birim maliyet parametreleri rehber sınırlarıyla uyumlu`,
         detailTr: `${totalPax} toplam katılımcı ve ${p.isGreenTravel ? "Yeşil Seyahat" : "Standart Seyahat"} katsayısı uygulandı.`,
       });
     }
@@ -518,6 +676,20 @@ export function runConsistencyChecks(
       severity: "ok",
       titleTr: "İhtiyaç, hedef, yaygınlaştırma, sürdürülebilirlik ve risk bölümleri dolu",
       detailTr: "Tüm temel anlatı blokları asgari uzunluk eşiğini karşılıyor.",
+    });
+  }
+
+  const unresolvedPlaceholders = extractVerificationPlaceholders(draft);
+  if (unresolvedPlaceholders.length > 0) {
+    results.push({
+      id: "unresolved-verification-placeholders",
+      categoryTr: "Kaynak & Çağrı Sürüm Doğrulaması",
+      severity: "warning",
+      titleTr: `${unresolvedPlaceholders.length} adet doğrulanmamış YZ yer tutucusu bulunuyor`,
+      detailTr: `AB portalına aktarmadan önce kurumunuza özgü verilerle doldurulmalı: ${unresolvedPlaceholders
+        .slice(0, 3)
+        .map((u) => u.placeholder)
+        .join(", ")}`,
     });
   }
 

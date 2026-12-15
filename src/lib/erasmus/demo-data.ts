@@ -443,27 +443,66 @@ export const DEMO_PARTNER_ANNOUNCEMENTS: PartnerAnnouncement[] = [
 export const INITIAL_PROJECT_DRAFT: ProjectPreparationDraft = {
   id: "draft-greenlab-2026",
   title: "GreenLab Europe: Sıfır Atık Okul Laboratuvarları ve İklim Okuryazarlığı",
+  titleEn: "GreenLab Europe: Zero-Waste School Labs and Climate Data Literacy",
+  acronym: "GREENLAB",
   actionCode: "KA220-SCH",
   callYear: 2026,
+  callRound: "R1",
+  applicationLanguage: "TR",
+  nationalAgencyCode: "TR01",
+  startDate: "2026-09-01",
+  accreditationCode: "",
   priorityTheme: "Çevre ve İklim Değişikliğiyle Mücadele (Yatay Öncelik)",
+  secondaryPriority: "Dijital Dönüşüm ve Yeşil Pedagoji (Sektörel)",
   targetAgeGroup: "15–18 Yaş (Lise Öğrencileri ve STEM Öğretmenleri)",
   durationMonths: 24,
   summary:
     "Türkiye, İtalya, İspanya ve Polonya'dan 4 ortaöğretim kurumunun iş birliğiyle 15–18 yaş grubu öğrenciler için düşük maliyetli sıfır atık okul laboratuvarları kurulacak ve açık lisanslı (CC BY-SA) iklim okuryazarlığı dijital modülleri geliştirilecektir.",
+  summaryEn:
+    "In cooperation with four secondary schools from Türkiye, Italy, Spain, and Poland, GreenLab Europe establishes low-cost zero-waste school laboratories and open-licensed (CC BY-SA) climate data literacy modules for learners aged 15-18.",
   needsAnalysis:
     "Dört ortak okulda yapılan 2026 ön anketine göre (n=620 öğrenci, 58 öğretmen), iklim değişikliği konuları teorik düzeyde kalmakta; okulların %78'inde uygulamalı atık/enerji ölçüm atölyesi bulunmamaktadır. Ulusötesi veri karşılaştırması için ortak metodolojiye ihtiyaç vardır.",
+  evidenceBaseline:
+    "Kurum içi 2025–2026 STEM öz değerlendirme raporu (620 öğrenci / 58 öğretmen) ve 4 okulun yıllık enerji-atık gözlem kayıtları temel alınmıştır.",
+  participantProfile:
+    "15–18 yaş aralığında 120 doğrudan lise öğrencisi, 40 Fen/Bilişim öğretmeni ve 160 yerel çalıştay katılımcısı.",
+  barriersAndInclusion:
+    "Kırsal bölgeden ulaşım engeli yaşayan ve sosyo-ekonomik açıdan daha az imkâna sahip öğrenciler için cihaz erişimi, çift dilli rehberlik ve kapsayıcılık desteği planlanmıştır.",
+  consultedStakeholders:
+    "Okul zümre kurulları, öğrenci çevre kulüpleri, ilçe millî eğitim Ar-Ge birimi ve dört ortak okul yönetim kurulu.",
+  priorityAlignment:
+    "Yatay öncelik olan Çevre ve İklim Değişikliğiyle Mücadele ile Dijital Dönüşüm önceliklerini okul laboratuvarlarında veri odaklı sürdürülebilirlik uygulamalarıyla birleştirir.",
+  europeanAddedValue:
+    "Tek ülkede üretilen bir müfredat farklı iklim ve belediye atık yönetim sistemlerini yansıtmaz; dört ülkenin gerçek okul verilerini karşılaştırması öğrencilere Avrupa ölçeğinde bilimsel ölçüt kazandırır.",
   objectives:
     "1) 24 ay içinde 4 okulda öğrenci liderliğinde sıfır atık ve enerji izleme laboratuvarı kurmak; 2) TR, IT, ES, PL ve EN dillerinde 6 modüllük açık erişimli iklim veri okuryazarlığı rehberi üretmek; 3) En az 40 öğretmenin yeşil pedagoji uygulama yetkinliğini ölçülebilir biçimde artırmak.",
+  smartIndicators:
+    "S: 4 okulda çalışan laboratuvar; M: en az 120 öğrenci veri seti & %25 sınıf atığı azaltımı hedefi; A: mevcut mikrodenetleyici kitiyle uygulanabilir; R: okul müfredatıyla uyumlu; T: 24. ay sonu.",
+  cooperationGovernance:
+    "Her ay çevrimiçi yürütme kurulu toplantısı, ortak kararlarda oy birliği ilkesi, görev ve bütçe paylaşımlarının imzalı Ortaklık Yetki Belgeleri (Mandate) ve üç aylık izleme tablolarıyla denetlenmesi.",
   activitiesAndMethodology:
     "İş paketi tabanlı (Work Package) karma metodoloji uygulanacaktır. Öğrenciler kendi okullarının atık ve enerji verilerini toplayacak, çevrimiçi eTwinning çalışma alanında karşılaştıracak ve pilot uygulama haftalarında ortak protokolü test edecektir.",
   disseminationPlan:
     "Üretilen tüm ders modülleri European School Education Platform (ESEP), Erasmus+ Project Results Platform ve ortak okulların açık web sayfalarında CC BY-SA 4.0 açık lisansıyla yayınlanacak; her ülkede en az 1 yerel çoğaltıcı öğretmen atölyesi düzenlenecektir.",
+  evaluationRecognition:
+    "Öğrenme kazanımları ön-son yeterlilik testleri ve Europass/kurum içi dijital rozetlerle değerlendirilecek; her iş paketi sonunda kalite güvence raporu hazırlanacaktır.",
   sustainabilityPlan:
     "Kurulan sıfır atık istasyonları ortak okulların yıllık çevre kulübü yönergelerine ve seçmeli iklim/STEM ders planlarına resmî olarak entegre edilecek; ek hibe gerektirmeden proje sonrasında da öğrenci takımlarınca işletilecektir.",
   riskMitigation:
     "Personel değişikliği riskine karşı her kurumda 2 yedek proje öğretmeni görevlendirilecek; seyahat engellerinde hibrit/çevrimiçi protokol devreye alınacak; veri koruma süreçleri KVKK ve GDPR kurallarına uygun yürütülecektir.",
+  safeguardingAndDataProtection:
+    "18 yaş altı öğrenciler için veli izin formları, seyahatlerde refakatçi öğretmen oranı, acil durum iletişim protokolü ve öğrenci veri anonimleştirme (KVKK/GDPR) uygulanır.",
+  greenAndDigitalPractices:
+    "Uluslararası toplantıların yarısı çevrimiçi düzenlenir; fiziksel hareketliliklerde yeşil seyahat rotaları teşvik edilir ve tüm materyaller kâğıtsız açık dijital formatta sunulur.",
   budgetJustification:
     "120.000 EUR götürü hibe paketi; proje yönetimi (%15), müfredat ve sensör kiti geliştirme (%35), dört ülkede pilot uygulama ve öğrenme etkinlikleri (%30) ile açık erişimli yaygınlaştırma çalışmalarına (%20) çıktılarla orantılı biçimde dağıtılmıştır.",
+  annexChecklist: {
+    declaration_on_honour: false,
+    partner_mandates: false,
+    timetable_annex: true,
+    oid_registration_verified: true,
+    erasmus_plan_or_quality_standards: true,
+  },
   selectedLumpSumEur: 120000,
   ka122UnitParams: {
     travelDistanceBandId: "500-1999",

@@ -10,7 +10,12 @@
  *   "needs_official_verification" olarak işaretlenir.
  */
 
-export type ActionCode = "KA122-SCH" | "KA210-SCH" | "KA220-SCH" | "KA210-YOU";
+export type ActionCode =
+  | "KA122-SCH"
+  | "KA121-VET"
+  | "KA210-SCH"
+  | "KA220-SCH"
+  | "KA210-YOU";
 export type CallYear = 2026 | 2027;
 
 export type CountryEligibilityCategory =
@@ -64,7 +69,7 @@ export interface ActionRuleSpec {
   code: ActionCode;
   callYear: CallYear;
   keyAction: "KA1" | "KA2";
-  sectorTr: "Okul Eğitimi (SCH)" | "Gençlik (YOU)";
+  sectorTr: "Okul Eğitimi (SCH)" | "Mesleki Eğitim (VET)" | "Gençlik (YOU)";
   titleTr: string;
   shortDescTr: string;
   budgetModel: "unit_cost" | "lump_sum";
@@ -353,15 +358,18 @@ export function evaluateCountryEligibility(
     };
   }
 
-  // KA122-SCH
+  // KA122-SCH / KA121-VET (KA1 Hareketlilik)
   return {
     country,
     category: "third_country_non_associated_conditional",
     canBeApplicant: false,
     canBeFullPartner: false,
-    canBeConditionalHostOrPartner: false,
+    canBeConditionalHostOrPartner: actionCode === "KA121-VET",
     statusLabelTr: "İlişkili Olmayan Üçüncü Ülke · Başvuru Sahibi Olamaz",
-    explanationTr: `${country.nameTr}, KA122-SCH kapsamında başvuru sahibi olamaz. Giden hareketliliklerin (ev sahibi kurum) uygunluğu için ${callYear} Program Rehberi Bölge 13–14 kuralları resmî kaynakla doğrulanmalıdır.`,
+    explanationTr:
+      actionCode === "KA121-VET"
+        ? `${country.nameTr}, KA121-VET kapsamında başvuru sahibi olamaz. Akredite kurumların uluslararası staj/giden hareketlilik koşulları için ${callYear} Program Rehberi KA121-VET kuralları resmî kaynakla doğrulanmalıdır.`
+        : `${country.nameTr}, KA122-SCH kapsamında başvuru sahibi olamaz. Giden hareketliliklerin (ev sahibi kurum) uygunluğu için ${callYear} Program Rehberi Bölge 13–14 kuralları resmî kaynakla doğrulanmalıdır.`,
     verificationState: "needs_official_verification",
   };
 }
@@ -395,6 +403,137 @@ export function getActionRuleSpec(
   callYear: CallYear
 ): ActionRuleSpec {
   const sourceMeta = CALL_SOURCES[callYear];
+
+  if (actionCode === "KA121-VET") {
+    return {
+      code: "KA121-VET",
+      callYear,
+      keyAction: "KA1",
+      sectorTr: "Mesleki Eğitim (VET)",
+      titleTr:
+        "Mesleki Eğitimde Akredite Kurumlar için Öğrenici ve Personel Hareketliliği (KA121-VET)",
+      shortDescTr:
+        "Geçerli KA120-VET Erasmus Akreditasyonuna sahip kurumların veya hareketlilik konsorsiyumlarının onaylı Erasmus Planı doğrultusunda yıllık hibe talep ettiği birim maliyetli (unit cost) proje türü.",
+      budgetModel: "unit_cost",
+      durationMonths: {
+        min: 15,
+        max: 24,
+        recommendedNoteTr:
+          "Akredite KA121 yıllık hibe sözleşmeleri standart olarak 15 ay süreyle başlar (toplam proje süresi azami 24 aya kadar uzatılabilir; Ulusal Ajans sözleşme koşulları doğrulanmalıdır).",
+      },
+      partnershipRule: {
+        minOrganizations: 1,
+        minProgrammeCountries: 1,
+        isSingleApplicantWithHostingPartners: true,
+        ruleSummaryTr:
+          "Başvuru geçerli KA120-VET akreditasyonuna sahip tek kurum veya akredite konsorsiyum koordinatörü tarafından Ulusal Ajansa yapılır. Faaliyetler için yurt dışı ev sahibi mesleki eğitim okulu, işletme veya eğitim merkezi planlanır.",
+        eligibleOrgTypesTr: [
+          "KA120-VET Erasmus Akreditasyonuna sahip mesleki/teknik eğitim kurumları ve eğitim merkezleri",
+          "Akredite Mesleki Eğitim Hareketlilik Konsorsiyumu koordinatörleri",
+        ],
+      },
+      activitiesTr: [
+        {
+          id: "vet-learner-short",
+          labelTr: "Mesleki Eğitim Öğrenicileri Kısa Dönemli Hareketliliği",
+          durationDaysRange: "10 – 89 gün",
+          ruleNoteTr:
+            "Ortak mesleki okul veya işletmede iş temelli mesleki staj/uygulamalı öğrenme (daha az imkânlılar için asgari 2 gün).",
+        },
+        {
+          id: "vet-erasmuspro",
+          labelTr: "ErasmusPro Uzun Dönemli Öğrenici Hareketliliği",
+          durationDaysRange: "90 – 365 gün",
+          ruleNoteTr:
+            "İşletmelerde veya mesleki eğitim sağlayıcılarında uzun dönemli uygulamalı staj; kapsayıcılık ve öğrenme çıktısı (ECVET/Europass) planı gerekir.",
+        },
+        {
+          id: "vet-skills-comp",
+          labelTr: "Uluslararası Mesleki Beceri Yarışmalarına Katılım",
+          durationDaysRange: "1 – 10 gün",
+          ruleNoteTr:
+            "Öğrenciler ve eşlik eden mentor öğretmenlerle uluslararası sektör yarışmalarına katılım.",
+        },
+        {
+          id: "vet-staff-shadowing",
+          labelTr: "Mesleki Eğitim Personeli İşbaşı Gözlem & Öğretim Görevi",
+          durationDaysRange: "2 – 60 gün (gözlem) / 2 – 365 gün (öğretim)",
+          ruleNoteTr:
+            "2026 Rehber Kuralı: Aynı ev sahibi kurumda aynı mentoru aynı anda en fazla 2 personel gözlemleyebilir.",
+        },
+      ],
+      requiredApplicationSections: [
+        {
+          id: "erasmus_plan_link",
+          titleTr: "Onaylı Erasmus Planı Hedefleri ve Yıllık İlerleme",
+          descriptionTr:
+            "Akredite kurumun onaylı Erasmus Planı hedefleriyle bağlantısı ve yıllık hareketlilik kapsamı (bu form KA122 gibi tam puanlı rekabetçi proje metni değil, yıllık hibe dağıtım talebidir).",
+          minCharsRecommended: 120,
+        },
+        {
+          id: "vet_activities_targets",
+          titleTr: "Planlanan Mesleki Hareketlilik Faaliyetleri ve Hedef Sayılar",
+          descriptionTr:
+            "Kısa/uzun dönem (ErasmusPro) öğrenici stajları, personel gözlemi/öğretim hedefleri ve işletme ortaklıkları.",
+          minCharsRecommended: 130,
+        },
+        {
+          id: "quality_standards",
+          titleTr: "Erasmus Kalite Standartları, Kapsayıcılık ve Güvenlik",
+          descriptionTr:
+            "İş yeri güvenliği, staj sözleşmeleri, mentorluk, Europass/öğrenme çıktılarının tanınması ve yeşil/dijital uygulamalar.",
+          minCharsRecommended: 120,
+        },
+        {
+          id: "budget_unit_cost",
+          titleTr: "Birim Maliyet Hibe Talebi ve Katılımcı Dağılımı",
+          descriptionTr:
+            "Mesafe bandı, yeşil seyahat, günlük bireysel destek, kurumsal destek ve kapsayıcılık destek tutarlarının faaliyet hedefleriyle tutarlılığı.",
+          minCharsRecommended: 110,
+        },
+      ],
+      awardCriteria: [
+        {
+          id: "erasmus_plan_coherence",
+          titleTr: "Onaylı Erasmus Planı ile Tutarlılık",
+          titleEn: "Coherence with the approved Erasmus Plan",
+          maxPoints: 40,
+          minPassPoints: 20,
+          checkPromptsTr: [
+            "Talep edilen yıllık hareketlilik hedefleri onaylı KA120-VET Erasmus Planı hedeflerini destekliyor mu?",
+          ],
+        },
+        {
+          id: "targets_absorption",
+          titleTr: "Hedeflerin Gerçekçiliği ve Bütçe Emme Kapasitesi",
+          titleEn: "Realism of targets and absorption capacity",
+          maxPoints: 30,
+          minPassPoints: 15,
+          checkPromptsTr: [
+            "Öğrenici/stajyer ve işletme hedefleri kurumun geçmiş uygulama kapasitesiyle orantılı mı?",
+          ],
+        },
+        {
+          id: "quality_inclusion",
+          titleTr: "Kalite Standartları, Kapsayıcılık ve Yeşil Uygulamalar",
+          titleEn: "Quality standards, inclusion and green practices",
+          maxPoints: 30,
+          minPassPoints: 15,
+          checkPromptsTr: [
+            "Daha az imkânlı VET öğrencileri, iş sağlığı-güvenliği ve öğrenme çıktılarının tanınması güvence altına alınmış mı?",
+          ],
+        },
+      ],
+      totalPassThreshold: 60,
+      unitCostReference: {
+        ...KA122_UNIT_COST_2026!,
+        verificationState: sourceMeta.verificationState,
+        noteTr:
+          "KA121-VET yıllık hibe tutarı Ulusal Ajansın mevcut bütçe zarfı ve kurumun geçmiş performans/puan dağıtım kurallarına göre belirlenir; kesin günlük staj ve personel oranları Türkiye Ulusal Ajansı 2026 VET El Kitabı ve canlı Webform üzerinden doğrulanmalıdır.",
+      },
+      sourceMeta,
+    };
+  }
 
   if (actionCode === "KA122-SCH") {
     return {
