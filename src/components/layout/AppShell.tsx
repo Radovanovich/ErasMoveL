@@ -1,19 +1,23 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   Bell,
   BookOpen,
   Building2,
+  ChevronDown,
   Compass,
   FileEdit,
+  Globe,
   HelpCircle,
   LogOut,
   MapPin,
   Menu,
   MessageSquare,
+  Search,
   Settings,
   ShieldCheck,
   Users,
@@ -22,30 +26,49 @@ import {
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { AmbientColorCloud } from "@/components/brand/AmbientColorCloud";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
-
-// URL'lerde ASCII güvenli rota kullanımı (/studyo)
-const SAFE_PRIMARY_NAV = [
-  { href: "/studyo", labelTr: "Proje Stüdyosu", labelEn: "Project Studio", icon: Compass },
-  { href: "/harita", labelTr: "Avrupa Haritası", labelEn: "Europe Map", icon: MapPin },
-  { href: "/gelistirme", labelTr: "Ortak Geliştirme", labelEn: "Co-Development", icon: FileEdit },
-  { href: "/ortaklar", labelTr: "Kurum & Ağ", labelEn: "Partners & Network", icon: Users },
-  { href: "/kaynaklar", labelTr: "Çağrı Kaynakları", labelEn: "Call Library", icon: BookOpen },
-];
+import {
+  EU_ERASMUS_LANGUAGES,
+  getUiStrings,
+} from "@/lib/i18n/translations";
 
 export function AppShell({
   children,
-  pageBadge,
+  searchQuery,
+  onSearchChange,
 }: {
   children: React.ReactNode;
   pageBadge?: string;
+  searchQuery?: string;
+  onSearchChange?: (val: string) => void;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { locale, setLocale, profile, notifications, threads } = useErasMoveL();
+  const t = getUiStrings(locale);
+
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [localSearch, setLocalSearch] = useState("");
+
+  const langRef = useRef<HTMLDivElement>(null);
+  const userRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (langRef.current && !langRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+      if (userRef.current && !userRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
 
   const unreadNotifs = notifications.filter((n) => !n.read).length;
-  const unreadMessages = threads.reduce((acc, t) => acc + t.unreadCount, 0);
+  const unreadMessages = threads.reduce((acc, th) => acc + th.unreadCount, 0);
 
   const initials = profile.coordinatorName
     .split(/\s+/)
@@ -54,103 +77,151 @@ export function AppShell({
     .slice(0, 2)
     .toUpperCase();
 
+  const currentSearchValue = searchQuery !== undefined ? searchQuery : localSearch;
+  const handleSearchInput = (val: string) => {
+    if (onSearchChange) {
+      onSearchChange(val);
+    } else {
+      setLocalSearch(val);
+    }
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onSearchChange && localSearch.trim()) {
+      router.push(`/studyo?q=${encodeURIComponent(localSearch.trim())}`);
+    }
+  };
+
+  const primaryNav = [
+    { href: "/studyo", label: t.navStudio, icon: Compass },
+    { href: "/harita", label: t.navMap, icon: MapPin },
+    { href: "/gelistirme", label: t.navCoDev, icon: FileEdit },
+    { href: "/ortaklar", label: t.navPartners, icon: Users },
+    { href: "/kaynaklar", label: t.navLibrary, icon: BookOpen },
+  ];
+
   return (
     <div className="relative min-h-screen flex flex-col bg-light-surface">
       <AmbientColorCloud intensity="subtle" />
 
-      {/* Üst Başlık (Header) */}
-      <header className="sticky top-0 z-40 bg-light-surface-container-lowest/95 backdrop-blur-sm border-b-2 border-light-primary-container px-gutter-sm sm:px-gutter-md lg:px-gutter-lg py-2">
-        <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-gutter-sm">
-          <div className="flex items-center gap-gutter-sm min-w-0">
+      {/* Üst Başlık (Header) — Stitch HTML ile uyumlu: Geri Dön, Logo, Orta Arama Çubuğu, 29 Dil Seçici, Bildirimler, Kullanıcı */}
+      <header className="sticky top-0 z-40 min-h-14 bg-light-surface-container-lowest/95 backdrop-blur-sm border-b-2 border-light-primary-container px-gutter-sm sm:px-gutter-md lg:px-gutter-lg py-2">
+        <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-x-gutter-sm gap-y-2">
+          {/* Sol: Mobil Menü + Geri Dön + Resmi Logo */}
+          <div className="flex items-center gap-gutter-xs sm:gap-gutter-md min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
               aria-expanded={mobileOpen}
-              aria-label="Gezinme menüsünü aç/kapat"
+              aria-label="Menu"
               className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-sm border border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:border-light-primary"
             >
               {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
 
-            <Link href="/studyo" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary rounded-sm">
-              <BrandLogo size="md" showTagline={true} />
+            <Link
+              href={pathname === "/studyo" ? "/" : "/studyo"}
+              className="hidden sm:inline-flex shrink-0 items-center gap-1 px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low hover:bg-light-surface-container text-light-on-surface font-label text-label-sm whitespace-nowrap transition-colors duration-state-change"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{t.back}</span>
             </Link>
 
-            {pageBadge && (
-              <>
-                <span className="hidden xl:inline-block h-5 w-px bg-light-outline-variant" />
-                <span className="hidden xl:inline-block font-mono text-mono-sm px-2 py-0.5 rounded-sm bg-light-surface-container text-light-primary border border-light-primary-container/60">
-                  {pageBadge}
-                </span>
-              </>
-            )}
+            <Link
+              href="/studyo"
+              className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary rounded-sm"
+            >
+              <BrandLogo size="md" showTagline={true} />
+            </Link>
           </div>
 
-          {/* Masaüstü Birincil Gezinme */}
-          <nav
-            aria-label="Ana uygulama gezinmesi"
-            className="hidden lg:flex items-center gap-1"
+          {/* Orta: Üst Arama Çubuğu */}
+          <form
+            onSubmit={handleSearchSubmit}
+            className="hidden lg:flex items-center justify-center flex-1 max-w-md mx-gutter-md"
           >
-            {SAFE_PRIMARY_NAV.map((item) => {
-              const Icon = item.icon;
-              const active =
-                pathname === item.href || pathname.startsWith(item.href + "/");
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm font-label text-label-md transition-colors duration-state-change ${
-                    active
-                      ? "bg-light-primary text-light-on-primary"
-                      : "text-light-on-surface hover:bg-light-surface-container"
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{locale === "TR" ? item.labelTr : item.labelEn}</span>
-                </Link>
-              );
-            })}
-          </nav>
+            <label htmlFor="workspace-search-input" className="sr-only">
+              {t.searchPlaceholder}
+            </label>
+            <div className="relative flex items-center w-full">
+              <Search
+                className="w-4 h-4 text-light-on-surface-variant absolute left-3 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                id="workspace-search-input"
+                type="search"
+                value={currentSearchValue}
+                onChange={(e) => handleSearchInput(e.target.value)}
+                placeholder={t.searchPlaceholder}
+                className="w-full pl-9 pr-3 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:bg-light-surface-container-lowest focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none transition-colors duration-state-change"
+              />
+            </div>
+          </form>
 
-          {/* Sağ Araçlar: Dil, Mesajlar, Bildirimler, Kurum & Kullanıcı Menüsü */}
+          {/* Sağ Araçlar: AB & Erasmus+ 29 Dil Seçici, Mesajlar, Bildirimler, Kullanıcı */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Çevrilebilir Dil Seçici (TR / EN aktif sözlük yapısı) */}
-            <div
-              role="group"
-              aria-label="Arayüz Dili"
-              className="hidden sm:inline-flex items-center rounded-sm border border-light-outline-variant bg-light-surface-container-low p-0.5 font-mono text-mono-sm"
-            >
+            {/* 29 Dil Açılır Menüsü (Tüm AB Üyeleri + Erasmus+) */}
+            <div className="relative" ref={langRef}>
               <button
                 type="button"
-                onClick={() => setLocale("TR")}
-                aria-pressed={locale === "TR"}
-                className={`px-2 py-0.5 rounded-sm transition-colors ${
-                  locale === "TR"
-                    ? "bg-light-primary text-light-on-primary font-bold"
-                    : "text-light-on-surface-variant hover:text-light-on-surface"
-                }`}
+                aria-haspopup="listbox"
+                aria-expanded={langMenuOpen}
+                onClick={() => setLangMenuOpen((v) => !v)}
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant hover:border-light-primary text-light-on-surface font-mono text-mono-sm transition-colors duration-state-change"
               >
-                TR
+                <Globe className="w-4 h-4 text-light-primary" aria-hidden="true" />
+                <span className="font-bold text-light-primary">{locale}</span>
+                <ChevronDown className="w-3.5 h-3.5 text-light-on-surface-variant" aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                onClick={() => setLocale("EN")}
-                aria-pressed={locale === "EN"}
-                className={`px-2 py-0.5 rounded-sm transition-colors ${
-                  locale === "EN"
-                    ? "bg-light-primary text-light-on-primary font-bold"
-                    : "text-light-on-surface-variant hover:text-light-on-surface"
-                }`}
-              >
-                EN
-              </button>
+
+              {langMenuOpen && (
+                <div
+                  role="listbox"
+                  aria-label={t.languagesTitle}
+                  className="absolute right-0 mt-1.5 w-64 sm:w-72 bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-1.5 z-50 shadow-xl"
+                >
+                  <div className="px-2 py-1 border-b border-light-outline-variant mb-1 flex items-center justify-between">
+                    <span className="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">
+                      {t.languagesTitle}
+                    </span>
+                    <span className="font-mono text-mono-sm text-light-primary">
+                      {t.languagesCount}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-0.5 max-h-64 overflow-y-auto text-body-sm">
+                    {EU_ERASMUS_LANGUAGES.map((lang) => {
+                      const active = locale === lang.code;
+                      return (
+                        <button
+                          key={lang.code}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => {
+                            setLocale(lang.code);
+                            setLangMenuOpen(false);
+                          }}
+                          className={`text-left px-2 py-1 rounded-sm transition-colors truncate ${
+                            active
+                              ? "bg-light-primary text-light-on-primary font-medium"
+                              : "text-light-on-surface hover:bg-light-surface-container"
+                          }`}
+                        >
+                          {lang.code} · {lang.nativeName}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             <Link
               href="/mesajlar"
-              aria-label={`Mesaj kutusu${unreadMessages > 0 ? ` (${unreadMessages} okunmamış)` : ""}`}
-              className={`relative inline-flex items-center justify-center w-9 h-9 rounded-sm border transition-colors ${
+              aria-label={t.messages}
+              className={`relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-sm border transition-colors ${
                 pathname === "/mesajlar"
                   ? "bg-light-primary text-light-on-primary border-light-primary"
                   : "border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:border-light-primary"
@@ -166,8 +237,8 @@ export function AppShell({
 
             <Link
               href="/bildirimler"
-              aria-label={`Bildirim merkezi${unreadNotifs > 0 ? ` (${unreadNotifs} okunmamış)` : ""}`}
-              className={`relative inline-flex items-center justify-center w-9 h-9 rounded-sm border transition-colors ${
+              aria-label={t.notifications}
+              className={`relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-sm border transition-colors ${
                 pathname === "/bildirimler"
                   ? "bg-light-primary text-light-on-primary border-light-primary"
                   : "border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:border-light-primary"
@@ -181,20 +252,8 @@ export function AppShell({
               )}
             </Link>
 
-            <Link
-              href="/yardim"
-              aria-label="Yardım ve Rehber"
-              className={`hidden md:inline-flex items-center justify-center w-9 h-9 rounded-sm border transition-colors ${
-                pathname === "/yardim"
-                  ? "bg-light-primary text-light-on-primary border-light-primary"
-                  : "border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:border-light-primary"
-              }`}
-            >
-              <HelpCircle className="w-4 h-4" />
-            </Link>
-
             {/* Kullanıcı & Kurum Açılır Menüsü */}
-            <div className="relative pl-1.5 border-l border-light-outline-variant">
+            <div className="relative pl-1.5 border-l border-light-outline-variant" ref={userRef}>
               <button
                 type="button"
                 onClick={() => setUserMenuOpen((v) => !v)}
@@ -209,8 +268,8 @@ export function AppShell({
                   <span className="font-label text-label-md text-light-on-surface max-w-[130px] truncate">
                     {profile.coordinatorName}
                   </span>
-                  <span className="font-mono text-[11px] text-light-on-surface-variant max-w-[130px] truncate">
-                    {profile.countryIso2} · {profile.oid}
+                  <span className="text-body-sm text-light-on-surface-variant max-w-[130px] truncate">
+                    {t.coordinator}
                   </span>
                 </span>
               </button>
@@ -235,7 +294,7 @@ export function AppShell({
                     className="flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-body-sm text-light-on-surface hover:bg-light-surface-container"
                   >
                     <Building2 className="w-4 h-4 text-light-primary" />
-                    <span>Kurum Profili &amp; Kurulum</span>
+                    <span>{t.institutionProfile}</span>
                   </Link>
                   <Link
                     href="/ayarlar"
@@ -244,7 +303,7 @@ export function AppShell({
                     className="flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-body-sm text-light-on-surface hover:bg-light-surface-container"
                   >
                     <Settings className="w-4 h-4 text-light-tertiary" />
-                    <span>Hesap, Gizlilik &amp; Veri</span>
+                    <span>{t.accountPrivacy}</span>
                   </Link>
                   <Link
                     href="/yasal"
@@ -253,7 +312,7 @@ export function AppShell({
                     className="flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-body-sm text-light-on-surface hover:bg-light-surface-container"
                   >
                     <ShieldCheck className="w-4 h-4 text-light-secondary" />
-                    <span>Kullanım Koşulları &amp; KVKK/GDPR</span>
+                    <span>{t.legalTerms}</span>
                   </Link>
                   <Link
                     href="/yardim"
@@ -262,7 +321,7 @@ export function AppShell({
                     className="flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-body-sm text-light-on-surface hover:bg-light-surface-container"
                   >
                     <HelpCircle className="w-4 h-4 text-light-on-surface-variant" />
-                    <span>Yardım, SSS &amp; Rehber</span>
+                    <span>{t.helpGuide}</span>
                   </Link>
                   <div className="my-1 border-t border-light-outline-variant" />
                   <Link
@@ -272,7 +331,7 @@ export function AppShell({
                     className="flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-body-sm text-light-error hover:bg-light-error-container/50"
                   >
                     <LogOut className="w-4 h-4" />
-                    <span>Karşılama / Giriş Ekranına Dön</span>
+                    <span>{t.backToLogin}</span>
                   </Link>
                 </div>
               )}
@@ -283,11 +342,24 @@ export function AppShell({
         {/* Mobil ve Tablet Açılır Gezinme Çekmecesi */}
         {mobileOpen && (
           <nav
-            aria-label="Mobil uygulama menüsü"
-            className="lg:hidden mt-2 pt-2 border-t border-light-outline-variant flex flex-col gap-1"
+            aria-label="Mobile navigation"
+            className="lg:hidden mt-2 pt-2 border-t border-light-outline-variant flex flex-col gap-2"
           >
+            <form onSubmit={handleSearchSubmit} className="relative flex items-center w-full">
+              <Search
+                className="w-4 h-4 text-light-on-surface-variant absolute left-3 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={currentSearchValue}
+                onChange={(e) => handleSearchInput(e.target.value)}
+                placeholder={t.searchPlaceholder}
+                className="w-full pl-9 pr-3 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface outline-none"
+              />
+            </form>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
-              {SAFE_PRIMARY_NAV.map((item) => {
+              {primaryNav.map((item) => {
                 const Icon = item.icon;
                 const active = pathname === item.href;
                 return (
@@ -302,33 +374,10 @@ export function AppShell({
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
-                    <span>{locale === "TR" ? item.labelTr : item.labelEn}</span>
+                    <span>{item.label}</span>
                   </Link>
                 );
               })}
-            </div>
-            <div className="grid grid-cols-3 gap-1 pt-1">
-              <Link
-                href="/kurulum"
-                onClick={() => setMobileOpen(false)}
-                className="text-center px-2 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-label-sm font-label"
-              >
-                Kurum Profili
-              </Link>
-              <Link
-                href="/yardim"
-                onClick={() => setMobileOpen(false)}
-                className="text-center px-2 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-label-sm font-label"
-              >
-                Yardım &amp; SSS
-              </Link>
-              <Link
-                href="/ayarlar"
-                onClick={() => setMobileOpen(false)}
-                className="text-center px-2 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-label-sm font-label"
-              >
-                Ayarlar
-              </Link>
             </div>
           </nav>
         )}
@@ -337,27 +386,25 @@ export function AppShell({
       {/* Sayfa İçeriği */}
       <div className="relative z-10 flex-1 flex flex-col">{children}</div>
 
-      {/* Alt Bilgi (Footer) — Şeffaflık ve Sorumluluk Notu */}
+      {/* Alt Bilgi Barı (Footer) */}
       <footer className="relative z-10 bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-md lg:px-gutter-lg py-3">
         <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-body-sm text-light-on-surface-variant">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-headline font-bold text-light-on-surface">
+            <span className="font-headline font-bold text-light-on-surface" translate="no">
               ErasMoveL
             </span>
             <span>·</span>
-            <span>
-              Bağımsız Erasmus+ proje hazırlık ve ortaklık çalışma ortamıdır; Avrupa Komisyonu veya Ulusal Ajans adına resmî başvuru otoritesi değildir.
-            </span>
+            <span>{t.footerDisclaimer}</span>
           </div>
           <div className="flex items-center gap-3 shrink-0 font-label text-label-sm">
             <Link href="/kaynaklar" className="hover:text-light-primary hover:underline">
-              Sürümlü Rehberler
+              {t.footerGuides}
             </Link>
             <Link href="/yardim" className="hover:text-light-primary hover:underline">
-              Yardım
+              {t.help}
             </Link>
             <Link href="/yasal" className="hover:text-light-primary hover:underline">
-              Gizlilik &amp; Veri
+              {t.footerPrivacy}
             </Link>
           </div>
         </div>

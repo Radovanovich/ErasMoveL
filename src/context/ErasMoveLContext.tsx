@@ -24,6 +24,8 @@ import {
   where,
 } from "firebase/firestore";
 import { ActionCode, CallYear } from "@/lib/erasmus/rules";
+import { UiLocale } from "@/lib/i18n/translations";
+export type { UiLocale };
 import { ProjectPreparationDraft } from "@/lib/erasmus/consistency";
 import {
   ColleagueConnection,
@@ -45,7 +47,7 @@ import {
   signOutFirebase,
 } from "@/lib/firebase/client";
 
-export type UiLocale = "TR" | "EN";
+// UiLocale exported from @/lib/i18n/translations
 
 export interface PartnershipRequestRecord {
   announcementId: string;

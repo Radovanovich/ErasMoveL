@@ -1,98 +1,96 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { ChevronDown, Eye, EyeOff, Globe, Lock, Mail } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { AmbientColorCloud } from "@/components/brand/AmbientColorCloud";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
+import {
+  EU_ERASMUS_LANGUAGES,
+  getUiStrings,
+} from "@/lib/i18n/translations";
 
 /**
- * 6 sütunlu dinamik fotoğraf şelalesi (Mobil 3, Tablet 4, Masaüstü 6 sütun).
- * Görseller /public/cascade altında yerel JPEG olarak barındırılır.
+ * Erasmus+ ortağı Avrupa ülkelerinin yüksek çözünürlüklü, canlı ve samimi
+ * tarihi/turistik lokasyon fotoğrafları (yerel /public/cascade/).
  */
-const CASCADE_COLUMNS: {
-  animClass: string;
-  offsetClass: string;
-  visibilityClass: string;
-  photos: { src: string; alt: string; heightClass: string; borderClass: string }[];
-}[] = [
-  {
-    animClass: "animate-cascade-1",
-    offsetClass: "",
-    visibilityClass: "flex",
-    photos: [
-      { src: "/cascade/paris.jpg", alt: "Paris", heightClass: "h-44 sm:h-56", borderClass: "border-light-primary-container/75" },
-      { src: "/cascade/stem_lab.jpg", alt: "STEM Atölyesi", heightClass: "h-56 sm:h-72", borderClass: "border-light-secondary-container/75" },
-      { src: "/cascade/prague.jpg", alt: "Prag", heightClass: "h-40 sm:h-48", borderClass: "border-light-tertiary-container/75" },
-      { src: "/cascade/teacher_workshop.jpg", alt: "Öğretmen Çalıştayı", heightClass: "h-52 sm:h-64", borderClass: "border-light-primary-container/75" },
-    ],
-  },
-  {
-    animClass: "animate-cascade-2",
-    offsetClass: "-mt-10",
-    visibilityClass: "flex",
-    photos: [
-      { src: "/cascade/campus_exchange.jpg", alt: "Kampüs Değişimi", heightClass: "h-56 sm:h-72", borderClass: "border-light-tertiary-container/75" },
-      { src: "/cascade/rome.jpg", alt: "Roma", heightClass: "h-44 sm:h-52", borderClass: "border-light-secondary-container/75" },
-      { src: "/cascade/amsterdam.jpg", alt: "Amsterdam", heightClass: "h-52 sm:h-64", borderClass: "border-light-primary-container/75" },
-      { src: "/cascade/stem_lab.jpg", alt: "Proje Çalışması", heightClass: "h-44 sm:h-56", borderClass: "border-light-tertiary-container/75" },
-    ],
-  },
-  {
-    animClass: "animate-cascade-3",
-    offsetClass: "-mt-6",
-    visibilityClass: "flex",
-    photos: [
-      { src: "/cascade/barcelona.jpg", alt: "Barselona", heightClass: "h-48 sm:h-60", borderClass: "border-light-secondary-container/75" },
-      { src: "/cascade/teacher_workshop.jpg", alt: "Seminer", heightClass: "h-52 sm:h-64", borderClass: "border-light-primary-container/75" },
-      { src: "/cascade/paris.jpg", alt: "Sen Nehri", heightClass: "h-44 sm:h-56", borderClass: "border-light-tertiary-container/75" },
-      { src: "/cascade/campus_exchange.jpg", alt: "Öğrenci Grubu", heightClass: "h-56 sm:h-72", borderClass: "border-light-secondary-container/75" },
-    ],
-  },
-  {
-    animClass: "animate-cascade-4",
-    offsetClass: "-mt-16",
-    visibilityClass: "hidden md:flex",
-    photos: [
-      { src: "/cascade/amsterdam.jpg", alt: "Amsterdam Kanalları", heightClass: "h-64", borderClass: "border-light-primary-container/75" },
-      { src: "/cascade/stem_lab.jpg", alt: "Laboratuvar", heightClass: "h-56", borderClass: "border-light-tertiary-container/75" },
-      { src: "/cascade/rome.jpg", alt: "Kolezyum", heightClass: "h-72", borderClass: "border-light-secondary-container/75" },
-      { src: "/cascade/barcelona.jpg", alt: "Barselona Mimarisi", heightClass: "h-60", borderClass: "border-light-primary-container/75" },
-    ],
-  },
-  {
-    animClass: "animate-cascade-5",
-    offsetClass: "-mt-8",
-    visibilityClass: "hidden lg:flex",
-    photos: [
-      { src: "/cascade/teacher_workshop.jpg", alt: "Atölye", heightClass: "h-72", borderClass: "border-light-secondary-container/75" },
-      { src: "/cascade/prague.jpg", alt: "Karl Köprüsü", heightClass: "h-56", borderClass: "border-light-primary-container/75" },
-      { src: "/cascade/campus_exchange.jpg", alt: "Değişim Programı", heightClass: "h-64", borderClass: "border-light-tertiary-container/75" },
-      { src: "/cascade/paris.jpg", alt: "Eyfel Kulesi", heightClass: "h-60", borderClass: "border-light-secondary-container/75" },
-    ],
-  },
-  {
-    animClass: "animate-cascade-6",
-    offsetClass: "-mt-14",
-    visibilityClass: "hidden lg:flex",
-    photos: [
-      { src: "/cascade/rome.jpg", alt: "Roma Akşamı", heightClass: "h-60", borderClass: "border-light-tertiary-container/75" },
-      { src: "/cascade/barcelona.jpg", alt: "Barselona", heightClass: "h-72", borderClass: "border-light-primary-container/75" },
-      { src: "/cascade/stem_lab.jpg", alt: "Ekip Çalışması", heightClass: "h-52", borderClass: "border-light-secondary-container/75" },
-      { src: "/cascade/amsterdam.jpg", alt: "Amsterdam", heightClass: "h-64", borderClass: "border-light-tertiary-container/75" },
-    ],
-  },
+const HIGH_RES_LANDMARKS: { src: string; alt: string; posClass: string }[] = [
+  { src: "/cascade/eu_paris.jpg", alt: "Paris · Eiffel & Seine", posClass: "object-center" },
+  { src: "/cascade/eu_rome.jpg", alt: "Roma · Colosseum", posClass: "object-center" },
+  { src: "/cascade/eu_barcelona.jpg", alt: "Barselona · Sagrada Família & Park Güell", posClass: "object-center" },
+  { src: "/cascade/eu_prague.jpg", alt: "Prag · Karl Köprüsü", posClass: "object-center" },
+  { src: "/cascade/eu_amsterdam.jpg", alt: "Amsterdam · Kanallar", posClass: "object-center" },
+  { src: "/cascade/eu_istanbul.jpg", alt: "İstanbul · Galata & Boğaziçi", posClass: "object-center" },
+  { src: "/cascade/athens_plaka_acropolis_students.jpg", alt: "Atina · Akropolis & Plaka", posClass: "object-center" },
+  { src: "/cascade/lisbon_alfama_tram28_travelers.jpg", alt: "Lizbon · Alfama Tramvay 28", posClass: "object-center" },
+  { src: "/cascade/vienna_schonbrunn_students.jpg", alt: "Viyana · Schönbrunn", posClass: "object-center" },
+  { src: "/cascade/budapest_danube_golden_hour.jpg", alt: "Budapeşte · Tuna & Parlamento", posClass: "object-center" },
+  { src: "/cascade/berlin_brandenburg_students.jpg", alt: "Berlin · Brandenburg Kapısı", posClass: "object-center" },
+  { src: "/cascade/helsinki_cathedral_sunny_friends.jpg", alt: "Helsinki · Senato Meydanı", posClass: "object-center" },
+  { src: "/cascade/copenhagen_nyhavn_travel.jpg", alt: "Kopenhag · Nyhavn", posClass: "object-center" },
+  { src: "/cascade/eu_paris_full.jpg", alt: "Paris · Sen Nehri Akşamüstü", posClass: "object-top" },
 ];
+
+const HEIGHT_CLASSES = [
+  "h-44 sm:h-56",
+  "h-56 sm:h-72",
+  "h-40 sm:h-52",
+  "h-52 sm:h-64",
+  "h-48 sm:h-60",
+];
+
+const BORDER_CLASSES = [
+  "border-light-primary-container/75",
+  "border-light-secondary-container/75",
+  "border-light-tertiary-container/75",
+];
+
+const CROP_POSITIONS = [
+  "object-center",
+  "object-top",
+  "object-bottom",
+  "object-left",
+  "object-right",
+];
+
+const COLUMN_CONFIGS = [
+  { animClass: "animate-cascade-1", offsetClass: "", visibilityClass: "flex", seed: 0 },
+  { animClass: "animate-cascade-2", offsetClass: "-mt-10", visibilityClass: "flex", seed: 3 },
+  { animClass: "animate-cascade-3", offsetClass: "-mt-6", visibilityClass: "flex", seed: 6 },
+  { animClass: "animate-cascade-4", offsetClass: "-mt-16", visibilityClass: "hidden md:flex", seed: 9 },
+  { animClass: "animate-cascade-5", offsetClass: "-mt-8", visibilityClass: "hidden lg:flex", seed: 2 },
+  { animClass: "animate-cascade-6", offsetClass: "-mt-14", visibilityClass: "hidden lg:flex", seed: 5 },
+];
+
+// 6 sütun × 20 kart = 120 canlı görsel karosundan oluşan kesintisiz fotoğraf şelalesi
+const CASCADE_COLUMNS = COLUMN_CONFIGS.map((col, cIdx) => {
+  const photos = Array.from({ length: 20 }, (_, i) => {
+    const landmark =
+      HIGH_RES_LANDMARKS[(col.seed + i * 2 + cIdx) % HIGH_RES_LANDMARKS.length];
+    return {
+      src: landmark.src,
+      alt: landmark.alt,
+      heightClass: HEIGHT_CLASSES[(i + cIdx) % HEIGHT_CLASSES.length],
+      borderClass: BORDER_CLASSES[(i + cIdx) % BORDER_CLASSES.length],
+      posClass: CROP_POSITIONS[(i + cIdx) % CROP_POSITIONS.length],
+    };
+  });
+  return { ...col, photos };
+});
 
 type AuthView = "login" | "signup" | "reset";
 
 export default function WelcomeLoginPage() {
   const router = useRouter();
-  const { profile, updateProfile, firebaseEnabled, signInGoogle } = useErasMoveL();
+  const { locale, setLocale, profile, updateProfile, signInGoogle } =
+    useErasMoveL();
+  const t = getUiStrings(locale);
 
   const [view, setView] = useState<AuthView>("login");
   const [showPassword, setShowPassword] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const langRef = useRef<HTMLDivElement>(null);
 
   const [email, setEmail] = useState(profile.coordinatorEmail || "");
   const [password, setPassword] = useState("");
@@ -100,6 +98,16 @@ export default function WelcomeLoginPage() {
   const [resetEmail, setResetEmail] = useState("");
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (langRef.current && !langRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
 
   const handleSignIn = (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,12 +142,12 @@ export default function WelcomeLoginPage() {
 
   const handleResetSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setStatusNote(`${resetEmail} adresine şifre yenileme bağlantısı gönderildi.`);
+    setStatusNote(`${resetEmail}`);
   };
 
   return (
     <div className="relative h-dvh w-full overflow-hidden flex items-center justify-center bg-light-surface">
-      {/* 1. Katman: Tam Ekran Fotoğraf Şelalesi */}
+      {/* 1. Katman: Tam Ekran Yüksek Çözünürlüklü Avrupa Fotoğraf Şelalesi (120 Kart) */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
@@ -161,8 +169,9 @@ export default function WelcomeLoginPage() {
                       key={`${dup}-${pIdx}`}
                       src={photo.src}
                       alt={photo.alt}
-                      loading="eager"
-                      className={`w-full ${photo.heightClass} object-cover rounded-sm vivid-photo border-2 ${photo.borderClass} shadow-sm`}
+                      loading={pIdx < 5 ? "eager" : "lazy"}
+                      decoding="async"
+                      className={`w-full ${photo.heightClass} object-cover ${photo.posClass} rounded-sm vivid-photo border-2 ${photo.borderClass} shadow-sm`}
                     />
                   ))}
                 </div>
@@ -170,17 +179,72 @@ export default function WelcomeLoginPage() {
             </div>
           ))}
         </div>
-        {/* Yumuşak optik dengeleme */}
         <div className="absolute inset-0 bg-light-surface/15" />
       </div>
 
-      {/* 2. Katman: Yavaş Akan Dinamik Renk Bulutu */}
+      {/* 2. Katman: Dinamik Renk Bulutu */}
       <AmbientColorCloud intensity="rich" fixed={true} />
+
+      {/* Sağ Üst: 29 Dil Seçici (Tüm AB Üyeleri + Erasmus+) */}
+      <div className="fixed top-4 right-4 z-30" ref={langRef}>
+        <button
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={langMenuOpen}
+          onClick={() => setLangMenuOpen((v) => !v)}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-light-surface-container-lowest/95 backdrop-blur-md border-2 border-light-primary-container text-light-on-surface font-mono text-mono-sm shadow-md hover:border-light-primary transition-colors"
+        >
+          <Globe className="w-4 h-4 text-light-primary" aria-hidden="true" />
+          <span className="font-bold text-light-primary">{locale}</span>
+          <ChevronDown className="w-3.5 h-3.5 text-light-on-surface-variant" aria-hidden="true" />
+        </button>
+
+        {langMenuOpen && (
+          <div
+            role="listbox"
+            aria-label={t.languagesTitle}
+            className="absolute right-0 mt-1.5 w-64 sm:w-72 bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-1.5 z-50 shadow-xl"
+          >
+            <div className="px-2 py-1 border-b border-light-outline-variant mb-1 flex items-center justify-between">
+              <span className="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">
+                {t.languagesTitle}
+              </span>
+              <span className="font-mono text-mono-sm text-light-primary">
+                {t.languagesCount}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-0.5 max-h-64 overflow-y-auto text-body-sm">
+              {EU_ERASMUS_LANGUAGES.map((lang) => {
+                const active = locale === lang.code;
+                return (
+                  <button
+                    key={lang.code}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    onClick={() => {
+                      setLocale(lang.code);
+                      setLangMenuOpen(false);
+                    }}
+                    className={`text-left px-2 py-1 rounded-sm transition-colors truncate ${
+                      active
+                        ? "bg-light-primary text-light-on-primary font-medium"
+                        : "text-light-on-surface hover:bg-light-surface-container"
+                    }`}
+                  >
+                    {lang.code} · {lang.nativeName}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Merkez Giriş Kartı */}
       <main className="relative z-20 w-full max-w-[430px] max-h-[94dvh] px-4 flex items-center justify-center">
         <article className="w-full max-h-full overflow-y-auto bg-light-surface-container-lowest/95 backdrop-blur-md border-2 border-light-primary-container rounded-sm px-6 py-7 sm:px-8 sm:py-8 shadow-2xl flex flex-col gap-5">
-          {/* Ortalanmış ErasMoveL Logosu */}
+          {/* Ortalanmış Resmi ErasMoveL Logosu (Tüm dillerde sabit) */}
           <div className="flex flex-col items-center text-center gap-2">
             <BrandLogo size="md" showTagline={true} />
           </div>
@@ -188,7 +252,7 @@ export default function WelcomeLoginPage() {
           {view === "login" && (
             <section className="flex flex-col gap-4">
               <h1 className="font-headline text-title-lg sm:text-headline-md text-light-on-surface text-center">
-                Erasmus+ Proje Stüdyosuna Giriş
+                {t.loginTitle}
               </h1>
 
               <button
@@ -215,13 +279,7 @@ export default function WelcomeLoginPage() {
                     d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
                   />
                 </svg>
-                <span className="font-label text-label-lg">
-                  {authBusy
-                    ? "Google bağlantısı açılıyor..."
-                    : firebaseEnabled
-                    ? "Google ile Giriş Yap"
-                    : "Google ile Giriş Yap"}
-                </span>
+                <span className="font-label text-label-lg">{t.googleLogin}</span>
               </button>
 
               {statusNote && (
@@ -233,7 +291,7 @@ export default function WelcomeLoginPage() {
               <div className="flex items-center gap-3">
                 <div className="h-px flex-1 bg-light-outline-variant" />
                 <span className="text-body-sm text-light-on-surface-variant">
-                  veya e-posta ile
+                  {t.orWithEmail}
                 </span>
                 <div className="h-px flex-1 bg-light-outline-variant" />
               </div>
@@ -241,7 +299,7 @@ export default function WelcomeLoginPage() {
               <form onSubmit={handleSignIn} className="flex flex-col gap-3">
                 <label className="flex flex-col gap-1.5 w-full">
                   <span className="font-label text-label-md text-light-on-surface">
-                    E-posta
+                    {t.email}
                   </span>
                   <div className="relative flex items-center">
                     <Mail
@@ -261,24 +319,12 @@ export default function WelcomeLoginPage() {
                 </label>
 
                 <div className="flex flex-col gap-1.5 w-full">
-                  <div className="flex items-center justify-between">
-                    <label
-                      htmlFor="login-password"
-                      className="font-label text-label-md text-light-on-surface"
-                    >
-                      Şifre
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setView("reset");
-                        setStatusNote(null);
-                      }}
-                      className="font-label text-label-sm text-light-tertiary hover:underline"
-                    >
-                      Şifremi unuttum
-                    </button>
-                  </div>
+                  <label
+                    htmlFor="login-password"
+                    className="font-label text-label-md text-light-on-surface"
+                  >
+                    {t.password}
+                  </label>
                   <div className="relative flex items-center">
                     <Lock
                       aria-hidden="true"
@@ -297,7 +343,7 @@ export default function WelcomeLoginPage() {
                     <button
                       type="button"
                       onClick={() => setShowPassword((s) => !s)}
-                      aria-label={showPassword ? "Şifreyi gizle" : "Şifreyi göster"}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
                       className="absolute right-1.5 inline-flex items-center justify-center w-8 h-8 rounded-sm text-light-on-surface-variant hover:text-light-primary"
                     >
                       {showPassword ? (
@@ -307,18 +353,31 @@ export default function WelcomeLoginPage() {
                       )}
                     </button>
                   </div>
+                  {/* Şifremi unuttum bağlantısı şifre alanının altında */}
+                  <div className="flex justify-end pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setView("reset");
+                        setStatusNote(null);
+                      }}
+                      className="font-label text-label-sm text-light-tertiary hover:underline"
+                    >
+                      {t.forgotPassword}
+                    </button>
+                  </div>
                 </div>
 
                 <button
                   type="submit"
                   className="w-full min-h-[44px] mt-1 inline-flex items-center justify-center px-5 py-2.5 bg-light-primary text-light-on-primary rounded-sm border border-light-primary hover:bg-light-tertiary hover:border-light-tertiary font-label text-label-lg transition-colors"
                 >
-                  Giriş Yap
+                  {t.signIn}
                 </button>
               </form>
 
               <p className="text-center text-body-sm text-light-on-surface-variant pt-1">
-                Üye değil misiniz?{" "}
+                {t.noAccount}{" "}
                 <button
                   type="button"
                   onClick={() => {
@@ -327,7 +386,7 @@ export default function WelcomeLoginPage() {
                   }}
                   className="font-label text-light-secondary hover:underline"
                 >
-                  Üye olun
+                  {t.signUpLink}
                 </button>
               </p>
             </section>
@@ -336,7 +395,7 @@ export default function WelcomeLoginPage() {
           {view === "signup" && (
             <section className="flex flex-col gap-4">
               <h1 className="font-headline text-title-lg sm:text-headline-md text-light-on-surface text-center">
-                Yeni Hesap Oluştur
+                {t.createAccountTitle}
               </h1>
 
               <button
@@ -363,13 +422,13 @@ export default function WelcomeLoginPage() {
                     d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
                   />
                 </svg>
-                <span className="font-label text-label-lg">Google ile Üye Ol</span>
+                <span className="font-label text-label-lg">{t.googleSignup}</span>
               </button>
 
               <div className="flex items-center gap-3">
                 <div className="h-px flex-1 bg-light-outline-variant" />
                 <span className="text-body-sm text-light-on-surface-variant">
-                  veya e-posta ile
+                  {t.orWithEmail}
                 </span>
                 <div className="h-px flex-1 bg-light-outline-variant" />
               </div>
@@ -377,7 +436,7 @@ export default function WelcomeLoginPage() {
               <form onSubmit={handleSignUp} className="flex flex-col gap-3">
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-label-md text-light-on-surface">
-                    Ad Soyad
+                    {t.fullName}
                   </span>
                   <input
                     type="text"
@@ -391,7 +450,7 @@ export default function WelcomeLoginPage() {
 
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-label-md text-light-on-surface">
-                    E-posta
+                    {t.email}
                   </span>
                   <input
                     type="email"
@@ -405,7 +464,7 @@ export default function WelcomeLoginPage() {
 
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-label-md text-light-on-surface">
-                    Şifre
+                    {t.password}
                   </span>
                   <input
                     type="password"
@@ -413,7 +472,7 @@ export default function WelcomeLoginPage() {
                     minLength={6}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="En az 6 karakter"
+                    placeholder="••••••••"
                     className="w-full px-3 py-2.5 bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant rounded-sm text-body-md focus:border-light-primary outline-none"
                   />
                 </label>
@@ -422,12 +481,12 @@ export default function WelcomeLoginPage() {
                   type="submit"
                   className="w-full min-h-[44px] mt-1 inline-flex items-center justify-center px-5 py-2.5 bg-light-primary text-light-on-primary rounded-sm hover:bg-light-tertiary font-label text-label-lg transition-colors"
                 >
-                  Üye Ol
+                  {t.signUp}
                 </button>
               </form>
 
               <p className="text-center text-body-sm text-light-on-surface-variant pt-1">
-                Zaten hesabınız var mı?{" "}
+                {t.hasAccount}{" "}
                 <button
                   type="button"
                   onClick={() => {
@@ -436,7 +495,7 @@ export default function WelcomeLoginPage() {
                   }}
                   className="font-label text-light-secondary hover:underline"
                 >
-                  Giriş yapın
+                  {t.signInLink}
                 </button>
               </p>
             </section>
@@ -446,7 +505,7 @@ export default function WelcomeLoginPage() {
             <section className="flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <h1 className="font-headline text-title-lg text-light-on-surface">
-                  Şifre Sıfırlama
+                  {t.resetTitle}
                 </h1>
                 <button
                   type="button"
@@ -456,7 +515,7 @@ export default function WelcomeLoginPage() {
                   }}
                   className="font-label text-label-sm text-light-primary hover:underline"
                 >
-                  Girişe Dön
+                  {t.back}
                 </button>
               </div>
               <form onSubmit={handleResetSubmit} className="flex flex-col gap-3">
@@ -477,7 +536,7 @@ export default function WelcomeLoginPage() {
                   type="submit"
                   className="w-full min-h-[44px] px-4 py-2.5 bg-light-primary text-light-on-primary rounded-sm font-label text-label-lg hover:bg-light-tertiary transition-colors"
                 >
-                  Sıfırlama Bağlantısı Gönder
+                  {t.sendResetLink}
                 </button>
               </form>
             </section>

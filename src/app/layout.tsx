@@ -30,11 +30,16 @@ const spaceMono = Space_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "ErasMoveL — Erasmus+ Proje Tasarım ve Ortaklık Stüdyosu",
+    default: "ErasMoveL — Erasmus, Move and Learn",
     template: "%s · ErasMoveL",
   },
   description:
-    "ErasMoveL ile doğrulanmış Erasmus+ çağrı kurallarına uygun proje hazırlık taslakları geliştirin, Avrupa ortak haritasında kurumlarla eşleşin ve ekibinizle birlikte çalışın.",
+    "ErasMoveL — Erasmus+ Proje Tasarım ve Ortaklık Stüdyosu",
+  icons: {
+    icon: "/favicon.svg",
+    shortcut: "/favicon.svg",
+    apple: "/favicon.svg",
+  },
 };
 
 export default function RootLayout({
