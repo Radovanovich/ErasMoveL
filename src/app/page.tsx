@@ -6,31 +6,11 @@ import { ChevronDown, Eye, EyeOff, Globe, Lock, Mail } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { AmbientColorCloud } from "@/components/brand/AmbientColorCloud";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
+import { CASCADE_GALLERY_ITEMS } from "@/lib/cascade-gallery";
 import {
   EU_ERASMUS_LANGUAGES,
   getUiStrings,
 } from "@/lib/i18n/translations";
-
-/**
- * Erasmus+ ortağı Avrupa ülkelerinin yüksek çözünürlüklü, canlı ve samimi
- * tarihi/turistik lokasyon fotoğrafları (yerel /public/cascade/).
- */
-const HIGH_RES_LANDMARKS: { src: string; alt: string; posClass: string }[] = [
-  { src: "/cascade/eu_paris.jpg", alt: "Paris · Eiffel & Seine", posClass: "object-center" },
-  { src: "/cascade/eu_rome.jpg", alt: "Roma · Colosseum", posClass: "object-center" },
-  { src: "/cascade/eu_barcelona.jpg", alt: "Barselona · Sagrada Família & Park Güell", posClass: "object-center" },
-  { src: "/cascade/eu_prague.jpg", alt: "Prag · Karl Köprüsü", posClass: "object-center" },
-  { src: "/cascade/eu_amsterdam.jpg", alt: "Amsterdam · Kanallar", posClass: "object-center" },
-  { src: "/cascade/eu_istanbul.jpg", alt: "İstanbul · Galata & Boğaziçi", posClass: "object-center" },
-  { src: "/cascade/athens_plaka_acropolis_students.jpg", alt: "Atina · Akropolis & Plaka", posClass: "object-center" },
-  { src: "/cascade/lisbon_alfama_tram28_travelers.jpg", alt: "Lizbon · Alfama Tramvay 28", posClass: "object-center" },
-  { src: "/cascade/vienna_schonbrunn_students.jpg", alt: "Viyana · Schönbrunn", posClass: "object-center" },
-  { src: "/cascade/budapest_danube_golden_hour.jpg", alt: "Budapeşte · Tuna & Parlamento", posClass: "object-center" },
-  { src: "/cascade/berlin_brandenburg_students.jpg", alt: "Berlin · Brandenburg Kapısı", posClass: "object-center" },
-  { src: "/cascade/helsinki_cathedral_sunny_friends.jpg", alt: "Helsinki · Senato Meydanı", posClass: "object-center" },
-  { src: "/cascade/copenhagen_nyhavn_travel.jpg", alt: "Kopenhag · Nyhavn", posClass: "object-center" },
-  { src: "/cascade/eu_paris_full.jpg", alt: "Paris · Sen Nehri Akşamüstü", posClass: "object-top" },
-];
 
 const HEIGHT_CLASSES = [
   "h-44 sm:h-56",
@@ -46,34 +26,26 @@ const BORDER_CLASSES = [
   "border-light-tertiary-container/75",
 ];
 
-const CROP_POSITIONS = [
-  "object-center",
-  "object-top",
-  "object-bottom",
-  "object-left",
-  "object-right",
-];
-
 const COLUMN_CONFIGS = [
-  { animClass: "animate-cascade-1", offsetClass: "", visibilityClass: "flex", seed: 0 },
-  { animClass: "animate-cascade-2", offsetClass: "-mt-10", visibilityClass: "flex", seed: 3 },
-  { animClass: "animate-cascade-3", offsetClass: "-mt-6", visibilityClass: "flex", seed: 6 },
-  { animClass: "animate-cascade-4", offsetClass: "-mt-16", visibilityClass: "hidden md:flex", seed: 9 },
-  { animClass: "animate-cascade-5", offsetClass: "-mt-8", visibilityClass: "hidden lg:flex", seed: 2 },
-  { animClass: "animate-cascade-6", offsetClass: "-mt-14", visibilityClass: "hidden lg:flex", seed: 5 },
+  { animClass: "animate-cascade-1", offsetClass: "", visibilityClass: "flex" },
+  { animClass: "animate-cascade-2", offsetClass: "-mt-10", visibilityClass: "flex" },
+  { animClass: "animate-cascade-3", offsetClass: "-mt-6", visibilityClass: "flex" },
+  { animClass: "animate-cascade-4", offsetClass: "-mt-16", visibilityClass: "hidden md:flex" },
+  { animClass: "animate-cascade-5", offsetClass: "-mt-8", visibilityClass: "hidden lg:flex" },
+  { animClass: "animate-cascade-6", offsetClass: "-mt-14", visibilityClass: "hidden lg:flex" },
 ];
 
-// 6 sütun × 20 kart = 120 canlı görsel karosundan oluşan kesintisiz fotoğraf şelalesi
+// 6 sütun × 17 kart = 102 karo ile 100 benzersiz yüksek çözünürlüklü görselin tümünü kapsayan fotoğraf şelalesi
 const CASCADE_COLUMNS = COLUMN_CONFIGS.map((col, cIdx) => {
-  const photos = Array.from({ length: 20 }, (_, i) => {
+  const photos = Array.from({ length: 17 }, (_, i) => {
     const landmark =
-      HIGH_RES_LANDMARKS[(col.seed + i * 2 + cIdx) % HIGH_RES_LANDMARKS.length];
+      CASCADE_GALLERY_ITEMS[(i * COLUMN_CONFIGS.length + cIdx) % CASCADE_GALLERY_ITEMS.length];
     return {
       src: landmark.src,
       alt: landmark.alt,
       heightClass: HEIGHT_CLASSES[(i + cIdx) % HEIGHT_CLASSES.length],
       borderClass: BORDER_CLASSES[(i + cIdx) % BORDER_CLASSES.length],
-      posClass: CROP_POSITIONS[(i + cIdx) % CROP_POSITIONS.length],
+      posClass: landmark.posClass,
     };
   });
   return { ...col, photos };
@@ -147,7 +119,7 @@ export default function WelcomeLoginPage() {
 
   return (
     <div className="relative h-dvh w-full overflow-hidden flex items-center justify-center bg-light-surface">
-      {/* 1. Katman: Tam Ekran Yüksek Çözünürlüklü Avrupa Fotoğraf Şelalesi (120 Kart) */}
+      {/* 1. Katman: Tam Ekran 100 Benzersiz Yüksek Çözünürlüklü Avrupa & Erasmus+ Fotoğraf Şelalesi */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
@@ -169,7 +141,7 @@ export default function WelcomeLoginPage() {
                       key={`${dup}-${pIdx}`}
                       src={photo.src}
                       alt={photo.alt}
-                      loading={pIdx < 5 ? "eager" : "lazy"}
+                      loading={pIdx < 3 ? "eager" : "lazy"}
                       decoding="async"
                       className={`w-full ${photo.heightClass} object-cover ${photo.posClass} rounded-sm vivid-photo border-2 ${photo.borderClass} shadow-sm`}
                     />
