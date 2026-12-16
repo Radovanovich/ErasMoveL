@@ -5,25 +5,21 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
-  Building2,
   Calendar,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Edit3,
+  FileEdit,
   FileText,
   FileCheck2,
-  FolderOpen,
-  HelpCircle,
+  GraduationCap,
   Info,
-  Layers,
   Languages,
   Map as MapIcon,
   Plus,
   RefreshCw,
-  Settings,
   Share2,
   Sparkles,
   UserPlus,
@@ -76,7 +72,7 @@ const PROJECT_TYPES: {
   },
 ];
 
-const AGE_GROUPS = ["10–14 Yaş", "15–18 Yaş", "19–25 Yaş", "Yetişkin / Personel"];
+const AGE_GROUPS = ["11–14 Yaş", "15–18 Yaş", "19–25 Yaş", "Yetişkin / Personel"];
 
 const THEMES_BY_YEAR: Record<
   ThemeYearKey,
@@ -391,7 +387,7 @@ export default function ProjectStudioPage() {
   const [participantListOpen, setParticipantListOpen] = useState(false);
   const [newParticipantName, setNewParticipantName] = useState("");
   const [newParticipantCountry, setNewParticipantCountry] = useState("TR");
-  const [newParticipantRole, setNewParticipantRole] = useState("Öğretmen");
+  const [newParticipantRole, setNewParticipantRole] = useState("Teacher / Öğretmen");
 
   // AI Generation & Ara Taslak İnceleme Modal (#draft-review-modal)
   const [aiGenerating, setAiGenerating] = useState(false);
@@ -645,11 +641,11 @@ export default function ProjectStudioPage() {
             <MiniEuropeMapCard />
 
             <nav
-              aria-label={t.workspaceMenu}
+              aria-label="Çalışma Alanı"
               className="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-light-outline-variant"
             >
               <span className="px-gutter-sm pb-gutter-xs font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-                {t.workspaceMenu}
+                ÇALIŞMA ALANI
               </span>
               <button
                 type="button"
@@ -661,7 +657,7 @@ export default function ProjectStudioPage() {
                 }`}
               >
                 <Sparkles className="w-4 h-4 shrink-0 text-light-primary" aria-hidden="true" />
-                <span className="font-label text-label-md">{t.createWithAi}</span>
+                <span className="font-label text-label-md">Yapay Zeka ile Taslak Oluştur</span>
               </button>
 
               <button
@@ -673,16 +669,24 @@ export default function ProjectStudioPage() {
                     : "text-light-on-surface hover:bg-light-surface-container"
                 }`}
               >
-                <Edit3 className="w-4 h-4 text-light-primary shrink-0" aria-hidden="true" />
-                <span className="font-label text-label-md">{t.createManually}</span>
+                <FileEdit className="w-4 h-4 text-light-primary shrink-0" aria-hidden="true" />
+                <span className="font-label text-label-md">Özet &amp; İş Paketleri</span>
               </button>
 
               <Link
                 href="/gelistirme"
                 className="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change"
               >
-                <Layers className="w-4 h-4 text-light-secondary shrink-0" aria-hidden="true" />
-                <span className="font-label text-label-md">{t.devArea}</span>
+                <Edit3 className="w-4 h-4 text-light-secondary shrink-0" aria-hidden="true" />
+                <span className="font-label text-label-md">Geliştirme Alanı</span>
+              </Link>
+
+              <Link
+                href="/kaynaklar"
+                className="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change"
+              >
+                <GraduationCap className="w-4 h-4 text-light-tertiary shrink-0" aria-hidden="true" />
+                <span className="font-label text-label-md">ErasMoveL Learn</span>
               </Link>
 
               <Link
@@ -690,23 +694,22 @@ export default function ProjectStudioPage() {
                 className="flex items-center justify-between px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change"
               >
                 <span className="flex items-center gap-gutter-sm">
-                  <FolderOpen className="w-4 h-4 text-light-primary shrink-0" aria-hidden="true" />
-                  <span className="font-label text-label-md">{t.myProjects}</span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    className="w-4 h-4 text-light-primary shrink-0"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="6.5" r="2.6" />
+                    <circle cx="6.5" cy="16.5" r="2.6" />
+                    <circle cx="17.5" cy="16.5" r="2.6" />
+                  </svg>
+                  <span className="font-label text-label-md">Projelerim</span>
                 </span>
                 <span className="font-mono text-mono-sm text-light-primary tabular-nums">2</span>
               </Link>
-
-              <button
-                type="button"
-                onClick={() => setActivePhase("consolidate")}
-                className="w-full text-left flex items-center justify-between px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change"
-              >
-                <span className="flex items-center gap-gutter-sm">
-                  <FileText className="w-4 h-4 text-light-tertiary shrink-0" aria-hidden="true" />
-                  <span className="font-label text-label-md">{t.myDrafts}</span>
-                </span>
-                <span className="font-mono text-mono-sm text-light-secondary tabular-nums">4</span>
-              </button>
 
               <button
                 type="button"
@@ -715,7 +718,7 @@ export default function ProjectStudioPage() {
               >
                 <span className="flex items-center gap-gutter-sm">
                   <FileText className="w-4 h-4 text-light-secondary shrink-0" aria-hidden="true" />
-                  <span className="font-label text-label-md">{t.sampleDrafts}</span>
+                  <span className="font-label text-label-md">Örnek Taslaklar</span>
                 </span>
                 <span className="font-mono text-mono-sm text-light-primary tabular-nums">4</span>
               </button>
@@ -725,25 +728,17 @@ export default function ProjectStudioPage() {
                 className="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change"
               >
                 <Calendar className="w-4 h-4 text-light-primary shrink-0" aria-hidden="true" />
-                <span className="font-label text-label-md">{t.mobilityCalendar}</span>
+                <span className="font-label text-label-md">Hareketlilik Takvimi</span>
               </a>
-
-              <Link
-                href="/gelistirme?mode=manual"
-                className="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change"
-              >
-                <FileCheck2 className="w-4 h-4 text-light-primary shrink-0" aria-hidden="true" />
-                <span className="font-label text-label-md">{t.officialFormEditor}</span>
-              </Link>
             </nav>
 
             {/* Dinamik Haber Akışı */}
             <div className="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
               <div className="flex items-center justify-between px-gutter-sm">
                 <span className="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-                  {t.dynamicNews}
+                  DİNAMİK HABER AKIŞI
                 </span>
-                <span className="font-mono text-mono-sm text-light-secondary">{t.liveBadge}</span>
+                <span className="font-mono text-mono-sm text-light-secondary">CANLI</span>
               </div>
 
               <div className="flex flex-col gap-gutter-xs">
@@ -760,41 +755,6 @@ export default function ProjectStudioPage() {
                   </article>
                 ))}
               </div>
-            </div>
-
-            {/* Sol Bölüm Altı: Ek İhtiyaç Özellikleri (Orta bölüme eklenmeden burada listelenir) */}
-            <div className="flex flex-col gap-1 pt-gutter-sm border-t border-light-outline-variant">
-              <span className="px-gutter-sm pb-1 font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-                {t.extraToolsTitle}
-              </span>
-              <Link
-                href="/ortaklar"
-                className="flex items-center justify-between px-gutter-sm py-1.5 rounded-sm text-light-on-surface hover:bg-light-surface-container font-label text-label-sm"
-              >
-                <span className="flex items-center gap-2">
-                  <Users className="w-3.5 h-3.5 text-light-primary" />
-                  <span>{t.navPartners}</span>
-                </span>
-                <span className="font-mono text-mono-sm text-light-primary">{draft.partners.length}</span>
-              </Link>
-              <Link
-                href="/kaynaklar"
-                className="flex items-center justify-between px-gutter-sm py-1.5 rounded-sm text-light-on-surface hover:bg-light-surface-container font-label text-label-sm"
-              >
-                <span className="flex items-center gap-2">
-                  <BookOpen className="w-3.5 h-3.5 text-light-tertiary" />
-                  <span>{t.navLibrary}</span>
-                </span>
-              </Link>
-              <Link
-                href="/kurulum"
-                className="flex items-center justify-between px-gutter-sm py-1.5 rounded-sm text-light-on-surface hover:bg-light-surface-container font-label text-label-sm"
-              >
-                <span className="flex items-center gap-2">
-                  <Building2 className="w-3.5 h-3.5 text-light-secondary" />
-                  <span>{t.institutionProfile}</span>
-                </span>
-              </Link>
             </div>
           </div>
         </aside>
@@ -912,21 +872,12 @@ export default function ProjectStudioPage() {
                         Sınırları aşan eğitim projelerini birlikte tasarla.
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={(e) => openStepExample("call_context", e.currentTarget)}
-                      aria-label="Adım 1 örnek ve tanım panelini aç"
-                      className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-light-primary/40 bg-light-surface-container-low hover:bg-light-primary hover:text-light-on-primary text-light-primary font-label text-label-sm transition-colors duration-state-change"
-                    >
-                      <Info className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Örnek</span>
-                    </button>
                   </div>
 
                   {/* 1. Erasmus+ Proje Şekli */}
                   <div className="flex flex-col gap-gutter-sm">
                     <span className="font-title text-title-md text-light-on-surface">
-                      {t.step1ProjectType}
+                      1. Erasmus+ Proje Şekli
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
                       {PROJECT_TYPES.map((pt) => {
@@ -967,10 +918,10 @@ export default function ProjectStudioPage() {
                     </div>
                   </div>
 
-                  {/* 2. Hedef Yaş Aralığı */}
+                  {/* 2. Hedef Yaş Grubu */}
                   <div className="flex flex-col gap-gutter-sm">
                     <span className="font-title text-title-md text-light-on-surface">
-                      {t.step2TargetAge}
+                      2. Hedef Yaş Grubu
                     </span>
                     <div className="flex flex-wrap items-center gap-gutter-sm">
                       {AGE_GROUPS.map((age) => {
@@ -998,11 +949,11 @@ export default function ProjectStudioPage() {
                     </div>
                   </div>
 
-                  {/* 3. Yıllara Göre Erasmus+ Temaları */}
+                  {/* 3. Öncelikli Tema & Çağrı Yılı */}
                   <div className="flex flex-col gap-gutter-sm">
                     <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
                       <span className="font-title text-title-md text-light-on-surface">
-                        {t.step3ThemesByYear}
+                        3. Öncelikli Tema &amp; Çağrı Yılı
                       </span>
 
                       <div className="relative">
@@ -1104,6 +1055,17 @@ export default function ProjectStudioPage() {
                         })}
                       </div>
                     )}
+                  </div>
+
+                  <div className="pt-gutter-md border-t border-light-outline-variant flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setActivePhase("summary")}
+                      className="inline-flex items-center gap-2 px-gutter-lg py-2 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-container hover:text-light-on-primary-container font-label text-label-md transition-colors duration-state-change"
+                    >
+                      <span>Sonraki Adım: Özet &amp; İş Paketleri</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </button>
                   </div>
                 </div>
               )}
@@ -1834,17 +1796,17 @@ export default function ProjectStudioPage() {
               )}
             </article>
 
-            {/* Katılımcı Ekle Bölümü (Stitch HTML ile birebir) */}
+            {/* Katılımcılar Bölümü */}
             <section
               id="participants-addition-section"
-              aria-label={t.addParticipant}
+              aria-label="Katılımcılar"
               className="bg-light-surface-container-lowest border border-light-primary-container rounded-sm p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-gutter-xs">
                 <div className="flex items-center gap-gutter-xs">
                   <UserPlus className="w-5 h-5 text-light-primary" aria-hidden="true" />
                   <h2 className="font-title text-title-md text-light-on-surface">
-                    {t.addParticipant}
+                    Katılımcılar
                   </h2>
                   <span className="font-mono text-mono-sm px-2 py-0.5 rounded-sm bg-light-primary/10 text-light-primary tabular-nums">
                     {participants.length}
@@ -1857,7 +1819,7 @@ export default function ProjectStudioPage() {
                   onClick={() => setParticipantListOpen((v) => !v)}
                   className="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-sm border border-light-outline-variant bg-light-surface-container-low hover:border-light-primary text-light-on-surface font-label text-label-sm transition-colors duration-state-change"
                 >
-                  <span>{t.participantList}</span>
+                  <span>Listeyi Gör</span>
                   <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </div>
@@ -1888,7 +1850,7 @@ export default function ProjectStudioPage() {
               </div>
 
               {/* Katılımcı Ekleme Satırı */}
-              <div className="grid grid-cols-1 sm:grid-cols-[1fr_92px_132px_auto] gap-gutter-xs items-center pt-gutter-xs border-t border-light-outline-variant">
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_84px_148px_auto] gap-gutter-xs items-center pt-gutter-xs border-t border-light-outline-variant">
                 <input
                   type="text"
                   value={newParticipantName}
@@ -1899,7 +1861,7 @@ export default function ProjectStudioPage() {
                       handleAddParticipant();
                     }
                   }}
-                  placeholder={t.participantPlaceholder}
+                  placeholder="Katılımcı adı ve ülke (örn: Anna Nowak - PL)"
                   className="w-full px-gutter-sm py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
                 />
                 <select
@@ -1920,10 +1882,10 @@ export default function ProjectStudioPage() {
                   onChange={(e) => setNewParticipantRole(e.target.value)}
                   className="w-full px-2 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface outline-none"
                 >
-                  <option value="Öğretmen">Öğretmen</option>
-                  <option value="Öğrenci">Öğrenci</option>
-                  <option value="Koordinatör">Koordinatör</option>
-                  <option value="Uzman">Uzman</option>
+                  <option value="Teacher / Öğretmen">Teacher / Öğretmen</option>
+                  <option value="Student / Öğrenci">Student / Öğrenci</option>
+                  <option value="Coordinator / Koordinatör">Coordinator / Koordinatör</option>
+                  <option value="Expert / Uzman">Expert / Uzman</option>
                 </select>
                 <button
                   type="button"
@@ -1931,7 +1893,7 @@ export default function ProjectStudioPage() {
                   className="inline-flex items-center justify-center gap-1 px-gutter-md py-1.5 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-container hover:text-light-on-primary-container font-label text-label-sm whitespace-nowrap transition-colors duration-state-change"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
-                  <span>{t.add}</span>
+                  <span>Ekle</span>
                 </button>
               </div>
 
@@ -1979,12 +1941,6 @@ export default function ProjectStudioPage() {
                 </div>
 
                 <div className="flex items-center gap-gutter-sm">
-                  <span
-                    id="idea-lock-badge"
-                    className="font-mono text-mono-sm px-2 py-0.5 rounded-sm bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant"
-                  >
-                    {useMyIdeaEnabled ? "KİLİT AÇIK" : "KİLİTLİ"}
-                  </span>
                   <button
                     type="button"
                     id="use-my-idea-toggle"
@@ -2042,7 +1998,7 @@ export default function ProjectStudioPage() {
               </div>
             )}
 
-            {/* Alt Birincil CTA: Yapay Zeka ile Oluştur */}
+            {/* Alt Birincil CTA: Yapay Zeka ile Taslak Oluştur */}
             <div className="pt-gutter-sm flex justify-center">
               <button
                 type="button"
@@ -2052,22 +2008,24 @@ export default function ProjectStudioPage() {
                 className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-md rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-container hover:text-light-on-primary-container font-headline text-headline-md font-bold tracking-tight transition-colors duration-state-change disabled:opacity-60"
               >
                 <Sparkles className="w-6 h-6" aria-hidden="true" />
-                <span>{aiGenerating ? "Taslak Hazırlanıyor..." : t.generateWithAiBtn}</span>
+                <span>
+                  {aiGenerating ? "Taslak Hazırlanıyor..." : "Yapay Zeka ile Taslak Oluştur"}
+                </span>
               </button>
             </div>
           </section>
         </main>
 
-        {/* SAĞ SÜTUN: Arkadaşlarım, Proje Gruplarım, Başvuru Takvimi + Ek Linkler */}
+        {/* SAĞ SÜTUN: Arkadaşlarım, Proje Gruplarım, Başvuru Takvimi */}
         <aside className="hidden lg:flex flex-col bg-light-surface-container-low border-l border-light-outline-variant p-gutter-md gap-gutter-lg">
           {/* Arkadaşlarım */}
           <section id="arkadaslarim-section" className="flex flex-col gap-gutter-sm">
             <div className="flex items-center justify-between">
               <span className="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-                {t.myFriends}
+                ARKADAŞLARIM
               </span>
-              <span className="font-mono text-mono-sm text-light-primary">
-                {WELCOME_FRIENDS.length} Kişi
+              <span className="font-mono text-mono-sm text-light-primary tabular-nums">
+                {WELCOME_FRIENDS.length}
               </span>
             </div>
 
@@ -2123,10 +2081,10 @@ export default function ProjectStudioPage() {
           >
             <div className="flex items-center justify-between">
               <span className="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-                {t.myProjectGroups}
+                PROJE GRUPLARIM
               </span>
-              <span className="font-mono text-mono-sm text-light-secondary">
-                {WELCOME_PROJECT_GROUPS.length} Grup
+              <span className="font-mono text-mono-sm text-light-secondary tabular-nums">
+                {WELCOME_PROJECT_GROUPS.length}
               </span>
             </div>
 
@@ -2160,8 +2118,19 @@ export default function ProjectStudioPage() {
                 onClick={() => setActiveModal("groups")}
                 className="w-full inline-flex items-center justify-center gap-1.5 px-gutter-sm py-1.5 rounded-sm bg-light-surface-container-low text-light-on-surface border border-light-outline-variant hover:border-light-primary hover:text-light-primary font-label text-label-sm transition-colors"
               >
-                <Layers className="w-4 h-4" />
-                <span>{t.moreProjectGroups}</span>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="w-4 h-4 shrink-0"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="6.5" r="2.6" />
+                  <circle cx="6.5" cy="16.5" r="2.6" />
+                  <circle cx="17.5" cy="16.5" r="2.6" />
+                </svg>
+                <span>Tüm Gruplarım</span>
               </button>
             </div>
           </section>
@@ -2320,27 +2289,6 @@ export default function ProjectStudioPage() {
               ))}
             </div>
           </section>
-
-          {/* Sağ Bölüm Altı: Ek Linkler (Tutarlı, ek kartsız) */}
-          <nav
-            aria-label="Ek Bağlantılar"
-            className="flex flex-col gap-1 pt-gutter-sm border-t border-light-outline-variant"
-          >
-            <Link
-              href="/ayarlar"
-              className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-sm text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change"
-            >
-              <Settings className="w-3.5 h-3.5 text-light-tertiary shrink-0" aria-hidden="true" />
-              <span>Ayarlar</span>
-            </Link>
-            <Link
-              href="/yardim"
-              className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-sm text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change"
-            >
-              <HelpCircle className="w-3.5 h-3.5 text-light-primary shrink-0" aria-hidden="true" />
-              <span>{t.help}</span>
-            </Link>
-          </nav>
         </aside>
       </div>
 

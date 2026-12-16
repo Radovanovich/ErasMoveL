@@ -142,7 +142,7 @@ export function AppShell({
             className="hidden lg:flex items-center justify-center flex-1 max-w-md mx-gutter-md"
           >
             <label htmlFor="workspace-search-input" className="sr-only">
-              {t.searchPlaceholder}
+              {locale === "TR" ? "Ara: proje, ortak..." : t.searchPlaceholder}
             </label>
             <div className="relative flex items-center w-full">
               <Search
@@ -154,7 +154,7 @@ export function AppShell({
                 type="search"
                 value={currentSearchValue}
                 onChange={(e) => handleSearchInput(e.target.value)}
-                placeholder={t.searchPlaceholder}
+                placeholder={locale === "TR" ? "Ara: proje, ortak..." : t.searchPlaceholder}
                 className="w-full pl-9 pr-3 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:bg-light-surface-container-lowest focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none transition-colors duration-state-change"
               />
             </div>
@@ -219,41 +219,22 @@ export function AppShell({
             </div>
 
             <Link
-              href="/mesajlar"
-              aria-label={t.messages}
-              className={`relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-sm border transition-colors ${
-                pathname === "/mesajlar"
-                  ? "bg-light-primary text-light-on-primary border-light-primary"
-                  : "border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:border-light-primary"
-              }`}
-            >
-              <MessageSquare className="w-4 h-4" />
-              {unreadMessages > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-light-secondary text-light-on-secondary font-mono text-[10px] font-bold flex items-center justify-center">
-                  {unreadMessages}
-                </span>
-              )}
-            </Link>
-
-            <Link
               href="/bildirimler"
               aria-label={t.notifications}
-              className={`relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-sm border transition-colors ${
+              className={`relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-sm transition-colors ${
                 pathname === "/bildirimler"
-                  ? "bg-light-primary text-light-on-primary border-light-primary"
-                  : "border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:border-light-primary"
+                  ? "bg-light-primary text-light-on-primary"
+                  : "text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-primary"
               }`}
             >
-              <Bell className="w-4 h-4" />
+              <Bell className="w-[18px] h-[18px]" />
               {unreadNotifs > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-light-secondary text-light-on-secondary font-mono text-[10px] font-bold flex items-center justify-center">
-                  {unreadNotifs}
-                </span>
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-light-secondary ring-2 ring-light-surface-container-lowest" />
               )}
             </Link>
 
             {/* Kullanıcı & Kurum Açılır Menüsü */}
-            <div className="relative pl-1.5 border-l border-light-outline-variant" ref={userRef}>
+            <div className="relative pl-2 sm:pl-2.5 border-l border-light-outline-variant" ref={userRef}>
               <button
                 type="button"
                 onClick={() => setUserMenuOpen((v) => !v)}
@@ -272,6 +253,10 @@ export function AppShell({
                     {t.coordinator}
                   </span>
                 </span>
+                <ChevronDown
+                  className="hidden md:block w-4 h-4 text-light-on-surface-variant shrink-0"
+                  aria-hidden="true"
+                />
               </button>
 
               {userMenuOpen && (
@@ -287,6 +272,31 @@ export function AppShell({
                       {profile.institutionName} ({profile.city}, {profile.countryIso2})
                     </span>
                   </div>
+                  <Link
+                    href="/mesajlar"
+                    role="menuitem"
+                    onClick={() => setUserMenuOpen(false)}
+                    className="flex items-center justify-between px-2.5 py-1.5 rounded-sm text-body-sm text-light-on-surface hover:bg-light-surface-container"
+                  >
+                    <span className="flex items-center gap-2">
+                      <MessageSquare className="w-4 h-4 text-light-primary" />
+                      <span>{t.messages}</span>
+                    </span>
+                    {unreadMessages > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-light-secondary text-light-on-secondary font-mono text-[10px] font-bold">
+                        {unreadMessages}
+                      </span>
+                    )}
+                  </Link>
+                  <Link
+                    href="/ortaklar"
+                    role="menuitem"
+                    onClick={() => setUserMenuOpen(false)}
+                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-body-sm text-light-on-surface hover:bg-light-surface-container"
+                  >
+                    <Users className="w-4 h-4 text-light-tertiary" />
+                    <span>{t.navPartners}</span>
+                  </Link>
                   <Link
                     href="/kurulum"
                     role="menuitem"

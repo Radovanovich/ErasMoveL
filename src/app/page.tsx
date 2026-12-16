@@ -218,7 +218,7 @@ export default function WelcomeLoginPage() {
         <article className="w-full max-h-full overflow-y-auto bg-light-surface-container-lowest/95 backdrop-blur-md border-2 border-light-primary-container rounded-sm px-6 py-7 sm:px-8 sm:py-8 shadow-2xl flex flex-col gap-5">
           {/* Ortalanmış Resmi ErasMoveL Logosu (Tüm dillerde sabit) */}
           <div className="flex flex-col items-center text-center gap-2">
-            <BrandLogo size="md" showTagline={true} />
+            <BrandLogo size="lg" showTagline={true} />
           </div>
 
           {view === "login" && (
