@@ -23,7 +23,7 @@ export function BrandLogo({
       ? "h-16 sm:h-20"
       : size === "sm"
       ? "h-10 sm:h-11"
-      : "h-11 sm:h-12";
+      : "h-12 sm:h-14";
 
   return (
     <span

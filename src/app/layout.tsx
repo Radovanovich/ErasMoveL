@@ -36,9 +36,9 @@ export const metadata: Metadata = {
   description:
     "ErasMoveL — Erasmus+ Proje Tasarım ve Ortaklık Stüdyosu",
   icons: {
-    icon: "/favicon.svg",
-    shortcut: "/favicon.svg",
-    apple: "/favicon.svg",
+    icon: "/assets/erasmovel-logo.png",
+    shortcut: "/assets/erasmovel-logo.png",
+    apple: "/assets/erasmovel-logo.png",
   },
 };
 
