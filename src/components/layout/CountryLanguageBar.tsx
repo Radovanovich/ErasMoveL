@@ -4,18 +4,31 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Globe } from "lucide-react";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
 import {
-  getAlphabeticalErasmusCountries,
+  ERASMUS_PROGRAMME_COUNTRIES,
+  EU_ERASMUS_LANGUAGES,
   getUiStrings,
+  UiLocale,
 } from "@/lib/i18n/translations";
 
 interface CountryLanguageBarProps {
   variant?: "login" | "header";
 }
 
+function getPrimaryCountryForLocale(targetLocale: UiLocale): string {
+  const exact = ERASMUS_PROGRAMME_COUNTRIES.find(
+    (c) => c.countryIso2 === targetLocale && c.locale === targetLocale
+  );
+  if (exact) return exact.countryIso2;
+  const first = ERASMUS_PROGRAMME_COUNTRIES.find(
+    (c) => c.locale === targetLocale
+  );
+  return first?.countryIso2 || "TR";
+}
+
 export function CountryLanguageBar({
   variant = "header",
 }: CountryLanguageBarProps) {
-  const { locale, selectedCountryIso2, selectCountryLanguage } = useErasMoveL();
+  const { locale, selectCountryLanguage } = useErasMoveL();
   const t = getUiStrings(locale);
 
   const [open, setOpen] = useState(false);
@@ -42,26 +55,27 @@ export function CountryLanguageBar({
     };
   }, []);
 
-  const alphabeticalCountries = useMemo(
-    () => getAlphabeticalErasmusCountries(locale),
-    [locale]
-  );
-
-  const visibleCountries = useMemo(() => {
-    const q = filterText.trim().toLowerCase();
-    if (!q) return alphabeticalCountries;
-    return alphabeticalCountries.filter(
-      (c) =>
-        c.displayName.toLowerCase().includes(q) ||
-        c.nativeCountryName.toLowerCase().includes(q) ||
-        c.nativeLanguageName.toLowerCase().includes(q) ||
-        c.countryIso2.toLowerCase().includes(q)
+  const alphabeticalLanguages = useMemo(() => {
+    const collator =
+      typeof Intl !== "undefined" && typeof Intl.Collator === "function"
+        ? new Intl.Collator("en", { sensitivity: "base" })
+        : null;
+    return [...EU_ERASMUS_LANGUAGES].sort((a, b) =>
+      collator
+        ? collator.compare(a.nativeName, b.nativeName)
+        : a.nativeName.localeCompare(b.nativeName)
     );
-  }, [alphabeticalCountries, filterText]);
+  }, []);
 
-  const activeEntry =
-    alphabeticalCountries.find((c) => c.countryIso2 === selectedCountryIso2) ||
-    alphabeticalCountries.find((c) => c.locale === locale);
+  const visibleLanguages = useMemo(() => {
+    const q = filterText.trim().toLowerCase();
+    if (!q) return alphabeticalLanguages;
+    return alphabeticalLanguages.filter(
+      (lang) =>
+        lang.nativeName.toLowerCase().includes(q) ||
+        lang.code.toLowerCase().includes(q)
+    );
+  }, [alphabeticalLanguages, filterText]);
 
   return (
     <div className="relative" ref={containerRef} translate="no">
@@ -78,9 +92,7 @@ export function CountryLanguageBar({
         }
       >
         <Globe className="w-4 h-4 text-light-primary shrink-0" aria-hidden="true" />
-        <span className="font-bold text-light-primary">
-          {activeEntry ? `${activeEntry.countryIso2} · ${locale}` : locale}
-        </span>
+        <span className="font-bold text-light-primary">{locale}</span>
         <ChevronDown
           className="w-3.5 h-3.5 text-light-on-surface-variant shrink-0"
           aria-hidden="true"
@@ -91,14 +103,14 @@ export function CountryLanguageBar({
         <div
           role="listbox"
           aria-label={t.languagesTitle}
-          className="absolute right-0 mt-1.5 w-72 sm:w-80 bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-2 z-50 shadow-xl flex flex-col gap-1.5"
+          className="absolute right-0 mt-1.5 w-60 sm:w-64 bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-2 z-50 shadow-xl flex flex-col gap-1.5"
         >
           <div className="px-1.5 py-1 border-b border-light-outline-variant flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">
               {t.languagesTitle}
             </span>
             <span className="font-mono text-mono-sm text-light-primary font-bold">
-              {t.languagesCount}
+              {EU_ERASMUS_LANGUAGES.length}
             </span>
           </div>
 
@@ -111,20 +123,21 @@ export function CountryLanguageBar({
             className="w-full px-2.5 py-1 rounded-sm border border-light-outline-variant bg-light-surface-container-low text-body-sm text-light-on-surface focus:border-light-primary outline-none"
           />
 
-          {/* 33 Erasmus+ Ülkesi — Alfabetik (A→Z) Alt Alta Tek Sütun Liste */}
+          {/* Erasmus+ Dilleri — Alfabetik (A→Z) Alt Alta Sadece Dil Adları */}
           <div className="flex flex-col gap-0.5 max-h-80 overflow-y-auto pr-0.5 text-body-sm">
-            {visibleCountries.map((country) => {
-              const isSelected =
-                country.countryIso2 === selectedCountryIso2 ||
-                (!selectedCountryIso2 && country.locale === locale);
+            {visibleLanguages.map((lang) => {
+              const isSelected = lang.code === locale;
               return (
                 <button
-                  key={country.countryIso2}
+                  key={lang.code}
                   type="button"
                   role="option"
                   aria-selected={isSelected}
                   onClick={() => {
-                    selectCountryLanguage(country.countryIso2, country.locale);
+                    selectCountryLanguage(
+                      getPrimaryCountryForLocale(lang.code),
+                      lang.code
+                    );
                     setOpen(false);
                     setFilterText("");
                   }}
@@ -139,7 +152,7 @@ export function CountryLanguageBar({
                       <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     )}
                     <span className="truncate font-medium">
-                      {country.displayName}
+                      {lang.nativeName}
                     </span>
                   </span>
                   <span
@@ -149,7 +162,7 @@ export function CountryLanguageBar({
                         : "text-light-on-surface-variant"
                     }`}
                   >
-                    {country.nativeLanguageName} · {country.locale}
+                    {lang.code}
                   </span>
                 </button>
               );

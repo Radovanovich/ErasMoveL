@@ -1131,7 +1131,7 @@ export default function ProjectStudioPage() {
               <div className="flex flex-wrap items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-light-outline-variant">
                 <div className="flex flex-wrap items-center gap-gutter-sm min-w-0">
                   <BrandLogo size="sm" showTagline={true} />
-                  <span className="hidden sm:inline-block h-5 w-px bg-light-outline-variant shrink-0" />
+                  <span className="hidden sm:inline-block h-10 w-px bg-light-outline-variant shrink-0" />
                   <p className="text-body-md font-medium text-light-on-surface-variant">
                     {t.studioTagline}
                   </p>

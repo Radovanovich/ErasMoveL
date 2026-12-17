@@ -297,7 +297,7 @@ ${JSON.stringify(pending)}`,
         });
 
         const parsed = JSON.parse(response.text || "{}") as { items?: string[] };
-        if (Array.isArray(parsed.items)) {
+        if (Array.isArray(parsed.items) && parsed.items.length === pending.length) {
           pending.forEach((orig, idx) => {
             const tr = parsed.items?.[idx];
             if (typeof tr === "string" && tr.trim()) {
@@ -315,7 +315,9 @@ ${JSON.stringify(pending)}`,
     for (const orig of pending) {
       if (!result[orig]) {
         const enFallback = STATIC_GLOSSARY[orig.trim()]?.EN;
-        result[orig] = enFallback || orig;
+        if (enFallback) {
+          result[orig] = enFallback;
+        }
       }
     }
 
