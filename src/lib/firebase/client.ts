@@ -4,6 +4,8 @@ import {
   GoogleAuthProvider,
   Auth,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
@@ -59,6 +61,12 @@ export function getFirebaseClient(): {
   return { app: cachedApp, auth: cachedAuth, db: cachedDb };
 }
 
+function createGoogleProvider(): GoogleAuthProvider {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  return provider;
+}
+
 export async function signInWithGooglePopup(): Promise<User> {
   const fb = getFirebaseClient();
   if (!fb) {
@@ -66,10 +74,90 @@ export async function signInWithGooglePopup(): Promise<User> {
       "Firebase yapılandırması (.env.local) henüz eklenmedi. Kurulum rehberine göre NEXT_PUBLIC_FIREBASE_* anahtarlarını tanımlayın."
     );
   }
-  const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: "select_account" });
-  const cred = await signInWithPopup(fb.auth, provider);
+  const cred = await signInWithPopup(fb.auth, createGoogleProvider());
   return cred.user;
+}
+
+export async function signInWithGoogleRedirect(): Promise<void> {
+  const fb = getFirebaseClient();
+  if (!fb) {
+    throw new Error(
+      "Firebase yapılandırması (.env.local) henüz eklenmedi. Kurulum rehberine göre NEXT_PUBLIC_FIREBASE_* anahtarlarını tanımlayın."
+    );
+  }
+  await signInWithRedirect(fb.auth, createGoogleProvider());
+}
+
+export async function resolveGoogleRedirectResult(): Promise<User | null> {
+  const fb = getFirebaseClient();
+  if (!fb) return null;
+  const result = await getRedirectResult(fb.auth);
+  return result?.user ?? null;
+}
+
+export function extractFirebaseAuthErrorCode(err: unknown): string {
+  if (err && typeof err === "object" && "code" in err && typeof err.code === "string") {
+    return err.code;
+  }
+  if (err instanceof Error) {
+    const match = err.message.match(/\((auth\/[^)]+)\)/);
+    if (match?.[1]) return match[1];
+  }
+  return "";
+}
+
+export function formatFirebaseAuthError(err: unknown): {
+  code: string;
+  message: string;
+  suggestRedirect: boolean;
+} {
+  const code = extractFirebaseAuthErrorCode(err);
+  switch (code) {
+    case "auth/popup-closed-by-user":
+      return {
+        code,
+        message:
+          "Google giriş penceresi tamamlanmadan kapandı. Tekrar deneyebilir veya tarayıcı popup engelini aşmak için yönlendirme ile giriş yapabilirsiniz.",
+        suggestRedirect: true,
+      };
+    case "auth/cancelled-popup-request":
+      return {
+        code,
+        message: "Önceki Google giriş penceresi iptal edildi. Lütfen tekrar deneyin.",
+        suggestRedirect: true,
+      };
+    case "auth/popup-blocked":
+      return {
+        code,
+        message: "Tarayıcı açılır pencereyi engelledi. Yönlendirme ile Google girişine geçiliyor.",
+        suggestRedirect: true,
+      };
+    case "auth/unauthorized-domain":
+      return {
+        code,
+        message:
+          "Bu alan adı Firebase Authentication Yetkili Alan Adları listesinde tanımlı değil. Firebase Console > Authentication > Settings > Authorized domains bölümünden alan adını ekleyin.",
+        suggestRedirect: false,
+      };
+    case "auth/network-request-failed":
+      return {
+        code,
+        message: "Ağ bağlantısı kurulamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
+        suggestRedirect: false,
+      };
+    case "auth/too-many-requests":
+      return {
+        code,
+        message: "Çok fazla deneme yapıldı. Lütfen kısa bir süre bekleyip tekrar deneyin.",
+        suggestRedirect: false,
+      };
+    default:
+      return {
+        code,
+        message: err instanceof Error ? err.message : "Google ile giriş başarısız.",
+        suggestRedirect: false,
+      };
+  }
 }
 
 export async function signInWithEmail(

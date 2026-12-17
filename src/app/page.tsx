@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
@@ -53,7 +53,7 @@ type AuthView = "login" | "signup" | "reset";
 
 export default function WelcomeLoginPage() {
   const router = useRouter();
-  const { locale, profile, updateProfile, signInGoogle } = useErasMoveL();
+  const { locale, profile, updateProfile, signInGoogle, authUser } = useErasMoveL();
   const t = getUiStrings(locale);
 
   const [view, setView] = useState<AuthView>("login");
@@ -64,7 +64,16 @@ export default function WelcomeLoginPage() {
   const [fullName, setFullName] = useState("");
   const [resetEmail, setResetEmail] = useState("");
   const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [suggestRedirectFallback, setSuggestRedirectFallback] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
+
+  useEffect(() => {
+    if (!authUser?.isFirebaseAuth || typeof window === "undefined") return;
+    if (window.sessionStorage.getItem("erasmovel_google_redirect_pending") === "1") {
+      window.sessionStorage.removeItem("erasmovel_google_redirect_pending");
+      router.push("/studyo");
+    }
+  }, [authUser, router]);
 
   const handleSignIn = (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,13 +94,19 @@ export default function WelcomeLoginPage() {
     router.push("/studyo");
   };
 
-  const handleGoogleEntry = async () => {
+  const handleGoogleEntry = async (preferRedirect = false) => {
+    if (authBusy) return;
     setAuthBusy(true);
     setStatusNote(null);
-    const res = await signInGoogle();
+    setSuggestRedirectFallback(false);
+    const res = await signInGoogle({ preferRedirect });
+    if (res.redirecting) {
+      return;
+    }
     setAuthBusy(false);
-    if (!res.ok && res.error) {
-      setStatusNote(res.error);
+    if (!res.ok) {
+      if (res.error) setStatusNote(res.error);
+      setSuggestRedirectFallback(Boolean(res.suggestRedirect));
       return;
     }
     router.push("/studyo");
@@ -164,7 +179,9 @@ export default function WelcomeLoginPage() {
               <button
                 type="button"
                 disabled={authBusy}
-                onClick={handleGoogleEntry}
+                onClick={() => {
+                  void handleGoogleEntry(false);
+                }}
                 className="w-full min-h-[42px] inline-flex items-center justify-center gap-2.5 px-4 py-2.5 bg-light-surface-container-lowest text-light-on-surface rounded-sm border border-light-primary-container hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary transition-colors disabled:opacity-60"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -189,8 +206,23 @@ export default function WelcomeLoginPage() {
               </button>
 
               {statusNote && (
-                <div className="p-2.5 rounded-sm bg-light-error-container text-light-on-error-container text-body-sm">
-                  {statusNote}
+                <div
+                  role="alert"
+                  className="p-2.5 rounded-sm bg-light-error-container text-light-on-error-container text-body-sm flex flex-col gap-2"
+                >
+                  <span>{statusNote}</span>
+                  {suggestRedirectFallback && (
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={() => {
+                        void handleGoogleEntry(true);
+                      }}
+                      className="self-start underline font-label text-label-md hover:opacity-80 disabled:opacity-60"
+                    >
+                      Yönlendirme ile Google girişini dene
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -307,7 +339,9 @@ export default function WelcomeLoginPage() {
               <button
                 type="button"
                 disabled={authBusy}
-                onClick={handleGoogleEntry}
+                onClick={() => {
+                  void handleGoogleEntry(false);
+                }}
                 className="w-full min-h-[42px] inline-flex items-center justify-center gap-2.5 px-4 py-2.5 bg-light-surface-container-lowest text-light-on-surface rounded-sm border border-light-primary-container hover:bg-light-surface-container-low transition-colors disabled:opacity-60"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -330,6 +364,27 @@ export default function WelcomeLoginPage() {
                 </svg>
                 <span className="font-label text-label-lg">{t.googleSignup}</span>
               </button>
+
+              {statusNote && (
+                <div
+                  role="alert"
+                  className="p-2.5 rounded-sm bg-light-error-container text-light-on-error-container text-body-sm flex flex-col gap-2"
+                >
+                  <span>{statusNote}</span>
+                  {suggestRedirectFallback && (
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={() => {
+                        void handleGoogleEntry(true);
+                      }}
+                      className="self-start underline font-label text-label-md hover:opacity-80 disabled:opacity-60"
+                    >
+                      Yönlendirme ile Google girişini dene
+                    </button>
+                  )}
+                </div>
+              )}
 
               <div className="flex items-center gap-3">
                 <div className="h-px flex-1 bg-light-outline-variant" />

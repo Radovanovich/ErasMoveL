@@ -49,9 +49,13 @@ import {
   PartnerAnnouncement,
 } from "@/lib/erasmus/demo-data";
 import {
+  extractFirebaseAuthErrorCode,
+  formatFirebaseAuthError,
   getFirebaseClient,
   isFirebaseConfigured,
+  resolveGoogleRedirectResult,
   signInWithGooglePopup,
+  signInWithGoogleRedirect,
   signOutFirebase,
 } from "@/lib/firebase/client";
 
@@ -116,7 +120,13 @@ interface ErasMoveLContextValue {
     isFirebaseAuth: boolean;
   } | null;
   authLoading: boolean;
-  signInGoogle: () => Promise<{ ok: boolean; error?: string }>;
+  signInGoogle: (options?: { preferRedirect?: boolean }) => Promise<{
+    ok: boolean;
+    error?: string;
+    code?: string;
+    redirecting?: boolean;
+    suggestRedirect?: boolean;
+  }>;
   signOutUser: () => Promise<void>;
   activeRoomCode: string;
   joinCollaborativeRoom: (roomCode: string) => void;
@@ -412,6 +422,13 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    // Yönlendirme (signInWithRedirect) dönüşünü sessizce sonuçlandır
+    void resolveGoogleRedirectResult().catch(() => {
+      if (typeof window !== "undefined") {
+        window.sessionStorage.removeItem("erasmovel_google_redirect_pending");
+      }
+    });
+
     const unsub = onAuthStateChanged(fb.auth, async (user: User | null) => {
       if (user) {
         setAuthUser({
@@ -668,22 +685,74 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const signInGoogle = useCallback(async () => {
-    if (!firebaseEnabled) {
-      return {
-        ok: true,
+  const signInGoogle = useCallback(
+    async (options?: { preferRedirect?: boolean }) => {
+      if (!firebaseEnabled) {
+        return {
+          ok: true,
+        };
+      }
+
+      const startRedirect = async () => {
+        if (typeof window !== "undefined") {
+          window.sessionStorage.setItem("erasmovel_google_redirect_pending", "1");
+        }
+        await signInWithGoogleRedirect();
+        return { ok: true, redirecting: true };
       };
-    }
-    try {
-      await signInWithGooglePopup();
-      return { ok: true };
-    } catch (err) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : "Google ile giriş başarısız.",
-      };
-    }
-  }, [firebaseEnabled]);
+
+      if (options?.preferRedirect) {
+        try {
+          return await startRedirect();
+        } catch (err) {
+          if (typeof window !== "undefined") {
+            window.sessionStorage.removeItem("erasmovel_google_redirect_pending");
+          }
+          const formatted = formatFirebaseAuthError(err);
+          return {
+            ok: false,
+            code: formatted.code,
+            error: formatted.message,
+            suggestRedirect: false,
+          };
+        }
+      }
+
+      try {
+        await signInWithGooglePopup();
+        return { ok: true };
+      } catch (err) {
+        const code = extractFirebaseAuthErrorCode(err);
+        if (
+          code === "auth/popup-blocked" ||
+          code === "auth/operation-not-supported-in-this-environment"
+        ) {
+          try {
+            return await startRedirect();
+          } catch (redirectErr) {
+            if (typeof window !== "undefined") {
+              window.sessionStorage.removeItem("erasmovel_google_redirect_pending");
+            }
+            const formatted = formatFirebaseAuthError(redirectErr);
+            return {
+              ok: false,
+              code: formatted.code,
+              error: formatted.message,
+              suggestRedirect: false,
+            };
+          }
+        }
+        const formatted = formatFirebaseAuthError(err);
+        return {
+          ok: false,
+          code: formatted.code,
+          error: formatted.message,
+          suggestRedirect: formatted.suggestRedirect,
+        };
+      }
+    },
+    [firebaseEnabled]
+  );
 
   const signOutUser = useCallback(async () => {
     await signOutFirebase();
