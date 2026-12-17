@@ -62,6 +62,10 @@ export interface ProjectPreparationDraft {
   safeguardingAndDataProtection: string;
   greenAndDigitalPractices: string;
   budgetJustification: string;
+  applicantProfileAndExperience: string;
+  specialCostsAndInclusionSupport: string;
+  qualityStandardsChecklist: Record<string, boolean>;
+  preSubmissionChecklist: Record<string, boolean>;
   annexChecklist: Record<string, boolean>;
   // KA210 / KA220 için seçilen götürü hibe
   selectedLumpSumEur: number;
@@ -89,6 +93,20 @@ export const DEFAULT_ANNEX_CHECKLIST: Record<string, boolean> = {
   timetable_annex: false,
   oid_registration_verified: false,
   erasmus_plan_or_quality_standards: false,
+};
+
+export const DEFAULT_QUALITY_STANDARDS_CHECKLIST: Record<string, boolean> = {
+  basic_principles_inclusion_green_digital: true,
+  good_management_and_transparency: true,
+  quality_and_participant_support: true,
+  sharing_results_and_knowledge: true,
+};
+
+export const DEFAULT_PRE_SUBMISSION_CHECKLIST: Record<string, boolean> = {
+  eligibility_criteria_met: false,
+  all_mandatory_fields_completed: false,
+  no_double_eu_funding: false,
+  data_protection_notice_accepted: false,
 };
 
 export function createEmptyDraftDefaults(
@@ -137,6 +155,16 @@ export function createEmptyDraftDefaults(
     evaluationRecognition: base?.evaluationRecognition ?? "",
     safeguardingAndDataProtection: base?.safeguardingAndDataProtection ?? "",
     greenAndDigitalPractices: base?.greenAndDigitalPractices ?? "",
+    applicantProfileAndExperience: base?.applicantProfileAndExperience ?? "",
+    specialCostsAndInclusionSupport: base?.specialCostsAndInclusionSupport ?? "",
+    qualityStandardsChecklist: {
+      ...DEFAULT_QUALITY_STANDARDS_CHECKLIST,
+      ...(base?.qualityStandardsChecklist || {}),
+    },
+    preSubmissionChecklist: {
+      ...DEFAULT_PRE_SUBMISSION_CHECKLIST,
+      ...(base?.preSubmissionChecklist || {}),
+    },
     annexChecklist: {
       ...DEFAULT_ANNEX_CHECKLIST,
       ...(base?.annexChecklist || {}),
@@ -192,6 +220,8 @@ export function extractVerificationPlaceholders(
     "safeguardingAndDataProtection",
     "greenAndDigitalPractices",
     "budgetJustification",
+    "applicantProfileAndExperience",
+    "specialCostsAndInclusionSupport",
   ];
   const found: { fieldKey: string; placeholder: string }[] = [];
   const regex = /\[Kullanıcı Doğrulaması Gerekli:[^\]]+\]/g;

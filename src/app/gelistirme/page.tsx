@@ -33,6 +33,7 @@ import {
   evaluateStepCompleteness,
 } from "@/lib/erasmus/form-workflow";
 import { ActionCode, CallYear, getActionRuleSpec } from "@/lib/erasmus/rules";
+import { getUiStrings } from "@/lib/i18n/translations";
 import type { ProjectReviewResult } from "@/app/api/ai/review-project/route";
 
 type WorkspaceTab =
@@ -45,9 +46,11 @@ type WorkspaceTab =
 
 export default function CoDevelopmentPage() {
   const {
+    locale,
     draft,
     lastSavedAt,
     updateDraft,
+    duplicateDraft,
     resetDraftToTemplate,
     tasks,
     toggleTask,
@@ -56,11 +59,13 @@ export default function CoDevelopmentPage() {
     addComment,
     versions,
     saveVersionSnapshot,
+    restoreVersionSnapshot,
     activeRoomCode,
     joinCollaborativeRoom,
     activeEditors,
     firebaseEnabled,
   } = useErasMoveL();
+  const t = getUiStrings(locale);
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("manual_form");
   const [activeManualStep, setActiveManualStep] =
@@ -224,7 +229,7 @@ export default function CoDevelopmentPage() {
   };
 
   return (
-    <AppShell pageBadge="PROJE OLUŞTURMA & ORTAK GELİŞTİRME ALANI">
+    <AppShell pageBadge={t.devPageBadge}>
       <main className="w-full max-w-[1360px] mx-auto px-gutter-sm sm:px-gutter-md lg:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-md min-w-0">
         {/* Aktif Eylem Varyantı, Kurallar, Tamamlanma & Kayıt Çubuğu */}
         <ActiveVariantBanner
@@ -257,7 +262,7 @@ export default function CoDevelopmentPage() {
                 href="/studyo"
                 className="text-light-primary hover:underline font-label"
               >
-                Çalışma Alanına Dön →
+                {t.backToWorkspaceLink}
               </Link>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -273,7 +278,7 @@ export default function CoDevelopmentPage() {
                 onClick={() => joinCollaborativeRoom(roomInput)}
                 className="px-2.5 py-1 rounded-sm bg-light-primary/10 border border-light-primary text-light-primary font-label text-label-sm hover:bg-light-primary hover:text-light-on-primary transition-colors"
               >
-                Odaya Katıl
+                {t.joinRoomBtn}
               </button>
               <span className="font-mono text-[11px] text-light-on-surface-variant truncate">
                 {activeEditors.length > 0
@@ -286,7 +291,7 @@ export default function CoDevelopmentPage() {
           <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-3 flex flex-col gap-1">
             <div className="flex items-center justify-between">
               <span className="font-label text-label-sm text-light-on-surface-variant">
-                Teknik Tutarlılık
+                {t.technicalConsistency}
               </span>
               <span className="font-mono text-mono-sm text-light-primary font-bold">
                 %{progressPct}
@@ -306,7 +311,7 @@ export default function CoDevelopmentPage() {
 
           <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-3 flex flex-col gap-0.5">
             <span className="font-label text-label-sm text-light-on-surface-variant">
-              Ortaklık / Ev Sahibi
+              {t.partnershipHosting}
             </span>
             <span className="font-title text-title-md text-light-on-surface">
               {draft.partners.length} Kurum
@@ -318,7 +323,7 @@ export default function CoDevelopmentPage() {
 
           <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-3 flex flex-col gap-0.5">
             <span className="font-label text-label-sm text-light-on-surface-variant">
-              Görevler &amp; Sürümler
+              {t.tasksAndVersions}
             </span>
             <span className="font-title text-title-md text-light-on-surface">
               {completedTasks}/{tasks.length} Görev · {versions.length} Sürüm
@@ -344,7 +349,7 @@ export default function CoDevelopmentPage() {
             }`}
           >
             <FileCheck2 className="w-4 h-4" aria-hidden="true" />
-            <span>Resmî Başvuru Formu (10 Adım · Manuel)</span>
+            <span>{t.tabManualForm}</span>
           </button>
 
           <button
@@ -358,7 +363,7 @@ export default function CoDevelopmentPage() {
           >
             <Sparkles className="w-4 h-4" aria-hidden="true" />
             <span>
-              YZ Destekli Proje Oluşturucu
+              {t.tabAiBuilder}
               {hasPendingAiProposals ? " •" : ""}
             </span>
           </button>
@@ -373,7 +378,7 @@ export default function CoDevelopmentPage() {
             }`}
           >
             <Layers className="w-4 h-4" aria-hidden="true" />
-            <span>Hızlı Ortak Tuval</span>
+            <span>{t.tabCanvas}</span>
           </button>
 
           <button
@@ -386,7 +391,7 @@ export default function CoDevelopmentPage() {
             }`}
           >
             <TrendingUp className="w-4 h-4" aria-hidden="true" />
-            <span>Kabul/Ret Strateji İncelemesi</span>
+            <span>{t.tabAiReview}</span>
           </button>
 
           <button
@@ -399,7 +404,7 @@ export default function CoDevelopmentPage() {
             }`}
           >
             <CheckSquare className="w-4 h-4" aria-hidden="true" />
-            <span>Görevler</span>
+            <span>{t.tabTasks}</span>
           </button>
 
           <button
@@ -413,7 +418,7 @@ export default function CoDevelopmentPage() {
             }`}
           >
             <History className="w-4 h-4" aria-hidden="true" />
-            <span>Sürümler &amp; Projelerim</span>
+            <span>{t.tabVersions}</span>
           </button>
         </nav>
 
@@ -453,13 +458,27 @@ export default function CoDevelopmentPage() {
             {activeTab === "canvas" && (
               <section className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-gutter-md sm:p-gutter-lg flex flex-col gap-4">
                 <div className="p-3.5 rounded-sm border-l-4 border-l-light-primary bg-light-surface-container-low/50 border border-light-outline-variant flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="font-label text-label-md text-light-primary">
                       1. Amaçlar ve Avrupa Katma Değeri
                     </span>
-                    <span className="font-mono text-[11px] text-light-on-surface-variant">
-                      Aynı Taslak Modeliyle Eşitlenir
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[11px] text-light-on-surface-variant">
+                        Aynı Taslak Modeliyle Eşitlenir
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) =>
+                          handleOpenExample("summary_smart_objectives", {
+                            current: e.currentTarget,
+                          })
+                        }
+                        aria-label="Amaçlar aşaması açıklaması ve örnek senaryo"
+                        className="w-5 h-5 rounded-full bg-light-tertiary/15 border border-light-tertiary text-light-tertiary hover:bg-light-tertiary hover:text-light-on-tertiary inline-flex items-center justify-center font-mono text-[11px] font-bold"
+                      >
+                        i
+                      </button>
+                    </div>
                   </div>
                   <textarea
                     rows={3}
@@ -472,9 +491,23 @@ export default function CoDevelopmentPage() {
                 </div>
 
                 <div className="p-3.5 rounded-sm border-l-4 border-l-light-tertiary bg-light-surface-container-low/50 border border-light-outline-variant flex flex-col gap-1.5">
-                  <span className="font-label text-label-md text-light-tertiary">
-                    2. Metodoloji ve Faaliyet Kurgusu
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-label text-label-md text-light-tertiary">
+                      2. Metodoloji ve Faaliyet Kurgusu
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) =>
+                        handleOpenExample("activities_work_packages", {
+                          current: e.currentTarget,
+                        })
+                      }
+                      aria-label="Metodoloji ve faaliyetler aşaması açıklaması ve örnek senaryo"
+                      className="w-5 h-5 rounded-full bg-light-tertiary/15 border border-light-tertiary text-light-tertiary hover:bg-light-tertiary hover:text-light-on-tertiary inline-flex items-center justify-center font-mono text-[11px] font-bold"
+                    >
+                      i
+                    </button>
+                  </div>
                   <textarea
                     rows={3}
                     value={draft.activitiesAndMethodology}
@@ -487,9 +520,23 @@ export default function CoDevelopmentPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="p-3 rounded-sm border border-light-outline-variant bg-light-surface-container-low/30 flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-light-secondary">
-                      3. Yaygınlaştırma ve Açık Lisanslama (OER)
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-label text-label-sm text-light-secondary">
+                        3. Yaygınlaştırma ve Açık Lisanslama (OER)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) =>
+                          handleOpenExample("impact_dissemination", {
+                            current: e.currentTarget,
+                          })
+                        }
+                        aria-label="Yaygınlaştırma aşaması açıklaması ve örnek senaryo"
+                        className="w-5 h-5 rounded-full bg-light-tertiary/15 border border-light-tertiary text-light-tertiary hover:bg-light-tertiary hover:text-light-on-tertiary inline-flex items-center justify-center font-mono text-[11px] font-bold"
+                      >
+                        i
+                      </button>
+                    </div>
                     <textarea
                       rows={3}
                       value={draft.disseminationPlan}
@@ -500,9 +547,23 @@ export default function CoDevelopmentPage() {
                     />
                   </div>
                   <div className="p-3 rounded-sm border border-light-outline-variant bg-light-surface-container-low/30 flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-light-on-surface">
-                      4. Sürdürülebilirlik ve Kurumsal Kalıcılık
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-label text-label-sm text-light-on-surface">
+                        4. Sürdürülebilirlik ve Kurumsal Kalıcılık
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) =>
+                          handleOpenExample("impact_dissemination", {
+                            current: e.currentTarget,
+                          })
+                        }
+                        aria-label="Sürdürülebilirlik aşaması açıklaması ve örnek senaryo"
+                        className="w-5 h-5 rounded-full bg-light-tertiary/15 border border-light-tertiary text-light-tertiary hover:bg-light-tertiary hover:text-light-on-tertiary inline-flex items-center justify-center font-mono text-[11px] font-bold"
+                      >
+                        i
+                      </button>
+                    </div>
                     <textarea
                       rows={3}
                       value={draft.sustainabilityPlan}
@@ -738,6 +799,27 @@ export default function CoDevelopmentPage() {
 
             {activeTab === "versions_approvals" && (
               <section className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-gutter-md sm:p-gutter-lg flex flex-col gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-light-outline-variant">
+                  <div>
+                    <h2 className="font-headline text-title-md text-light-on-surface">
+                      Kayıtlı Projelerim ve Sürüm Geçmişi ({versions.length})
+                    </h2>
+                    <p className="text-body-sm text-light-on-surface-variant">
+                      Kayıtlı herhangi bir projeyi tek tıkla 10 adımlı resmî başvuru editörüne yükleyip düzenleyebilirsiniz.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      duplicateDraft();
+                      setActiveTab("manual_form");
+                    }}
+                    className="px-3 py-1.5 rounded-sm border border-light-primary text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors"
+                  >
+                    {t.duplicateActiveProjectBtn}
+                  </button>
+                </div>
+
                 <form
                   onSubmit={handleSaveSnapshot}
                   className="flex flex-col sm:flex-row gap-2"
@@ -753,7 +835,7 @@ export default function CoDevelopmentPage() {
                     type="submit"
                     className="px-4 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm shrink-0"
                   >
-                    Anlık Sürüm Oluştur
+                    {t.saveProjectToVersionsBtn}
                   </button>
                 </form>
 
@@ -761,7 +843,7 @@ export default function CoDevelopmentPage() {
                   {versions.map((ver) => (
                     <div
                       key={ver.id}
-                      className="p-3 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1"
+                      className="p-3 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-mono text-mono-sm font-bold text-light-primary">
@@ -771,9 +853,27 @@ export default function CoDevelopmentPage() {
                           {ver.createdAt} · {ver.author}
                         </span>
                       </div>
-                      <p className="text-body-sm text-light-on-surface">
+                      {ver.title && (
+                        <strong className="text-body-sm text-light-on-surface">
+                          {ver.title}
+                        </strong>
+                      )}
+                      <p className="text-body-sm text-light-on-surface-variant">
                         {ver.note}
                       </p>
+                      <div className="flex justify-end pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (restoreVersionSnapshot(ver.id)) {
+                              setActiveTab("manual_form");
+                            }
+                          }}
+                          className="px-3 py-1 rounded-sm bg-light-primary/10 border border-light-primary/40 text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors"
+                        >
+                          {t.loadAndEditBtn}
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -785,7 +885,7 @@ export default function CoDevelopmentPage() {
           <aside className="bg-light-surface-container-lowest border border-light-primary-container rounded-sm p-gutter-md flex flex-col gap-3">
             <div className="flex items-center justify-between pb-2 border-b border-light-outline-variant">
               <span className="font-headline text-title-md text-light-on-surface">
-                İnceleme Notları &amp; Yorumlar
+                {t.reviewCommentsTitle}
               </span>
               <span className="font-mono text-mono-sm text-light-primary">
                 {comments.length}
@@ -847,7 +947,7 @@ export default function CoDevelopmentPage() {
                 className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm"
               >
                 <MessageSquarePlus className="w-4 h-4" />
-                <span>Yorumu Kaydet</span>
+                <span>{t.saveCommentBtn}</span>
               </button>
             </form>
           </aside>

@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
-  Info,
   Plus,
   Sparkles,
   Trash2,
@@ -106,6 +105,15 @@ export function ManualFormEditor({
     (acc, w) => acc + (Number(w.allocatedSharePercent) || 0),
     0
   );
+
+  const computedEndDate = useMemo(() => {
+    if (!draft.startDate) return "-";
+    const d = new Date(`${draft.startDate}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return "-";
+    d.setMonth(d.getMonth() + Math.max(1, Number(draft.durationMonths) || 12));
+    d.setDate(d.getDate() - 1);
+    return d.toISOString().slice(0, 10);
+  }, [draft.startDate, draft.durationMonths]);
 
   const renderFieldHeader = (
     label: string,
@@ -249,7 +257,8 @@ export function ManualFormEditor({
         `${h2}Proje Özeti`,
         draft.summary,
         draft.summaryEn ? `\n[EN Summary]\n${draft.summaryEn}` : "",
-        `${h2}İhtiyaç Analizi ve Hedef Gruplar`,
+        `${h2}İhtiyaç Analizi, Kurum Arka Planı ve Hedef Gruplar`,
+        `Kurum Profili & Deneyim: ${draft.applicantProfileAndExperience}`,
         draft.needsAnalysis,
         `Kanıt/Baseline: ${draft.evidenceBaseline}`,
         `Katılımcılar: ${draft.participantProfile}`,
@@ -277,6 +286,9 @@ export function ManualFormEditor({
         `${h2}Bütçe Özeti`,
         budgetText,
         draft.budgetJustification,
+        draft.specialCostsAndInclusionSupport
+          ? `Özel Maliyetler (Special Costs): ${draft.specialCostsAndInclusionSupport}`
+          : "",
         `${h2}Etki, Değerlendirme, Yaygınlaştırma ve Sürdürülebilirlik`,
         draft.evaluationRecognition,
         draft.disseminationPlan,
@@ -314,23 +326,27 @@ export function ManualFormEditor({
           const isActive = step.key === currentStep.key;
           const status = comp?.status || "empty";
           return (
-            <button
+            <div
               key={step.key}
-              type="button"
-              onClick={() => onSelectStep(step.key)}
-              aria-current={isActive ? "step" : undefined}
-              className={`text-left px-2.5 py-2 rounded-sm border flex items-center justify-between gap-2 transition-colors min-w-0 ${
+              className={`px-2 py-1.5 rounded-sm border flex items-center justify-between gap-1.5 transition-colors min-w-0 ${
                 isActive
                   ? "bg-light-primary text-light-on-primary border-light-primary font-medium"
                   : "bg-light-surface-container-low/60 border-light-outline-variant text-light-on-surface hover:border-light-primary"
               }`}
             >
-              <span className="text-[12px] leading-snug truncate">
-                <span className="hidden lg:inline">{step.titleTr}</span>
-                <span className="lg:hidden">
-                  {step.stepNumber}. {step.shortTitleTr}
+              <button
+                type="button"
+                onClick={() => onSelectStep(step.key)}
+                aria-current={isActive ? "step" : undefined}
+                className="flex-1 text-left min-w-0 py-0.5"
+              >
+                <span className="text-[12px] leading-snug truncate block">
+                  <span className="hidden lg:inline">{step.titleTr}</span>
+                  <span className="lg:hidden">
+                    {step.stepNumber}. {step.shortTitleTr}
+                  </span>
                 </span>
-              </span>
+              </button>
               <span className="shrink-0 inline-flex items-center gap-1 font-mono text-[10px]">
                 {comp && comp.placeholderCount > 0 && (
                   <span
@@ -359,8 +375,24 @@ export function ManualFormEditor({
                     aria-label="Tamamlandı"
                   />
                 ) : null}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenExample(step.key, { current: e.currentTarget });
+                  }}
+                  title={`${step.titleTr} — Aşama açıklaması ve örnek senaryo`}
+                  aria-label={`${step.titleTr} aşama açıklaması ve örnek senaryo panelini aç`}
+                  className={`w-5 h-5 rounded-full inline-flex items-center justify-center font-mono text-[11px] font-bold border transition-colors ${
+                    isActive
+                      ? "bg-white/20 border-white/60 text-white hover:bg-white hover:text-light-primary"
+                      : "bg-light-tertiary/10 border-light-tertiary/50 text-light-tertiary hover:bg-light-tertiary hover:text-light-on-tertiary"
+                  }`}
+                >
+                  i
+                </button>
               </span>
-            </button>
+            </div>
           );
         })}
       </nav>
@@ -394,11 +426,16 @@ export function ManualFormEditor({
               ref={exampleBtnRef}
               type="button"
               onClick={() => onOpenExample(currentStep.key, exampleBtnRef)}
-              aria-label={`${currentStep.titleTr} için Örnek ve rehber panelini aç`}
+              aria-label={`${currentStep.titleTr} için aşama açıklaması ve örnek senaryo panelini aç`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-tertiary bg-light-surface-container-low text-light-tertiary hover:bg-light-tertiary hover:text-light-on-tertiary font-label text-label-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary"
             >
-              <Info className="w-4 h-4" aria-hidden="true" />
-              <span>Örnek</span>
+              <span
+                aria-hidden="true"
+                className="w-4 h-4 rounded-full bg-light-tertiary text-light-on-tertiary inline-flex items-center justify-center font-mono text-[10px] font-bold"
+              >
+                i
+              </span>
+              <span>Aşama &amp; Örnek Senaryo</span>
             </button>
 
             <button
@@ -495,7 +532,7 @@ export function ManualFormEditor({
               </label>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <label className="flex flex-col gap-1">
                 <span className="font-label text-label-sm text-light-on-surface">
                   Ulusal Ajans Kodu *
@@ -564,6 +601,15 @@ export function ManualFormEditor({
                   className={`${INPUT_CLASS} font-mono`}
                 />
               </label>
+
+              <div className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-light-on-surface-variant">
+                  Bitiş Tarihi (Otomatik · Webform)
+                </span>
+                <div className="px-3 py-2 rounded-sm border border-light-outline-variant bg-light-surface-container-low font-mono text-body-sm text-light-on-surface">
+                  {computedEndDate}
+                </div>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -607,6 +653,28 @@ export function ManualFormEditor({
         {/* ADIM 2: İhtiyaç Analizi ve Hedef Gruplar */}
         {currentStep.key === "needs_target_groups" && (
           <div className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1.5">
+              {renderFieldHeader(
+                "Kurum Profili, Geçmiş Deneyim ve Kilit Personel",
+                "Background — Organisation Profile & Key Staff",
+                true,
+                draft.applicantProfileAndExperience,
+                50,
+                2500
+              )}
+              <textarea
+                rows={3}
+                value={draft.applicantProfileAndExperience}
+                onChange={(e) =>
+                  onUpdateDraft({
+                    applicantProfileAndExperience: e.target.value,
+                  })
+                }
+                placeholder="Kurumunuzun türü, öğrenci/personel profili, geçmiş eTwinning/Erasmus+ deneyimi ve projeyi yürütecek kilit kişiler..."
+                className={TEXTAREA_CLASS}
+              />
+            </label>
+
             <label className="flex flex-col gap-1.5">
               {renderFieldHeader(
                 "Tespit Edilen İhtiyaç ve Kurumsal Sorun Alanı",
@@ -1701,6 +1769,30 @@ export function ManualFormEditor({
                 className={TEXTAREA_CLASS}
               />
             </label>
+
+            {isKa1 && (
+              <label className="flex flex-col gap-1.5">
+                {renderFieldHeader(
+                  "Özel Maliyetler (Special Costs): Kapsayıcılık Katılımcı Desteği & İstisnai Maliyetler",
+                  "Special Costs — Inclusion Support & Exceptional Costs",
+                  false,
+                  draft.specialCostsAndInclusionSupport,
+                  undefined,
+                  1500
+                )}
+                <textarea
+                  rows={2}
+                  value={draft.specialCostsAndInclusionSupport}
+                  onChange={(e) =>
+                    onUpdateDraft({
+                      specialCostsAndInclusionSupport: e.target.value,
+                    })
+                  }
+                  placeholder="Varsa özel gereksinimli katılımcılar için gerçek maliyetli destek, vize veya uzak bölge pahalı seyahat taleplerinizi yazın..."
+                  className={TEXTAREA_CLASS}
+                />
+              </label>
+            )}
           </div>
         )}
 
@@ -1769,6 +1861,58 @@ export function ManualFormEditor({
         {/* ADIM 9: Risk, Güvenlik ve Kapsayıcılık */}
         {currentStep.key === "risk_safety_inclusion" && (
           <div className="flex flex-col gap-4">
+            <div className="p-3.5 rounded-sm bg-light-surface-container-low/70 border border-light-primary-container flex flex-col gap-2">
+              <span className="font-label text-label-md text-light-primary">
+                AB Webform · Erasmus Kalite Standartları Taahhüdü (Erasmus Quality Standards)
+              </span>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-body-sm">
+                {[
+                  {
+                    id: "basic_principles_inclusion_green_digital",
+                    label:
+                      "I. Temel İlkeler: Kapsayıcılık ve çeşitlilik, yeşil sürdürülebilirlik ve dijital eğitim",
+                  },
+                  {
+                    id: "good_management_and_transparency",
+                    label:
+                      "II. İyi Yönetim: Kurumsal sahiplik, şeffaf katılımcı seçimi ve görev paylaşımı",
+                  },
+                  {
+                    id: "quality_and_participant_support",
+                    label:
+                      "III. Katılımcı Desteği: Hazırlık, mentorluk, güvenlik (safeguarding) ve Europass tanınma",
+                  },
+                  {
+                    id: "sharing_results_and_knowledge",
+                    label:
+                      "IV. Sonuçların Paylaşımı: Öğrenme çıktılarının kuruma aktarımı ve AB görünürlüğü",
+                  },
+                ].map((qs) => (
+                  <label
+                    key={qs.id}
+                    className="p-2.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex items-start gap-2 cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draft.qualityStandardsChecklist?.[qs.id])}
+                      onChange={(e) =>
+                        onUpdateDraft({
+                          qualityStandardsChecklist: {
+                            ...draft.qualityStandardsChecklist,
+                            [qs.id]: e.target.checked,
+                          },
+                        })
+                      }
+                      className="w-4 h-4 mt-0.5 accent-light-primary"
+                    />
+                    <span className="text-[12px] text-light-on-surface">
+                      {qs.label}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
             <label className="flex flex-col gap-1.5">
               {renderFieldHeader(
                 "Pratik Risk Matrisi ve Azaltma Önlemleri",
@@ -1926,6 +2070,59 @@ export function ManualFormEditor({
                     </label>
                   );
                 })}
+              </div>
+            </div>
+
+            {/* Resmî Gönderim Öncesi Kontrol Listesi (Webform: Checklist & Sharing) */}
+            <div className="flex flex-col gap-2">
+              <h3 className="font-headline text-title-md text-light-on-surface">
+                Resmî Webform Gönderim Öncesi Kontrol Listesi (Checklist &amp; Sharing)
+              </h3>
+              <div className="border border-light-outline-variant rounded-sm divide-y divide-light-outline-variant">
+                {[
+                  {
+                    id: "eligibility_criteria_met",
+                    label:
+                      "Başvuru, 2026 Erasmus+ Program Rehberi uygunluk (eligibility) kriterlerinin tamamını karşılıyor.",
+                  },
+                  {
+                    id: "all_mandatory_fields_completed",
+                    label:
+                      "Formdaki tüm zorunlu alanlar kontrol edildi ve [Kullanıcı Doğrulaması Gerekli] yer tutucuları gerçek verilerle güncellendi.",
+                  },
+                  {
+                    id: "no_double_eu_funding",
+                    label:
+                      "Aynı faaliyetler için başka bir Avrupa Birliği fonundan çifte finansman (double funding) alınmadığı teyit edildi.",
+                  },
+                  {
+                    id: "data_protection_notice_accepted",
+                    label:
+                      "AB Veri Koruma Bildirimi (GDPR / Specific Privacy Statement) ve ortak paylaşım (Sharing) yetkileri kontrol edildi.",
+                  },
+                ].map((chk) => (
+                  <label
+                    key={chk.id}
+                    className="p-3 flex items-start gap-2.5 cursor-pointer hover:bg-light-surface-container-low/50"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draft.preSubmissionChecklist?.[chk.id])}
+                      onChange={(e) =>
+                        onUpdateDraft({
+                          preSubmissionChecklist: {
+                            ...draft.preSubmissionChecklist,
+                            [chk.id]: e.target.checked,
+                          },
+                        })
+                      }
+                      className="w-4 h-4 mt-0.5 accent-light-primary"
+                    />
+                    <span className="text-body-sm text-light-on-surface">
+                      {chk.label}
+                    </span>
+                  </label>
+                ))}
               </div>
             </div>
 

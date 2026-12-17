@@ -22,7 +22,14 @@ export type FormSectionKey =
   | "risk_safety_inclusion"
   | "checklist_consolidation";
 
-export type ExampleTargetKey = FormSectionKey | "ai_intake";
+export type ExampleTargetKey =
+  | FormSectionKey
+  | "ai_intake"
+  | "studio_action"
+  | "studio_age"
+  | "studio_theme"
+  | "studio_participants"
+  | "studio_custom_topic";
 
 export const ALL_FORM_SECTION_KEYS: FormSectionKey[] = [
   "call_context",
@@ -62,7 +69,9 @@ export type DraftNarrativeFieldKey =
   | "sustainabilityPlan"
   | "riskMitigation"
   | "safeguardingAndDataProtection"
-  | "greenAndDigitalPractices";
+  | "greenAndDigitalPractices"
+  | "applicantProfileAndExperience"
+  | "specialCostsAndInclusionSupport";
 
 export interface FormFieldMeta {
   key: keyof ProjectPreparationDraft;
@@ -368,6 +377,14 @@ export function getFormStepsForAction(
         : "Tanımlanan kurumsal/sektörel boşluk, dayanak kanıt (anket/veri), katılımcı profilleri, engeller ve danışılan paydaşlar somutlaştırılır.",
       fields: [
         {
+          key: "applicantProfileAndExperience",
+          labelTr: "Kurum Profili, Geçmiş Deneyim ve Kilit Personel",
+          portalFieldHintEn: "Background — Organisation profile, past experience & key staff",
+          required: true,
+          minChars: 50,
+          maxCharsHint: 2500,
+        },
+        {
           key: "needsAnalysis",
           labelTr: "Tespit Edilen İhtiyaç ve Sorun Alanı",
           portalFieldHintEn: "Identified needs & organisational challenges",
@@ -556,6 +573,19 @@ export function getFormStepsForAction(
             ? "Günlük bireysel destek tutarları Ulusal Ajans tablosu ve canlı Webform hesaplayıcısı üzerinden doğrulanmalıdır."
             : "İş paketleri pay toplamı %100 olmalı ve KA220-SCH'de yönetim paketi (WP1) makul (%20 altı önerilir) tutulmalıdır.",
         },
+        ...(isKa1
+          ? [
+              {
+                key: "specialCostsAndInclusionSupport" as const,
+                labelTr:
+                  "Özel Maliyetler: Kapsayıcılık Katılımcı Desteği ve İstisnai Maliyetler",
+                portalFieldHintEn:
+                  "Special Costs — Inclusion Support for Participants & Exceptional Costs",
+                required: false,
+                maxCharsHint: 1500,
+              },
+            ]
+          : []),
       ],
     },
     {
@@ -806,6 +836,96 @@ export function getStepExampleContent(
     callYear,
     links,
   };
+
+  if (stepKey === "studio_action") {
+    return {
+      stepKey,
+      titleTr: "Aşama 1 · Erasmus+ Eylem Türü (Proje Şekli) Seçimi",
+      portalSectionEn: "Opportunities -> Erasmus+ -> Action Type (KA1 / KA2)",
+      tanimTr:
+        "Resmî AB Başvuru Portalında (webgate.ec.europa.eu/erasmus-esc) formu açmadan önce seçilen ana eylem kodudur. KA122/KA121 bireysel öğrenci ve personel hareketliliğini (birim maliyet bütçeli), KA210/KA220 ise en az 2 veya 3 farklı ülkenin birlikte ortak eğitim çıktısı ürettiği ortaklık projelerini (sabit götürü hibeli) kapsar.",
+      iyiOrnekTr:
+        "Örnek Senaryo: Okulunuz daha önce akredite değilse ve 15 öğrenci + 4 öğretmeni İtalya/İspanya'daki okullara kısa dönem öğrenme ve işbaşı gözleme götürmek istiyorsa 'KA122-SCH' seçilir. Eğer 3 ülkeden okulla ortak yeni bir dijital/yeşil ders modülü geliştirip tüm Avrupa'ya yaymak istiyorsanız 'KA220-SCH' seçilir.",
+      dikkatTr:
+        "KA121-VET yalnızca geçerli KA120-VET akreditasyonu olan kurumlar içindir. Yeni başlayan veya küçük bütçeli STK/okul ortaklıkları için KA210 (30.000 veya 60.000 EUR) en uygun başlangıç formudur.",
+      kaynak: {
+        ...commonSource,
+        sectionRefTr: "Erasmus+ Programme Guide — Part B (KA1 vs KA2 Eylem Seçimi)",
+      },
+    };
+  }
+
+  if (stepKey === "studio_age") {
+    return {
+      stepKey,
+      titleTr: "Aşama 2 · Hedef Yaş Grubu ve Katılımcı Profili",
+      portalSectionEn: "Target Groups & Participant Profiles",
+      tanimTr:
+        "Proje faaliyetlerine doğrudan katılacak öğrenici, genç veya eğitim personelinin yaş ve kademe profilini belirler. Bu seçim resmî formdaki refakatçi zorunluluğunu (18 yaş altı safeguarding), pedagojik metodolojiyi ve faaliyet türlerini doğrudan etkiler.",
+      iyiOrnekTr:
+        "Örnek Senaryo: '15–18 Yaş' seçildiğinde lise kademesi öğrencileri için 5–10 günlük grup hareketliliği, veli muvafakatnamesi ve her öğrenci grubuna refakatçi öğretmen planı otomatik olarak güvenlik ve faaliyet kurgusuna dâhil edilir.",
+      dikkatTr:
+        "Seçilen yaş grubu ile eylem sektörü uyumlu olmalıdır (örneğin KA210-YOU gençlik projelerinde 13–30 yaş gençler ve gençlik çalışanları; SCH projelerinde okul öğrencileri ve öğretmenler hedeflenir).",
+      kaynak: {
+        ...commonSource,
+        sectionRefTr: `${actionCode} · Katılımcı Uygunluğu ve Safeguarding Kuralları`,
+      },
+    };
+  }
+
+  if (stepKey === "studio_theme") {
+    return {
+      stepKey,
+      titleTr: "Aşama 3 · Öncelikli Tema ve Çağrı Yılı Uyumu",
+      portalSectionEn: "Context & Relevance — Horizontal / Sectoral Priorities",
+      tanimTr:
+        "Her Erasmus+ başvurusu en az bir yatay öncelik (Kapsayıcılık ve Çeşitlilik, Çevre ve İklim Değişikliğiyle Mücadele, Dijital Dönüşüm, Demokratik Katılım) veya sektörel öncelikle ilişkilendirilmek zorundadır. Değerlendirme puanının 30 puanlık 'Uygunluk (Relevance)' bölümü bu eşleşmeye dayanır.",
+      iyiOrnekTr:
+        "Örnek Senaryo: 'Yeşil Dönüşüm & İklim (2026)' seçildiğinde yalnızca konu çevre olmaz; aynı zamanda fiziksel seyahatlerde tren/otobüs tabanlı 'Yeşil Seyahat' tercihi ve kâğıtsız dijital çıktı üretimi de projenin uygulama adımlarına işlenir.",
+      dikkatTr:
+        "2027 ve 2028+ ön hazırlık taslaklarında 2026 doğrulanmış Program Rehberi kuralları temel alınır; kesin yıllık çağrı takvimi yayımlandığında Ulusal Ajans duyurusundan kontrol edilmelidir.",
+      kaynak: {
+        ...commonSource,
+        sectionRefTr: `Erasmus+ ${callYear} Yatay ve Sektörel Öncelikler`,
+      },
+    };
+  }
+
+  if (stepKey === "studio_participants") {
+    return {
+      stepKey,
+      titleTr: "Katılımcı Ekip ve Ortak Ülke Dağılımı",
+      portalSectionEn: "Participating Organisations & Project Team",
+      tanimTr:
+        "Projede görev alacak koordinatör, öğretmen, uzman ve yabancı ortak ülke temsilcilerini tanımlar. Eklediğiniz ülke kodları (örn. IT, ES, PL, DE) yapay zekâ tam proje üretirken resmî formun 5. adımındaki 'Katılımcı Kuruluşlar (Participating Organisations)' tablosuna otomatik aktarılır.",
+      iyiOrnekTr:
+        "Örnek Senaryo: Türkiye koordinatörlüğünde İtalya (IT), İspanya (ES) ve Polonya (PL) ekip üyeleri eklendiğinde; KA220-SCH için 4 ülkeli tam ortaklık konsorsiyumu ve WP1–WP4 liderlik dağılımı otomatik kurulur.",
+      dikkatTr:
+        "KA210 için en az 2 farklı Program Ülkesi, KA220 için en az 3 farklı Program Ülkesi ortağı zorunludur. KA122/KA121'de ise başvuru tek kurumca yapılır, yabancı kurumlar 'Ev Sahibi (Hosting Organisation)' rolündedir.",
+      kaynak: {
+        ...commonSource,
+        sectionRefTr: `${actionCode} · Participating Organisations Uygunluk Kriterleri`,
+      },
+    };
+  }
+
+  if (stepKey === "studio_custom_topic") {
+    return {
+      stepKey,
+      titleTr: "Özel Proje Konusu ve Kurumsal İhtiyaç Girdisi",
+      portalSectionEn: "Project Idea & Institutional Background",
+      tanimTr:
+        "Kendi proje fikrinizi yazmak istediğinizde bu anahtarı açarak okulunuzun/kurumunuzun somut sorununu, hedefini ve planladığınız çıktıyı belirtebilirsiniz. Kapalı bırakırsanız yapay zekâ seçtiğiniz eylem kodu, yaş grubu, tema ve ortak ülkelere uygun uçtan uca özgün bir proje senaryosu kurgular.",
+      iyiOrnekTr:
+        "Örnek Senaryo: 'Okulumuzda 9. ve 10. sınıf öğrencilerinde yapay zekâ araçlarını ödevlerde etik ve doğrulamalı kullanma becerisi düşük. 3 ortak okulla açık kaynaklı YZ Etik Rehberi ve öğrenci doğrulama atölyeleri kurmak istiyoruz.'",
+      dikkatTr:
+        "Üretilen tam proje taslağı önce ara inceleme panelinde tüm 10 resmî başvuru adımıyla gösterilir; düzenleme için ayrı Geliştirme Alanı sayfasına yönlendirilirsiniz.",
+      kaynak: {
+        ...commonSource,
+        sectionRefTr: `${actionCode} · Proje Tasarımı ve İhtiyaç Analizi`,
+      },
+    };
+  }
 
   if (stepKey === "ai_intake") {
     return {

@@ -11,7 +11,6 @@ import {
   ChevronDown,
   Compass,
   FileEdit,
-  Globe,
   HelpCircle,
   LogOut,
   MapPin,
@@ -25,11 +24,9 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { AmbientColorCloud } from "@/components/brand/AmbientColorCloud";
+import { CountryLanguageBar } from "@/components/layout/CountryLanguageBar";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
-import {
-  EU_ERASMUS_LANGUAGES,
-  getUiStrings,
-} from "@/lib/i18n/translations";
+import { getUiStrings } from "@/lib/i18n/translations";
 
 export function AppShell({
   children,
@@ -43,22 +40,17 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { locale, setLocale, profile, notifications, threads } = useErasMoveL();
+  const { locale, profile, notifications, threads } = useErasMoveL();
   const t = getUiStrings(locale);
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [localSearch, setLocalSearch] = useState("");
 
-  const langRef = useRef<HTMLDivElement>(null);
   const userRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
-      if (langRef.current && !langRef.current.contains(e.target as Node)) {
-        setLangMenuOpen(false);
-      }
       if (userRef.current && !userRef.current.contains(e.target as Node)) {
         setUserMenuOpen(false);
       }
@@ -142,7 +134,7 @@ export function AppShell({
             className="hidden lg:flex items-center justify-center flex-1 max-w-md mx-gutter-md"
           >
             <label htmlFor="workspace-search-input" className="sr-only">
-              {locale === "TR" ? "Ara: proje, ortak..." : t.searchPlaceholder}
+              {t.searchPlaceholder}
             </label>
             <div className="relative flex items-center w-full">
               <Search
@@ -154,69 +146,15 @@ export function AppShell({
                 type="search"
                 value={currentSearchValue}
                 onChange={(e) => handleSearchInput(e.target.value)}
-                placeholder={locale === "TR" ? "Ara: proje, ortak..." : t.searchPlaceholder}
+                placeholder={t.searchPlaceholder}
                 className="w-full pl-9 pr-3 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:bg-light-surface-container-lowest focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none transition-colors duration-state-change"
               />
             </div>
           </form>
 
-          {/* Sağ Araçlar: AB & Erasmus+ 29 Dil Seçici, Mesajlar, Bildirimler, Kullanıcı */}
+          {/* Sağ Araçlar: 33 Erasmus+ Ülkesi Alfabetik (Alt Alta) Dil Barı, Bildirimler, Kullanıcı */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* 29 Dil Açılır Menüsü (Tüm AB Üyeleri + Erasmus+) */}
-            <div className="relative" ref={langRef}>
-              <button
-                type="button"
-                aria-haspopup="listbox"
-                aria-expanded={langMenuOpen}
-                onClick={() => setLangMenuOpen((v) => !v)}
-                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant hover:border-light-primary text-light-on-surface font-mono text-mono-sm transition-colors duration-state-change"
-              >
-                <Globe className="w-4 h-4 text-light-primary" aria-hidden="true" />
-                <span className="font-bold text-light-primary">{locale}</span>
-                <ChevronDown className="w-3.5 h-3.5 text-light-on-surface-variant" aria-hidden="true" />
-              </button>
-
-              {langMenuOpen && (
-                <div
-                  role="listbox"
-                  aria-label={t.languagesTitle}
-                  className="absolute right-0 mt-1.5 w-64 sm:w-72 bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-1.5 z-50 shadow-xl"
-                >
-                  <div className="px-2 py-1 border-b border-light-outline-variant mb-1 flex items-center justify-between">
-                    <span className="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-                      {t.languagesTitle}
-                    </span>
-                    <span className="font-mono text-mono-sm text-light-primary">
-                      {t.languagesCount}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-0.5 max-h-64 overflow-y-auto text-body-sm">
-                    {EU_ERASMUS_LANGUAGES.map((lang) => {
-                      const active = locale === lang.code;
-                      return (
-                        <button
-                          key={lang.code}
-                          type="button"
-                          role="option"
-                          aria-selected={active}
-                          onClick={() => {
-                            setLocale(lang.code);
-                            setLangMenuOpen(false);
-                          }}
-                          className={`text-left px-2 py-1 rounded-sm transition-colors truncate ${
-                            active
-                              ? "bg-light-primary text-light-on-primary font-medium"
-                              : "text-light-on-surface hover:bg-light-surface-container"
-                          }`}
-                        >
-                          {lang.code} · {lang.nativeName}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
+            <CountryLanguageBar variant="header" />
 
             <Link
               href="/bildirimler"

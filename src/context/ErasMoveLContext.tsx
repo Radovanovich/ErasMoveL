@@ -24,7 +24,12 @@ import {
   where,
 } from "firebase/firestore";
 import { ActionCode, CallYear } from "@/lib/erasmus/rules";
-import { UiLocale } from "@/lib/i18n/translations";
+import {
+  resolveCountryAndLocaleFromCountryIso2,
+  resolveCountryAndLocaleFromSignals,
+  UiLocale,
+} from "@/lib/i18n/translations";
+import { UiDomLocalizer } from "@/components/i18n/UiDomLocalizer";
 export type { UiLocale };
 import {
   normalizeProjectDraft,
@@ -65,11 +70,13 @@ export interface PartnershipRequestRecord {
 export interface DraftVersionSnapshot {
   id: string;
   versionLabel: string;
+  title?: string;
   author: string;
   createdAt: string;
   note: string;
   actionCode: ActionCode;
   callYear: CallYear;
+  snapshotDraft?: ProjectPreparationDraft;
 }
 
 export interface CollaborativeTask {
@@ -115,7 +122,9 @@ interface ErasMoveLContextValue {
   joinCollaborativeRoom: (roomCode: string) => void;
   activeEditors: ActiveEditorPresence[];
   locale: UiLocale;
+  selectedCountryIso2: string;
   setLocale: (loc: UiLocale) => void;
+  selectCountryLanguage: (countryIso2: string, nextLocale?: UiLocale) => void;
   profile: InstitutionProfile;
   updateProfile: (patch: Partial<InstitutionProfile>) => void;
   announcements: PartnerAnnouncement[];
@@ -138,7 +147,11 @@ interface ErasMoveLContextValue {
   archiveAndResetDraft: () => void;
   resetDraftToTemplate: (actionCode: ActionCode, callYear: CallYear) => void;
   versions: DraftVersionSnapshot[];
-  saveVersionSnapshot: (note: string) => void;
+  saveVersionSnapshot: (
+    note: string,
+    draftOverride?: ProjectPreparationDraft
+  ) => void;
+  restoreVersionSnapshot: (versionId: string) => boolean;
   tasks: CollaborativeTask[];
   toggleTask: (taskId: string) => void;
   addTask: (
@@ -255,7 +268,10 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
   const [activeRoomCode, setActiveRoomCode] = useState("greenlab-2026");
   const [activeEditors, setActiveEditors] = useState<ActiveEditorPresence[]>([]);
 
-  const [locale, setLocale] = useState<UiLocale>("TR");
+  const [locale, setLocaleState] = useState<UiLocale>("TR");
+  const [selectedCountryIso2, setSelectedCountryIso2] = useState<string>("TR");
+  const [userSelectedLocale, setUserSelectedLocale] = useState(false);
+  const userSelectedLocaleRef = useRef(false);
   const [profile, setProfile] =
     useState<InstitutionProfile>(INITIAL_USER_PROFILE);
   const [announcements, setAnnouncements] = useState<PartnerAnnouncement[]>(
@@ -283,11 +299,25 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
 
   // 1. Yerel kalıcılık + BroadcastChannel (aynı cihazda çoklu sekme gerçek zamanlı ortak düzenleme)
   useEffect(() => {
+    let hasUserManualLocale = false;
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed.locale) setLocale(parsed.locale);
+        if (parsed.userSelectedLocale === true && parsed.locale) {
+          hasUserManualLocale = true;
+          userSelectedLocaleRef.current = true;
+          setUserSelectedLocale(true);
+          setLocaleState(parsed.locale);
+          if (parsed.selectedCountryIso2) {
+            setSelectedCountryIso2(parsed.selectedCountryIso2);
+          } else {
+            const matched = resolveCountryAndLocaleFromSignals({
+              browserLanguages: [String(parsed.locale)],
+            });
+            setSelectedCountryIso2(matched.countryIso2);
+          }
+        }
         if (parsed.profile) setProfile(parsed.profile);
         if (parsed.announcements) setAnnouncements(parsed.announcements);
         if (parsed.partnershipRequests)
@@ -307,6 +337,46 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
       // Depolama erişilemezse bellek içi varsayılanlarla devam et
     } finally {
       setHydrated(true);
+    }
+
+    if (!hasUserManualLocale) {
+      let tz = "";
+      try {
+        tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+      } catch {
+        tz = "";
+      }
+      const detectedLocal = resolveCountryAndLocaleFromSignals({
+        timeZone: tz,
+        browserLanguages:
+          typeof navigator !== "undefined" ? navigator.languages : undefined,
+      });
+      setLocaleState(detectedLocal.locale);
+      setSelectedCountryIso2(detectedLocal.countryIso2);
+
+      fetch("/api/geo-locale")
+        .then((r) => (r.ok ? r.json() : null))
+        .then(
+          (
+            geo: {
+              countryIso2?: string;
+              locale?: UiLocale;
+              source?: string;
+            } | null
+          ) => {
+            if (
+              geo &&
+              geo.source === "ip_header" &&
+              geo.locale &&
+              geo.countryIso2 &&
+              !userSelectedLocaleRef.current
+            ) {
+              setLocaleState(geo.locale);
+              setSelectedCountryIso2(geo.countryIso2);
+            }
+          }
+        )
+        .catch(() => {});
     }
 
     if (typeof BroadcastChannel !== "undefined") {
@@ -532,6 +602,8 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         STORAGE_KEY,
         JSON.stringify({
           locale,
+          selectedCountryIso2,
+          userSelectedLocale,
           profile,
           announcements,
           partnershipRequests,
@@ -558,6 +630,8 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
   }, [
     hydrated,
     locale,
+    selectedCountryIso2,
+    userSelectedLocale,
     profile,
     announcements,
     partnershipRequests,
@@ -570,6 +644,29 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     notifications,
     activeRoomCode,
   ]);
+
+  const setLocale = useCallback((nextLocale: UiLocale) => {
+    userSelectedLocaleRef.current = true;
+    setUserSelectedLocale(true);
+    setLocaleState(nextLocale);
+    const resolved = resolveCountryAndLocaleFromSignals({
+      browserLanguages: [nextLocale.toLowerCase()],
+    });
+    setSelectedCountryIso2(resolved.countryIso2);
+  }, []);
+
+  const selectCountryLanguage = useCallback(
+    (countryIso2: string, nextLocale?: UiLocale) => {
+      const upper = countryIso2.trim().toUpperCase();
+      const mapped = resolveCountryAndLocaleFromCountryIso2(upper);
+      const targetLocale = nextLocale || mapped?.locale || "EN";
+      userSelectedLocaleRef.current = true;
+      setUserSelectedLocale(true);
+      setSelectedCountryIso2(mapped?.countryIso2 || upper);
+      setLocaleState(targetLocale);
+    },
+    []
+  );
 
   const signInGoogle = useCallback(async () => {
     if (!firebaseEnabled) {
@@ -1104,17 +1201,28 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     resetDraftToTemplate(draft.actionCode, draft.callYear);
   };
 
-  const saveVersionSnapshot = (note: string) => {
+  const saveVersionSnapshot = (
+    note: string,
+    draftOverride?: ProjectPreparationDraft
+  ) => {
+    const sourceDraft = draftOverride ?? draft;
     const nextNum = versions.length + 1;
     const snap: DraftVersionSnapshot = {
       id: `v-${Date.now()}`,
-      versionLabel: `v1.${nextNum - 1} · Kayıtlı Sürüm`,
+      versionLabel: `v1.${nextNum - 1} · Kayıtlı Proje`,
+      title: sourceDraft.title,
       author: `${profile.coordinatorName} (${profile.countryIso2})`,
-      createdAt: "Az önce",
+      createdAt: new Date().toLocaleString("tr-TR", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
       note:
         note.trim() || "Taslak alanları ve tutarlılık kontrolleri güncellendi.",
-      actionCode: draft.actionCode,
-      callYear: draft.callYear,
+      actionCode: sourceDraft.actionCode,
+      callYear: sourceDraft.callYear,
+      snapshotDraft: sourceDraft,
     };
     setVersions((prev) => [snap, ...prev]);
 
@@ -1126,6 +1234,20 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         createdAt: serverTimestamp(),
       }).catch(() => {});
     }
+  };
+
+  const restoreVersionSnapshot = (versionId: string): boolean => {
+    const target = versions.find((v) => v.id === versionId);
+    if (!target) return false;
+    if (target.snapshotDraft) {
+      updateDraft(normalizeProjectDraft(target.snapshotDraft, INITIAL_PROJECT_DRAFT));
+      return true;
+    }
+    resetDraftToTemplate(target.actionCode, target.callYear);
+    if (target.title) {
+      updateDraft({ title: target.title });
+    }
+    return true;
   };
 
   const toggleTask = (taskId: string) => {
@@ -1321,7 +1443,9 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         joinCollaborativeRoom,
         activeEditors,
         locale,
+        selectedCountryIso2,
         setLocale,
+        selectCountryLanguage,
         profile,
         updateProfile,
         announcements,
@@ -1336,6 +1460,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         resetDraftToTemplate,
         versions,
         saveVersionSnapshot,
+        restoreVersionSnapshot,
         tasks,
         toggleTask,
         addTask,
@@ -1353,6 +1478,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         markNotificationRead,
       }}
     >
+      <UiDomLocalizer />
       {children}
     </ErasMoveLContext.Provider>
   );

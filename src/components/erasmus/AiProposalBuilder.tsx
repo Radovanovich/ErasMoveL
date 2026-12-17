@@ -6,7 +6,6 @@ import {
   Check,
   CheckCircle2,
   Edit3,
-  Info,
   RefreshCw,
   ShieldAlert,
   Sparkles,
@@ -75,6 +74,8 @@ const EDITABLE_DRAFT_KEYS = new Set<string>([
   "riskMitigation",
   "safeguardingAndDataProtection",
   "greenAndDigitalPractices",
+  "applicantProfileAndExperience",
+  "specialCostsAndInclusionSupport",
 ]);
 
 export function AiProposalBuilder({
@@ -302,11 +303,16 @@ export function AiProposalBuilder({
             ref={intakeExampleBtnRef}
             type="button"
             onClick={() => onOpenExample("ai_intake", intakeExampleBtnRef)}
-            aria-label="Yapay zeka bağlam adımı için Örnek ve rehber panelini aç"
+            aria-label="Yapay zeka bağlam adımı için aşama açıklaması ve örnek senaryo panelini aç"
             className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-tertiary bg-light-surface-container-low text-light-tertiary hover:bg-light-tertiary hover:text-light-on-tertiary font-label text-label-sm transition-colors"
           >
-            <Info className="w-4 h-4" aria-hidden="true" />
-            <span>Örnek</span>
+            <span
+              aria-hidden="true"
+              className="w-4 h-4 rounded-full bg-light-tertiary text-light-on-tertiary inline-flex items-center justify-center font-mono text-[10px] font-bold"
+            >
+              i
+            </span>
+            <span>Aşama &amp; Örnek</span>
           </button>
         </div>
 
@@ -540,11 +546,16 @@ export function AiProposalBuilder({
                           current: sectionExampleRefs.current[prop.sectionKey] ?? null,
                         })
                       }
-                      aria-label={`${SECTION_LABELS[prop.sectionKey]} için Örnek ve rehber panelini aç`}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm border border-light-tertiary text-light-tertiary bg-light-surface-container-low hover:bg-light-tertiary hover:text-light-on-tertiary font-label text-label-sm"
+                      aria-label={`${SECTION_LABELS[prop.sectionKey]} için aşama açıklaması ve örnek senaryo panelini aç`}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-light-tertiary text-light-tertiary bg-light-surface-container-low hover:bg-light-tertiary hover:text-light-on-tertiary font-label text-label-sm"
                     >
-                      <Info className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Örnek</span>
+                      <span
+                        aria-hidden="true"
+                        className="w-4 h-4 rounded-full bg-light-tertiary text-light-on-tertiary inline-flex items-center justify-center font-mono text-[10px] font-bold"
+                      >
+                        i
+                      </span>
+                      <span>Örnek Senaryo</span>
                     </button>
 
                     <button

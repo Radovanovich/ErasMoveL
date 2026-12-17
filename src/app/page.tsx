@@ -1,16 +1,14 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Eye, EyeOff, Globe, Lock, Mail } from "lucide-react";
+import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { AmbientColorCloud } from "@/components/brand/AmbientColorCloud";
+import { CountryLanguageBar } from "@/components/layout/CountryLanguageBar";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
 import { CASCADE_GALLERY_ITEMS } from "@/lib/cascade-gallery";
-import {
-  EU_ERASMUS_LANGUAGES,
-  getUiStrings,
-} from "@/lib/i18n/translations";
+import { getUiStrings } from "@/lib/i18n/translations";
 
 const HEIGHT_CLASSES = [
   "h-44 sm:h-56",
@@ -55,14 +53,11 @@ type AuthView = "login" | "signup" | "reset";
 
 export default function WelcomeLoginPage() {
   const router = useRouter();
-  const { locale, setLocale, profile, updateProfile, signInGoogle } =
-    useErasMoveL();
+  const { locale, profile, updateProfile, signInGoogle } = useErasMoveL();
   const t = getUiStrings(locale);
 
   const [view, setView] = useState<AuthView>("login");
   const [showPassword, setShowPassword] = useState(false);
-  const [langMenuOpen, setLangMenuOpen] = useState(false);
-  const langRef = useRef<HTMLDivElement>(null);
 
   const [email, setEmail] = useState(profile.coordinatorEmail || "");
   const [password, setPassword] = useState("");
@@ -70,16 +65,6 @@ export default function WelcomeLoginPage() {
   const [resetEmail, setResetEmail] = useState("");
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
-
-  useEffect(() => {
-    const handleOutside = (e: MouseEvent) => {
-      if (langRef.current && !langRef.current.contains(e.target as Node)) {
-        setLangMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, []);
 
   const handleSignIn = (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,60 +142,9 @@ export default function WelcomeLoginPage() {
       {/* 2. Katman: Dinamik Renk Bulutu */}
       <AmbientColorCloud intensity="rich" fixed={true} />
 
-      {/* Sağ Üst: 29 Dil Seçici (Tüm AB Üyeleri + Erasmus+) */}
-      <div className="fixed top-4 right-4 z-30" ref={langRef}>
-        <button
-          type="button"
-          aria-haspopup="listbox"
-          aria-expanded={langMenuOpen}
-          onClick={() => setLangMenuOpen((v) => !v)}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-light-surface-container-lowest/95 backdrop-blur-md border-2 border-light-primary-container text-light-on-surface font-mono text-mono-sm shadow-md hover:border-light-primary transition-colors"
-        >
-          <Globe className="w-4 h-4 text-light-primary" aria-hidden="true" />
-          <span className="font-bold text-light-primary">{locale}</span>
-          <ChevronDown className="w-3.5 h-3.5 text-light-on-surface-variant" aria-hidden="true" />
-        </button>
-
-        {langMenuOpen && (
-          <div
-            role="listbox"
-            aria-label={t.languagesTitle}
-            className="absolute right-0 mt-1.5 w-64 sm:w-72 bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-1.5 z-50 shadow-xl"
-          >
-            <div className="px-2 py-1 border-b border-light-outline-variant mb-1 flex items-center justify-between">
-              <span className="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-                {t.languagesTitle}
-              </span>
-              <span className="font-mono text-mono-sm text-light-primary">
-                {t.languagesCount}
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-0.5 max-h-64 overflow-y-auto text-body-sm">
-              {EU_ERASMUS_LANGUAGES.map((lang) => {
-                const active = locale === lang.code;
-                return (
-                  <button
-                    key={lang.code}
-                    type="button"
-                    role="option"
-                    aria-selected={active}
-                    onClick={() => {
-                      setLocale(lang.code);
-                      setLangMenuOpen(false);
-                    }}
-                    className={`text-left px-2 py-1 rounded-sm transition-colors truncate ${
-                      active
-                        ? "bg-light-primary text-light-on-primary font-medium"
-                        : "text-light-on-surface hover:bg-light-surface-container"
-                    }`}
-                  >
-                    {lang.code} · {lang.nativeName}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+      {/* Sağ Üst: 33 Erasmus+ Ülkesi Alfabetik (Alt Alta) Dil Barı */}
+      <div className="fixed top-4 right-4 z-30">
+        <CountryLanguageBar variant="login" />
       </div>
 
       {/* Merkez Giriş Kartı */}

@@ -496,6 +496,22 @@ export const INITIAL_PROJECT_DRAFT: ProjectPreparationDraft = {
     "Uluslararası toplantıların yarısı çevrimiçi düzenlenir; fiziksel hareketliliklerde yeşil seyahat rotaları teşvik edilir ve tüm materyaller kâğıtsız açık dijital formatta sunulur.",
   budgetJustification:
     "120.000 EUR götürü hibe paketi; proje yönetimi (%15), müfredat ve sensör kiti geliştirme (%35), dört ülkede pilot uygulama ve öğrenme etkinlikleri (%30) ile açık erişimli yaygınlaştırma çalışmalarına (%20) çıktılarla orantılı biçimde dağıtılmıştır.",
+  applicantProfileAndExperience:
+    "Atatürk Anadolu Lisesi (OID: E10248910), 780 öğrenci ve 62 öğretmeniyle STEM, çevre kulübü ve eTwinning kalite etiketli projelerde deneyimli devlet ortaöğretim kurumudur. Kilit personel: Okul Müdürü (Yasal Temsilci), Erasmus+ Koordinatörü ve Fen/Bilişim Zümre Başkanları.",
+  specialCostsAndInclusionSupport:
+    "KA2 götürü hibe kapsamında kapsayıcılık ve erişilebilirlik giderleri ilgili iş paketi bütçe paylarına dâhildir; KA1 eylemlerinde ise özel gereksinimli katılımcılar için %100 gerçek maliyetli Kapsayıcılık Desteği (Special Costs) ayrıca talep edilir.",
+  qualityStandardsChecklist: {
+    basic_principles_inclusion_green_digital: true,
+    good_management_and_transparency: true,
+    quality_and_participant_support: true,
+    sharing_results_and_knowledge: true,
+  },
+  preSubmissionChecklist: {
+    eligibility_criteria_met: true,
+    all_mandatory_fields_completed: true,
+    no_double_eu_funding: true,
+    data_protection_notice_accepted: true,
+  },
   annexChecklist: {
     declaration_on_honour: false,
     partner_mandates: false,

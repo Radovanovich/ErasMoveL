@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   ArrowRight,
   Calendar,
   Check,
@@ -11,16 +11,12 @@ import {
   ChevronDown,
   ChevronRight,
   Edit3,
-  FileEdit,
-  FileText,
   FileCheck2,
-  GraduationCap,
-  Info,
-  Languages,
+  FileText,
   Map as MapIcon,
   Plus,
   RefreshCw,
-  Share2,
+  Search,
   Sparkles,
   UserPlus,
   Users,
@@ -31,11 +27,18 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 import { MiniEuropeMapCard } from "@/components/map/MiniEuropeMapCard";
 import { StepExampleDrawer } from "@/components/erasmus/StepExampleDrawer";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
+import {
+  calculateKa122EstimatedTotalEur,
+  ProjectPreparationDraft,
+} from "@/lib/erasmus/consistency";
 import { ActionCode, CallYear, getActionRuleSpec } from "@/lib/erasmus/rules";
-import { ExampleTargetKey, FormSectionKey } from "@/lib/erasmus/form-workflow";
+import {
+  ExampleTargetKey,
+  FormSectionKey,
+  getFormStepsForAction,
+} from "@/lib/erasmus/form-workflow";
 import { getUiStrings } from "@/lib/i18n/translations";
 
-type WorkspacePhase = "intro" | "summary" | "budget" | "partners" | "consolidate";
 type ThemeYearKey = "2026" | "2027" | "2028";
 type CalendarMonth = "feb" | "may";
 type CalendarRegion = "all" | "tr" | "eu";
@@ -72,7 +75,12 @@ const PROJECT_TYPES: {
   },
 ];
 
-const AGE_GROUPS = ["11–14 Yaş", "15–18 Yaş", "19–25 Yaş", "Yetişkin / Personel"];
+const AGE_GROUPS = [
+  "11–14 Yaş",
+  "15–18 Yaş",
+  "19–25 Yaş",
+  "Yetişkin / Personel",
+];
 
 const THEMES_BY_YEAR: Record<
   ThemeYearKey,
@@ -119,27 +127,37 @@ const THEMES_BY_YEAR: Record<
 const SAMPLE_DRAFTS: {
   title: string;
   code: ActionCode;
+  theme: string;
+  ageGroup: string;
   meta: string;
 }[] = [
   {
     title: "GreenLab Europe: Sıfır Atık Okul Laboratuvarları",
     code: "KA122-SCH",
-    meta: "15–18 Yaş · Yeşil Dönüşüm · 48.500 EUR",
+    theme: "Yeşil Dönüşüm & İklim",
+    ageGroup: "15–18 Yaş",
+    meta: "15–18 Yaş · Yeşil Dönüşüm · Birim Maliyet (~48.500 EUR)",
   },
   {
     title: "AI4Schools: Etik Yapay Zeka ve Dijital Pedagoji",
     code: "KA220-SCH",
-    meta: "Öğretmen & 15–18 Yaş · Dijital Dönüşüm · 120.000 EUR",
+    theme: "Dijital Dönüşüm",
+    ageGroup: "15–18 Yaş",
+    meta: "Öğretmen & 15–18 Yaş · Dijital Dönüşüm · 120.000 EUR Götürü Hibe",
   },
   {
     title: "EcoBridge Youth: Akran İklim Elçileri Ağı",
     code: "KA210-YOU",
-    meta: "15–18 Yaş · Kapsayıcılık & İklim · 30.000 EUR",
+    theme: "Kapsayıcılık & Eşitlik",
+    ageGroup: "15–18 Yaş",
+    meta: "15–18 Yaş · Kapsayıcılık & İklim · 60.000 EUR Götürü Hibe",
   },
   {
     title: "CleanTech VET: Yeşil Enerji Mesleki Staj Köprüsü",
     code: "KA121-VET",
-    meta: "15–18 Yaş · Yeşil Beceriler · 54.200 EUR",
+    theme: "Yeşil Dönüşüm & İklim",
+    ageGroup: "15–18 Yaş",
+    meta: "15–18 Yaş · Yeşil Beceriler · Akredite Birim Maliyet",
   },
 ];
 
@@ -242,11 +260,21 @@ const WELCOME_FRIENDS = [
   },
 ];
 
-const WELCOME_PROJECT_GROUPS = [
+const WELCOME_PROJECT_GROUPS: {
+  title: string;
+  shortCode: string;
+  fullCode: string;
+  mappedAction: ActionCode;
+  summaryLine: string;
+  detailLine: string;
+  codeColor: string;
+  highlight: boolean;
+}[] = [
   {
     title: "GreenLab Europe",
     shortCode: "KA122",
     fullCode: "KA122-SCH",
+    mappedAction: "KA122-SCH",
     summaryLine: "4 Ortak · Aktif Taslak",
     detailLine: "4 Ortak (TR, IT, ES, PL) · Aktif Taslak · 48.500 EUR",
     codeColor: "text-light-primary",
@@ -256,6 +284,7 @@ const WELCOME_PROJECT_GROUPS = [
     title: "EcoBridge Youth",
     shortCode: "KA210",
     fullCode: "KA210-YOU",
+    mappedAction: "KA210-YOU",
     summaryLine: "3 Ortak · İncelemede",
     detailLine: "3 Ortak (TR, FI, DE) · İncelemede · 60.000 EUR",
     codeColor: "text-light-secondary",
@@ -265,6 +294,7 @@ const WELCOME_PROJECT_GROUPS = [
     title: "DigiCraft STEM",
     shortCode: "KA220",
     fullCode: "KA220-SCH",
+    mappedAction: "KA220-SCH",
     summaryLine: "5 Ortak · Hazırlık",
     detailLine: "5 Ortak (TR, FR, DE, CZ, IT) · Hazırlık · 250.000 EUR",
     codeColor: "text-light-tertiary",
@@ -274,6 +304,7 @@ const WELCOME_PROJECT_GROUPS = [
     title: "CleanCampus VET",
     shortCode: "KA121",
     fullCode: "KA121-VET",
+    mappedAction: "KA121-VET",
     summaryLine: "3 Ortak · Staj Planlaması",
     detailLine: "3 Ortak (TR, DE, NL) · Staj Planlaması · 54.200 EUR",
     codeColor: "text-light-primary",
@@ -283,6 +314,7 @@ const WELCOME_PROJECT_GROUPS = [
     title: "EuroMedia Literacy",
     shortCode: "KA210",
     fullCode: "KA210-SCH",
+    mappedAction: "KA210-SCH",
     summaryLine: "3 Ortak · Onay Bekliyor",
     detailLine: "3 Ortak (TR, ES, PT) · Onay Bekliyor · 30.000 EUR",
     codeColor: "text-light-secondary",
@@ -291,7 +323,8 @@ const WELCOME_PROJECT_GROUPS = [
   {
     title: "Nordic-Med Inclusion",
     shortCode: "KA220",
-    fullCode: "KA220-ADU",
+    fullCode: "KA220-SCH",
+    mappedAction: "KA220-SCH",
     summaryLine: "4 Ortak · Taslak",
     detailLine: "4 Ortak (TR, FI, SE, IT) · Taslak · 120.000 EUR",
     codeColor: "text-light-tertiary",
@@ -301,6 +334,7 @@ const WELCOME_PROJECT_GROUPS = [
     title: "ZeroWaste Schools 2027",
     shortCode: "KA122",
     fullCode: "KA122-SCH",
+    mappedAction: "KA122-SCH",
     summaryLine: "4 Ortak · Ön Çağrı",
     detailLine: "4 Ortak (TR, PL, CZ, FR) · Ön Çağrı · 42.000 EUR",
     codeColor: "text-light-primary",
@@ -308,27 +342,44 @@ const WELCOME_PROJECT_GROUPS = [
   },
 ];
 
-const PHASE_TO_FORM_STEP: Record<WorkspacePhase, FormSectionKey> = {
-  intro: "call_context",
-  summary: "summary_smart_objectives",
-  budget: "budget_mobility",
-  partners: "partnership_tasks",
-  consolidate: "checklist_consolidation",
-};
+function InfoCircleButton({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: (el: HTMLElement) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick(e.currentTarget);
+      }}
+      title={`${label} — Aşama nedir & örnek senaryo`}
+      aria-label={`${label} için aşama açıklaması ve örnek senaryo panelini aç`}
+      className="w-5 h-5 rounded-full bg-light-tertiary/12 border border-light-tertiary/50 text-light-tertiary hover:bg-light-tertiary hover:text-light-on-tertiary inline-flex items-center justify-center font-mono text-[11px] font-bold shrink-0 transition-colors"
+    >
+      i
+    </button>
+  );
+}
 
 export default function ProjectStudioPage() {
+  const router = useRouter();
   const {
     locale,
     draft,
     updateDraft,
     resetDraftToTemplate,
+    versions,
     saveVersionSnapshot,
+    restoreVersionSnapshot,
     profile,
   } = useErasMoveL();
   const t = getUiStrings(locale);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [activePhase, setActivePhase] = useState<WorkspacePhase>("intro");
   const [selectedTypeCode, setSelectedTypeCode] = useState<string>("KA122-SCH");
   const [selectedAge, setSelectedAge] = useState<string>("15–18 Yaş");
   const [themeYear, setThemeYear] = useState<ThemeYearKey>("2026");
@@ -336,78 +387,74 @@ export default function ProjectStudioPage() {
   const [themeListOpen, setThemeListOpen] = useState(false);
   const [selectedTheme, setSelectedTheme] = useState(THEMES_BY_YEAR["2026"][0]);
 
-  // "Konuyu Ben Belirleyeceğim" state (code.html)
+  // "Konuyu Ben Belirleyeceğim" state
   const [useMyIdeaEnabled, setUseMyIdeaEnabled] = useState(false);
   const [customProjectIdea, setCustomProjectIdea] = useState("");
   const customIdeaRef = useRef<HTMLTextAreaElement | null>(null);
 
-  // Phase 3: Detaylı Bütçeleme state (KA1 birim maliyet parametreleri)
-  const [distanceBand, setDistanceBand] = useState(275);
-  const [travelType, setTravelType] = useState<"green" | "standard">("green");
-  const [travelPax, setTravelPax] = useState(40);
-  const [travelUnit, setTravelUnit] = useState(310);
-  const [countryTier, setCountryTier] = useState(67);
-  const [indRole, setIndRole] = useState<"student" | "staff">("student");
-  const [indDays, setIndDays] = useState(9);
-  const [indPax, setIndPax] = useState(40);
-  const [langType, setLangType] = useState(150);
-  const [langPax, setLangPax] = useState(20);
-  const [orgPax, setOrgPax] = useState(40);
-  const [prepVisits, setPrepVisits] = useState(4);
-  const [inclusionPax, setInclusionPax] = useState(27);
-
-  const travelSubtotal = travelPax * travelUnit;
-  const individualSubtotal = indPax * indDays * countryTier;
-  const linguisticSubtotal = langPax * langType;
-  const orgSubtotal = orgPax * 100 + prepVisits * 575 + inclusionPax * 100;
-  const grandTotalEur =
-    travelSubtotal + individualSubtotal + linguisticSubtotal + orgSubtotal;
-
-  // Phase 4 & 5 state
-  const [teamRoles, setTeamRoles] = useState<Record<string, string>>({
-    "Marco Rossi": "Düzenleyen",
-    "Sofia García": "Düzenleyen",
-  });
-  const [showEnglishCopy, setShowEnglishCopy] = useState(false);
-  const [exportFormat, setExportFormat] = useState<
-    "PDF · Resmi Başvuru Formu" | "DOCX · Ulusal Ajans Taslağı" | "XML · AB Portal Şeması"
-  >("PDF · Resmi Başvuru Formu");
-  const [actionNote, setActionNote] = useState<string | null>(null);
   const [aiErrorNote, setAiErrorNote] = useState<string | null>(null);
+  const [studioToast, setStudioToast] = useState<string | null>(null);
 
   // Katılımcı Ekle state
   const [participants, setParticipants] = useState<
     { id: string; name: string; country: string; role: string; color: string }[]
   >([
-    { id: "pt-1", name: "Elif Yılmaz", country: "TR", role: "Koordinatör", color: "bg-light-primary" },
-    { id: "pt-2", name: "Marco Rossi", country: "IT", role: "Öğretmen", color: "bg-light-secondary" },
-    { id: "pt-3", name: "Sofia García", country: "ES", role: "Öğretmen", color: "bg-light-tertiary" },
-    { id: "pt-4", name: "Piotr Kowalski", country: "PL", role: "Uzman", color: "bg-light-primary" },
+    {
+      id: "pt-1",
+      name: "Elif Yılmaz",
+      country: "TR",
+      role: "Koordinatör",
+      color: "bg-light-primary",
+    },
+    {
+      id: "pt-2",
+      name: "Marco Rossi",
+      country: "IT",
+      role: "Öğretmen",
+      color: "bg-light-secondary",
+    },
+    {
+      id: "pt-3",
+      name: "Sofia García",
+      country: "ES",
+      role: "Öğretmen",
+      color: "bg-light-tertiary",
+    },
+    {
+      id: "pt-4",
+      name: "Piotr Kowalski",
+      country: "PL",
+      role: "Uzman",
+      color: "bg-light-primary",
+    },
   ]);
   const [participantListOpen, setParticipantListOpen] = useState(false);
   const [newParticipantName, setNewParticipantName] = useState("");
   const [newParticipantCountry, setNewParticipantCountry] = useState("TR");
-  const [newParticipantRole, setNewParticipantRole] = useState("Teacher / Öğretmen");
+  const [newParticipantRole, setNewParticipantRole] =
+    useState("Teacher / Öğretmen");
 
-  // AI Generation & Ara Taslak İnceleme Modal (#draft-review-modal)
+  // Yapay Zeka Tam Proje Ara Paneli (#draft-review-modal)
   const [aiGenerating, setAiGenerating] = useState(false);
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
-  const [aiPreviewMeta, setAiPreviewMeta] = useState<{
-    title: string;
-    summary: string;
+  const [generatedFullProject, setGeneratedFullProject] = useState<{
+    fullDraft: ProjectPreparationDraft;
     modeLabel: string;
     source: string;
+    assumptions: string[];
   } | null>(null);
 
-  // Right Calendar & Modals
+  // Sağ Takvim & Ara Paneller
   const [calendarMonth, setCalendarMonth] = useState<CalendarMonth>("feb");
   const [calendarRegion, setCalendarRegion] = useState<CalendarRegion>("all");
-  const [mobileDrawer, setMobileDrawer] = useState<"map" | "group" | null>(null);
+  const [mobileDrawer, setMobileDrawer] = useState<
+    "map" | "group" | "calendar" | null
+  >(null);
   const [activeModal, setActiveModal] = useState<
-    "friends" | "groups" | "samples" | null
+    "friends" | "groups" | "samples" | "projects" | null
   >(null);
 
-  // Her basamakta "Örnek" / (i) Ara Paneli state
+  // Her aşamada "i" Ara Paneli state
   const exampleTriggerRef = useRef<HTMLElement | null>(null);
   const [exampleDrawerKey, setExampleDrawerKey] =
     useState<ExampleTargetKey | null>(null);
@@ -420,31 +467,24 @@ export default function ProjectStudioPage() {
     setExampleDrawerKey(key);
   };
 
-  // Aktif taslaktaki eylem kodunu çalışma alanı kartıyla senkronize tut
   useEffect(() => {
     if (PROJECT_TYPES.some((pt) => pt.actionCode === draft.actionCode)) {
       setSelectedTypeCode(draft.actionCode);
     }
   }, [draft.actionCode]);
 
-  // Modal panellerde Esc tuşu ile kapatma
   useEffect(() => {
     if (!activeModal && !reviewModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (exampleDrawerKey) return; // StepExampleDrawer kendi Esc'ini yönetir
         if (reviewModalOpen) setReviewModalOpen(false);
         if (activeModal) setActiveModal(null);
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [activeModal, reviewModalOpen]);
-
-  const activeRuleSpec = getActionRuleSpec(draft.actionCode, draft.callYear);
-  const isLumpSumAction = activeRuleSpec.budgetModel === "lump_sum";
-  const effectiveBudgetEur = isLumpSumAction
-    ? draft.selectedLumpSumEur
-    : grandTotalEur;
+  }, [activeModal, reviewModalOpen, exampleDrawerKey]);
 
   const handleSelectProjectType = (code: string, actionCode: ActionCode) => {
     setSelectedTypeCode(code);
@@ -454,29 +494,95 @@ export default function ProjectStudioPage() {
     );
   };
 
-  const handleAddParticipant = () => {
-    const trimmed = newParticipantName.trim();
-    if (!trimmed) return;
-    const colors = ["bg-light-primary", "bg-light-secondary", "bg-light-tertiary"];
+  const handleAddParticipant = (custom?: {
+    name: string;
+    country: string;
+    role: string;
+  }) => {
+    const rawName = (custom ? custom.name : newParticipantName).trim();
+    if (!rawName) return;
+    const country = custom ? custom.country : newParticipantCountry;
+    const role = custom ? custom.role : newParticipantRole;
+
+    if (
+      participants.some(
+        (p) =>
+          p.name.toLowerCase() === rawName.toLowerCase() &&
+          p.country === country
+      )
+    ) {
+      setStudioToast(`${rawName} (${country}) zaten katılımcı listesinde.`);
+      return;
+    }
+
+    const colors = [
+      "bg-light-primary",
+      "bg-light-secondary",
+      "bg-light-tertiary",
+    ];
     setParticipants((prev) => [
       ...prev,
       {
         id: `pt-${Date.now()}`,
-        name: trimmed,
-        country: newParticipantCountry,
-        role: newParticipantRole,
+        name: rawName,
+        country,
+        role,
         color: colors[prev.length % colors.length],
       },
     ]);
-    setNewParticipantName("");
+    if (!custom) {
+      setNewParticipantName("");
+    }
+    setStudioToast(`${rawName} (${country}) katılımcı ekibine eklendi.`);
   };
 
   const handleRemoveParticipant = (id: string) => {
     setParticipants((prev) => prev.filter((p) => p.id !== id));
   };
 
+  const handleScrollToSection = (sectionId: string) => {
+    if (typeof window === "undefined") return;
+    if (sectionId === "takvim" && window.innerWidth < 1024) {
+      setMobileDrawer("calendar");
+    }
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  const handleOpenGroupInEditor = (group: (typeof WELCOME_PROJECT_GROUPS)[number]) => {
+    resetDraftToTemplate(group.mappedAction, 2026);
+    updateDraft({
+      title: `${group.title} (${group.fullCode})`,
+    });
+    setActiveModal(null);
+    router.push("/gelistirme?mode=manual&step=call_context");
+  };
+
+  const handleOpenSampleInEditor = (
+    sample: (typeof SAMPLE_DRAFTS)[number],
+    navigateToEditor: boolean
+  ) => {
+    setSelectedTypeCode(sample.code);
+    setSelectedAge(sample.ageGroup);
+    resetDraftToTemplate(sample.code, 2026);
+    updateDraft({
+      title: sample.title,
+      priorityTheme: sample.theme,
+      targetAgeGroup: sample.ageGroup,
+    });
+    setActiveModal(null);
+    if (navigateToEditor) {
+      router.push("/gelistirme?mode=manual&step=call_context");
+    } else {
+      setStudioToast(`"${sample.title}" seçildi; YZ ile üretebilir veya düzenleme sayfasına geçebilirsiniz.`);
+    }
+  };
+
   const handleGenerateWithAi = async () => {
     setAiErrorNote(null);
+    setStudioToast(null);
     if (useMyIdeaEnabled && !customProjectIdea.trim()) {
       setAiErrorNote(
         "Özel fikriniz aktif. Lütfen fikrinizi yazın veya 'Yapay Zeka Üretecek' moduna geçin."
@@ -494,77 +600,97 @@ export default function ProjectStudioPage() {
     ) as CallYear;
 
     setAiGenerating(true);
-    setActionNote(null);
     try {
       const ideaInput = useMyIdeaEnabled ? customProjectIdea.trim() : "";
       const res = await fetch("/api/ai/generate-project", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          mode: "full_project",
           actionCode: chosenAction,
           callYear: chosenYear,
           priorityTheme: selectedTheme.title,
           targetAgeGroup: selectedAge,
           ideaPrompt: ideaInput,
           institutionName: profile.institutionName,
+          institutionOid: profile.oid,
+          institutionCity: profile.city,
           countryIso2: profile.countryIso2,
-          requireClarification: false,
+          applicationLanguage: locale,
+          participants: participants.map((p) => ({
+            name: p.name,
+            country: p.country,
+            role: p.role,
+          })),
         }),
       });
       const data = await res.json();
-      if (res.ok && data.title) {
-        const nextUpdates: Partial<typeof draft> = {
-          actionCode: chosenAction,
-          callYear: chosenYear,
-          priorityTheme: selectedTheme.title,
-          targetAgeGroup: selectedAge,
-          title: data.title,
-          summary: data.summary ?? draft.summary,
-          objectives: data.objectives ?? draft.objectives,
-        };
-        if (useMyIdeaEnabled && ideaInput) {
-          nextUpdates.needsAnalysis = `${ideaInput}\n\n${draft.needsAnalysis}`.trim();
-        }
-        updateDraft(nextUpdates);
-        saveVersionSnapshot(
-          useMyIdeaEnabled
-            ? "Özel fikirle yapay zeka ara taslağı üretildi"
-            : "Yapay zeka ara taslağı üretildi"
-        );
-        setAiPreviewMeta({
-          title: data.title,
-          summary:
-            data.summary ??
-            "Proje fikriniz seçilen Erasmus+ eylem yapısına ve iş paketlerine göre yapılandırıldı. Onayladığınızda Geliştirme Alanı'na aktarılacaksınız.",
-          modeLabel: useMyIdeaEnabled ? "Kendi Fikrim" : "Yapay Zeka Üretimi",
-          source: data.sourceVersion || `${chosenYear} Program Rehberi`,
+      if (res.ok && data.fullDraft) {
+        const nextFullDraft = data.fullDraft as ProjectPreparationDraft;
+        setGeneratedFullProject({
+          fullDraft: nextFullDraft,
+          modeLabel:
+            data.mode === "gemini_live"
+              ? useMyIdeaEnabled
+                ? "Gemini Canlı · Özel Konu"
+                : "Gemini Canlı · Tam Proje"
+              : useMyIdeaEnabled
+              ? "Tam Proje · Özel Konu"
+              : "Tam Proje · 10 Adım",
+          source: data.sourceVersion || "2026 Program Rehberi",
+          assumptions: Array.isArray(data.assumptions) ? data.assumptions : [],
         });
         setReviewModalOpen(true);
       } else {
         setAiErrorNote(
           data?.messageTr ||
-            "Proje taslağı üretilemedi. Seçili çağrı yılını ve girdilerinizi kontrol edin."
+            "Proje taslağı üretilemedi. Girdilerinizi kontrol edip tekrar deneyin."
         );
       }
     } catch {
-      setAiErrorNote("Sunucuya bağlanırken bir hata oluştu; lütfen tekrar deneyin.");
+      setAiErrorNote(
+        "Sunucuya bağlanırken bir hata oluştu; lütfen tekrar deneyin."
+      );
     } finally {
       setAiGenerating(false);
     }
   };
 
-  const handleExportDraft = () => {
-    const content = `ErasMoveL — ${draft.title}\nEylem: ${draft.actionCode} · ${draft.callYear}\nToplam Hibe: ${effectiveBudgetEur.toLocaleString("tr-TR")} EUR\n\nÖzet:\n${draft.summary}\n\nAmaçlar:\n${draft.objectives}\n`;
-    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `ErasMoveL_${draft.actionCode}_${draft.callYear}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
-    saveVersionSnapshot(`Dışa aktarıldı (${exportFormat})`);
-    setActionNote(`${exportFormat} indirildi.`);
+  const handleAcceptAndOpenEditor = (
+    editorMode: "manual" | "ai" = "manual",
+    initialStep: FormSectionKey = "call_context"
+  ) => {
+    if (!generatedFullProject) return;
+    const full = generatedFullProject.fullDraft;
+    updateDraft(full);
+    saveVersionSnapshot(
+      `Yapay zeka ile 10 adımlı tam proje üretildi (${full.actionCode})`,
+      full
+    );
+    setReviewModalOpen(false);
+    router.push(`/gelistirme?mode=${editorMode}&step=${initialStep}`);
   };
+
+  const previewDraft = generatedFullProject?.fullDraft ?? null;
+  const previewRuleSpec = useMemo(
+    () =>
+      previewDraft
+        ? getActionRuleSpec(previewDraft.actionCode, previewDraft.callYear)
+        : null,
+    [previewDraft]
+  );
+  const previewBudgetEur = useMemo(() => {
+    if (!previewDraft || !previewRuleSpec) return 0;
+    if (previewRuleSpec.budgetModel === "lump_sum") {
+      return previewDraft.selectedLumpSumEur;
+    }
+    return calculateKa122EstimatedTotalEur(previewDraft).totalEur;
+  }, [previewDraft, previewRuleSpec]);
+
+  const previewSteps = useMemo(() => {
+    if (!previewDraft) return [];
+    return getFormStepsForAction(previewDraft.actionCode, previewDraft.callYear);
+  }, [previewDraft]);
 
   const newsItems = [
     {
@@ -591,6 +717,33 @@ export default function ProjectStudioPage() {
       n.text.toLowerCase().includes(searchQuery.toLowerCase()) ||
       n.tag.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const matchedGroups = normalizedQuery
+    ? WELCOME_PROJECT_GROUPS.filter(
+        (g) =>
+          g.title.toLowerCase().includes(normalizedQuery) ||
+          g.fullCode.toLowerCase().includes(normalizedQuery) ||
+          g.detailLine.toLowerCase().includes(normalizedQuery)
+      )
+    : [];
+  const matchedFriends = normalizedQuery
+    ? WELCOME_FRIENDS.filter(
+        (f) =>
+          f.name.toLowerCase().includes(normalizedQuery) ||
+          f.institution.toLowerCase().includes(normalizedQuery) ||
+          f.countryIso2.toLowerCase().includes(normalizedQuery) ||
+          f.city.toLowerCase().includes(normalizedQuery)
+      )
+    : [];
+  const matchedSamples = normalizedQuery
+    ? SAMPLE_DRAFTS.filter(
+        (s) =>
+          s.title.toLowerCase().includes(normalizedQuery) ||
+          s.code.toLowerCase().includes(normalizedQuery) ||
+          s.meta.toLowerCase().includes(normalizedQuery)
+      )
+    : [];
 
   const deadlines = [
     {
@@ -633,9 +786,9 @@ export default function ProjectStudioPage() {
 
   return (
     <AppShell searchQuery={searchQuery} onSearchChange={setSearchQuery}>
-      {/* 3 Sütunlu Çalışma Alanı — Stitch HTML Grid Yapısı */}
+      {/* 3 Sütunlu Çalışma Alanı */}
       <div className="flex-1 w-full max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-[260px_1fr_256px] xl:grid-cols-[284px_1fr_276px]">
-        {/* SOL SÜTUN: Harita, Çalışma Alanı Menüsü, Dinamik Haber Akışı + Altta Ek İhtiyaç Özellikleri (Kural Sürümü Kaldırıldı) */}
+        {/* SOL SÜTUN: Harita, Çalışma Alanı Menüsü (Özet & İş Paketleri ve ErasMoveL Learn kaldırıldı), Dinamik Haber Akışı */}
         <aside className="hidden lg:flex flex-col justify-between bg-light-surface-container-low border-r border-light-primary-container/70 p-gutter-md gap-gutter-md">
           <div className="flex flex-col gap-gutter-md">
             <MiniEuropeMapCard />
@@ -645,53 +798,38 @@ export default function ProjectStudioPage() {
               className="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-light-outline-variant"
             >
               <span className="px-gutter-sm pb-gutter-xs font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-                ÇALIŞMA ALANI
+                {t.workspaceMenu}
               </span>
-              <button
-                type="button"
-                onClick={() => setActivePhase("intro")}
-                className={`w-full text-left flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm transition-colors duration-state-change ${
-                  activePhase === "intro"
-                    ? "text-light-primary bg-light-surface-container"
-                    : "text-light-on-surface hover:bg-light-surface-container"
-                }`}
-              >
-                <Sparkles className="w-4 h-4 shrink-0 text-light-primary" aria-hidden="true" />
-                <span className="font-label text-label-md">Yapay Zeka ile Taslak Oluştur</span>
-              </button>
 
               <button
                 type="button"
-                onClick={() => setActivePhase("summary")}
-                className={`w-full text-left flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm transition-colors duration-state-change ${
-                  activePhase !== "intro"
-                    ? "text-light-primary bg-light-surface-container"
-                    : "text-light-on-surface hover:bg-light-surface-container"
-                }`}
+                onClick={() => handleScrollToSection("proje-olustur")}
+                className="w-full text-left flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm text-light-primary bg-light-surface-container transition-colors duration-state-change"
               >
-                <FileEdit className="w-4 h-4 text-light-primary shrink-0" aria-hidden="true" />
-                <span className="font-label text-label-md">Özet &amp; İş Paketleri</span>
+                <Sparkles
+                  className="w-4 h-4 shrink-0 text-light-primary"
+                  aria-hidden="true"
+                />
+                <span className="font-label text-label-md">
+                  {t.createWithAi}
+                </span>
               </button>
 
               <Link
-                href="/gelistirme"
+                href="/gelistirme?mode=manual"
                 className="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change"
               >
-                <Edit3 className="w-4 h-4 text-light-secondary shrink-0" aria-hidden="true" />
-                <span className="font-label text-label-md">Geliştirme Alanı</span>
+                <Edit3
+                  className="w-4 h-4 text-light-secondary shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="font-label text-label-md">{t.devArea}</span>
               </Link>
 
-              <Link
-                href="/kaynaklar"
-                className="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change"
-              >
-                <GraduationCap className="w-4 h-4 text-light-tertiary shrink-0" aria-hidden="true" />
-                <span className="font-label text-label-md">ErasMoveL Learn</span>
-              </Link>
-
-              <Link
-                href="/gelistirme#projelerim"
-                className="flex items-center justify-between px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change"
+              <button
+                type="button"
+                onClick={() => setActiveModal("projects")}
+                className="w-full text-left flex items-center justify-between px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change"
               >
                 <span className="flex items-center gap-gutter-sm">
                   <svg
@@ -706,10 +844,12 @@ export default function ProjectStudioPage() {
                     <circle cx="6.5" cy="16.5" r="2.6" />
                     <circle cx="17.5" cy="16.5" r="2.6" />
                   </svg>
-                  <span className="font-label text-label-md">Projelerim</span>
+                  <span className="font-label text-label-md">{t.myProjects}</span>
                 </span>
-                <span className="font-mono text-mono-sm text-light-primary tabular-nums">2</span>
-              </Link>
+                <span className="font-mono text-mono-sm text-light-primary tabular-nums">
+                  {versions.length}
+                </span>
+              </button>
 
               <button
                 type="button"
@@ -717,28 +857,41 @@ export default function ProjectStudioPage() {
                 className="w-full text-left flex items-center justify-between px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change"
               >
                 <span className="flex items-center gap-gutter-sm">
-                  <FileText className="w-4 h-4 text-light-secondary shrink-0" aria-hidden="true" />
-                  <span className="font-label text-label-md">Örnek Taslaklar</span>
+                  <FileText
+                    className="w-4 h-4 text-light-secondary shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="font-label text-label-md">{t.sampleDrafts}</span>
                 </span>
-                <span className="font-mono text-mono-sm text-light-primary tabular-nums">4</span>
+                <span className="font-mono text-mono-sm text-light-primary tabular-nums">
+                  {SAMPLE_DRAFTS.length}
+                </span>
               </button>
 
-              <a
-                href="#takvim"
-                className="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change"
+              <button
+                type="button"
+                onClick={() => handleScrollToSection("takvim")}
+                className="w-full text-left flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change"
               >
-                <Calendar className="w-4 h-4 text-light-primary shrink-0" aria-hidden="true" />
-                <span className="font-label text-label-md">Hareketlilik Takvimi</span>
-              </a>
+                <Calendar
+                  className="w-4 h-4 text-light-primary shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="font-label text-label-md">
+                  {t.mobilityCalendar}
+                </span>
+              </button>
             </nav>
 
             {/* Dinamik Haber Akışı */}
             <div className="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
               <div className="flex items-center justify-between px-gutter-sm">
                 <span className="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-                  DİNAMİK HABER AKIŞI
+                  {t.dynamicNews}
                 </span>
-                <span className="font-mono text-mono-sm text-light-secondary">CANLI</span>
+                <span className="font-mono text-mono-sm text-light-secondary">
+                  {t.liveBadge}
+                </span>
               </div>
 
               <div className="flex flex-col gap-gutter-xs">
@@ -748,10 +901,16 @@ export default function ProjectStudioPage() {
                     className="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-gutter-xs"
                   >
                     <div className="flex items-center justify-between gap-gutter-xs">
-                      <span className={`font-mono text-mono-sm ${item.tagColor}`}>{item.tag}</span>
-                      <span className="text-body-sm text-light-on-surface-variant">{item.time}</span>
+                      <span className={`font-mono text-mono-sm ${item.tagColor}`}>
+                        {item.tag}
+                      </span>
+                      <span className="text-body-sm text-light-on-surface-variant">
+                        {item.time}
+                      </span>
                     </div>
-                    <p className="text-body-sm text-light-on-surface font-medium">{item.text}</p>
+                    <p className="text-body-sm text-light-on-surface font-medium">
+                      {item.text}
+                    </p>
                   </article>
                 ))}
               </div>
@@ -759,1058 +918,485 @@ export default function ProjectStudioPage() {
           </div>
         </aside>
 
-        {/* ORTA BÖLÜM: Yalnızca Stitch HTML'deki Modüler Kart + Katılımcı Ekle + Yapay Zeka ile Oluştur */}
+        {/* ORTA BÖLÜM: Proje Kurulum Kartı + Katılımcılar + Konu Seçimi + Yapay Zeka ile Tam Proje Oluştur */}
         <main className="min-w-0 relative flex flex-col items-center justify-start py-gutter-md sm:py-gutter-xl px-gutter-sm sm:px-gutter-lg lg:px-gutter-xl">
           <section
             id="proje-olustur"
             className="relative z-10 w-full max-w-[780px] min-w-0 flex flex-col gap-gutter-md"
           >
+            {/* Üst Arama Kutusu Canlı Sonuçları */}
+            {normalizedQuery && (
+              <section
+                aria-label="Arama Sonuçları"
+                className="p-gutter-md rounded-sm bg-light-surface-container-lowest border-2 border-light-primary flex flex-col gap-2"
+              >
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-light-outline-variant">
+                  <span className="inline-flex items-center gap-1.5 font-label text-label-md text-light-primary">
+                    <Search className="w-4 h-4" aria-hidden="true" />
+                    <span>
+                      &ldquo;{searchQuery}&rdquo; için eşleşen proje ve ortaklar (
+                      {matchedGroups.length +
+                        matchedFriends.length +
+                        matchedSamples.length}
+                      )
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="text-label-sm text-light-on-surface-variant hover:text-light-primary"
+                  >
+                    Temizle
+                  </button>
+                </div>
+
+                {matchedGroups.length +
+                  matchedFriends.length +
+                  matchedSamples.length ===
+                0 ? (
+                  <p className="text-body-sm text-light-on-surface-variant">
+                    Eşleşen kayıt bulunamadı. Harita üzerinden tüm Avrupa ortaklarını
+                    inceleyebilirsiniz.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-1.5 max-h-52 overflow-y-auto">
+                    {matchedGroups.map((g) => (
+                      <button
+                        key={`sg-${g.title}`}
+                        type="button"
+                        onClick={() => handleOpenGroupInEditor(g)}
+                        className="text-left px-2.5 py-1.5 rounded-sm bg-light-surface-container-low hover:border-light-primary border border-light-outline-variant flex items-center justify-between gap-2 text-body-sm"
+                      >
+                        <span>
+                          <strong>{g.title}</strong> · {g.detailLine}
+                        </span>
+                        <span className="font-mono text-mono-sm text-light-primary shrink-0">
+                          Düzenle →
+                        </span>
+                      </button>
+                    ))}
+                    {matchedSamples.map((s) => (
+                      <button
+                        key={`ss-${s.title}`}
+                        type="button"
+                        onClick={() => handleOpenSampleInEditor(s, true)}
+                        className="text-left px-2.5 py-1.5 rounded-sm bg-light-surface-container-low hover:border-light-primary border border-light-outline-variant flex items-center justify-between gap-2 text-body-sm"
+                      >
+                        <span>
+                          <strong>{s.title}</strong> ({s.code})
+                        </span>
+                        <span className="font-mono text-mono-sm text-light-secondary shrink-0">
+                          Örnek Aç →
+                        </span>
+                      </button>
+                    ))}
+                    {matchedFriends.map((f) => (
+                      <div
+                        key={`sf-${f.id}`}
+                        className="px-2.5 py-1.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-2 text-body-sm"
+                      >
+                        <span>
+                          <strong>
+                            {f.name} ({f.countryIso2})
+                          </strong>{" "}
+                          · {f.institution}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleAddParticipant({
+                              name: f.name,
+                              country: f.countryIso2,
+                              role: "Teacher / Öğretmen",
+                            })
+                          }
+                          className="font-label text-label-sm text-light-primary hover:underline shrink-0"
+                        >
+                          + Katılımcı Ekle
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
             {/* Mobil / Tablet Hızlı Erişim Çubuğu */}
             <div className="lg:hidden flex flex-col gap-gutter-xs">
-              <div className="grid grid-cols-2 gap-gutter-xs">
+              <div className="grid grid-cols-3 gap-gutter-xs">
                 <button
                   type="button"
-                  onClick={() => setMobileDrawer(mobileDrawer === "map" ? null : "map")}
+                  onClick={() =>
+                    setMobileDrawer(mobileDrawer === "map" ? null : "map")
+                  }
                   className="inline-flex items-center justify-center gap-1.5 px-gutter-sm py-gutter-xs rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm"
                 >
                   <MapIcon className="w-4 h-4 text-light-primary" />
-                  <span>{t.euPartnerMap}</span>
+                  <span>Harita</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setMobileDrawer(mobileDrawer === "group" ? null : "group")}
+                  onClick={() =>
+                    setMobileDrawer(mobileDrawer === "group" ? null : "group")
+                  }
                   className="inline-flex items-center justify-center gap-1.5 px-gutter-sm py-gutter-xs rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm"
                 >
                   <Users className="w-4 h-4 text-light-primary" />
                   <span>{t.myFriends}</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMobileDrawer(
+                      mobileDrawer === "calendar" ? null : "calendar"
+                    )
+                  }
+                  className="inline-flex items-center justify-center gap-1.5 px-gutter-sm py-gutter-xs rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm"
+                >
+                  <Calendar className="w-4 h-4 text-light-primary" />
+                  <span>Takvim</span>
+                </button>
               </div>
               {mobileDrawer === "map" && <MiniEuropeMapCard />}
               {mobileDrawer === "group" && (
                 <div className="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-primary-container flex flex-col gap-gutter-sm">
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-label text-label-sm text-light-on-surface uppercase">
-                        {t.myFriends}
-                      </span>
-                      <span className="font-mono text-mono-sm text-light-primary">
-                        {WELCOME_FRIENDS.length} Kişi
-                      </span>
-                    </div>
-                    <div className="flex flex-col gap-1 text-body-sm">
-                      {WELCOME_FRIENDS.slice(0, 3).map((fr) => (
-                        <div
-                          key={fr.id}
-                          className="px-2 py-1 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between"
-                        >
-                          <span>
-                            {fr.name} ({fr.countryIso2})
-                          </span>
-                          <span
-                            className={`font-mono text-mono-sm ${
-                              fr.online ? "text-light-primary" : "text-light-on-surface-variant"
-                            }`}
-                          >
-                            {fr.statusLabel}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href="/gelistirme?mode=manual"
+                      className="flex-1 py-1.5 text-center rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm"
+                    >
+                      Geliştirme Alanı (10 Adım)
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setActiveModal("projects")}
+                      className="flex-1 py-1.5 rounded-sm border border-light-primary text-light-primary font-label text-label-sm"
+                    >
+                      Projelerim ({versions.length})
+                    </button>
+                  </div>
+                  <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={() => setActiveModal("friends")}
-                      className="w-full py-1.5 rounded-sm bg-light-primary/10 text-light-primary border border-light-primary/40 font-label text-label-sm"
+                      className="flex-1 py-1.5 rounded-sm bg-light-primary/10 text-light-primary border border-light-primary/40 font-label text-label-sm"
                     >
                       {t.allFriends}
                     </button>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5 pt-gutter-xs border-t border-light-outline-variant">
-                    <div className="flex items-center justify-between">
-                      <span className="font-label text-label-sm text-light-on-surface uppercase">
-                        {t.myProjectGroups}
-                      </span>
-                      <span className="font-mono text-mono-sm text-light-secondary">
-                        {WELCOME_PROJECT_GROUPS.length} Grup
-                      </span>
-                    </div>
-                    <div className="flex flex-col gap-1 text-body-sm">
-                      {WELCOME_PROJECT_GROUPS.slice(0, 3).map((gr) => (
-                        <div
-                          key={gr.title}
-                          className="px-2 py-1 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between"
-                        >
-                          <span>{gr.title}</span>
-                          <span className={`font-mono text-mono-sm ${gr.codeColor}`}>
-                            {gr.shortCode}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
                     <button
                       type="button"
                       onClick={() => setActiveModal("groups")}
-                      className="w-full py-1.5 rounded-sm bg-light-surface-container-low text-light-on-surface border border-light-outline-variant font-label text-label-sm"
+                      className="flex-1 py-1.5 rounded-sm bg-light-surface-container-low text-light-on-surface border border-light-outline-variant font-label text-label-sm"
                     >
-                      {t.moreProjectGroups}
+                      Tüm Gruplarım
                     </button>
                   </div>
+                </div>
+              )}
+              {mobileDrawer === "calendar" && (
+                <div className="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-primary-container flex flex-col gap-1.5">
+                  {deadlines.map((d, i) => (
+                    <div
+                      key={i}
+                      className="p-2 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between text-body-sm"
+                    >
+                      <span>
+                        <strong>{d.date}</strong> · {d.detail}
+                      </span>
+                      <span className="font-mono text-mono-sm text-light-primary">
+                        {d.time}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
 
-            {/* Modüler Çalışma Alanı Kartı (Stitch HTML ile birebir) */}
+            {studioToast && (
+              <div className="px-3 py-2 rounded-sm bg-light-surface-container border border-light-primary/40 text-body-sm text-light-primary flex items-center justify-between gap-2">
+                <span>{studioToast}</span>
+                <button
+                  type="button"
+                  onClick={() => setStudioToast(null)}
+                  aria-label="Bildirimi kapat"
+                  className="text-light-on-surface-variant hover:text-light-on-surface"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            {/* Modüler Çalışma Alanı Kurulum Kartı */}
             <article className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-gutter-md sm:p-gutter-xl flex flex-col gap-gutter-lg">
-              {/* PHASE 1: Giriş */}
-              {activePhase === "intro" && (
-                <div className="flex flex-col gap-gutter-lg">
-                  <div className="flex flex-wrap items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-light-outline-variant">
-                    <div className="flex flex-wrap items-center gap-gutter-sm min-w-0">
-                      <BrandLogo size="sm" showTagline={true} />
-                      <span className="hidden sm:inline-block h-5 w-px bg-light-outline-variant shrink-0" />
-                      <p className="text-body-md font-medium text-light-on-surface-variant">
-                        Sınırları aşan eğitim projelerini birlikte tasarla.
-                      </p>
-                    </div>
-                  </div>
+              <div className="flex flex-wrap items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-light-outline-variant">
+                <div className="flex flex-wrap items-center gap-gutter-sm min-w-0">
+                  <BrandLogo size="sm" showTagline={true} />
+                  <span className="hidden sm:inline-block h-5 w-px bg-light-outline-variant shrink-0" />
+                  <p className="text-body-md font-medium text-light-on-surface-variant">
+                    {t.studioTagline}
+                  </p>
+                </div>
+              </div>
 
-                  {/* 1. Erasmus+ Proje Şekli */}
-                  <div className="flex flex-col gap-gutter-sm">
-                    <span className="font-title text-title-md text-light-on-surface">
-                      1. Erasmus+ Proje Şekli
-                    </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
-                      {PROJECT_TYPES.map((pt) => {
-                        const selected = selectedTypeCode === pt.code;
-                        return (
-                          <button
-                            key={pt.code}
-                            type="button"
-                            aria-pressed={selected}
-                            onClick={() => handleSelectProjectType(pt.code, pt.actionCode)}
-                            className={`text-left p-gutter-md rounded-sm border flex flex-col gap-gutter-xs transition-colors duration-state-change ${
+              {/* 1. Erasmus+ Proje Şekli */}
+              <div className="flex flex-col gap-gutter-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-title text-title-md text-light-on-surface">
+                    {t.step1ProjectType}
+                  </span>
+                  <InfoCircleButton
+                    label={t.step1ProjectType}
+                    onClick={(el) => openStepExample("studio_action", el)}
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+                  {PROJECT_TYPES.map((pt) => {
+                    const selected = selectedTypeCode === pt.code;
+                    return (
+                      <button
+                        key={pt.code}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() =>
+                          handleSelectProjectType(pt.code, pt.actionCode)
+                        }
+                        className={`text-left p-gutter-md rounded-sm border flex flex-col gap-gutter-xs transition-colors duration-state-change ${
+                          selected
+                            ? "border-light-primary bg-light-surface-variant/40"
+                            : "border-light-outline-variant bg-light-surface-container-lowest hover:bg-light-surface-container-low"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <span
+                            className={`font-mono text-mono-sm ${
                               selected
-                                ? "border-light-primary bg-light-surface-variant/40"
-                                : "border-light-outline-variant bg-light-surface-container-lowest hover:bg-light-surface-container-low"
+                                ? "text-light-primary"
+                                : "text-light-on-surface-variant"
                             }`}
                           >
-                            <div className="flex items-center justify-between w-full">
-                              <span
-                                className={`font-mono text-mono-sm ${
-                                  selected ? "text-light-primary" : "text-light-on-surface-variant"
-                                }`}
-                              >
-                                {pt.code}
-                              </span>
-                              {selected && (
-                                <CheckCircle2 className="w-4 h-4 text-light-primary" aria-hidden="true" />
-                              )}
-                            </div>
-                            <span className="font-label text-label-lg text-light-on-surface">
-                              {pt.title}
-                            </span>
-                            <span className="text-body-sm text-light-on-surface-variant">
-                              {pt.subtitle}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* 2. Hedef Yaş Grubu */}
-                  <div className="flex flex-col gap-gutter-sm">
-                    <span className="font-title text-title-md text-light-on-surface">
-                      2. Hedef Yaş Grubu
-                    </span>
-                    <div className="flex flex-wrap items-center gap-gutter-sm">
-                      {AGE_GROUPS.map((age) => {
-                        const selected = selectedAge === age;
-                        return (
-                          <button
-                            key={age}
-                            type="button"
-                            aria-pressed={selected}
-                            onClick={() => {
-                              setSelectedAge(age);
-                              updateDraft({ targetAgeGroup: age });
-                            }}
-                            className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-sm border transition-colors duration-state-change ${
-                              selected
-                                ? "border-light-primary bg-light-primary text-light-on-primary"
-                                : "border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low"
-                            }`}
-                          >
-                            {selected && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
-                            <span className="font-label text-label-md">{age}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* 3. Öncelikli Tema & Çağrı Yılı */}
-                  <div className="flex flex-col gap-gutter-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-                      <span className="font-title text-title-md text-light-on-surface">
-                        3. Öncelikli Tema &amp; Çağrı Yılı
-                      </span>
-
-                      <div className="relative">
-                        <button
-                          type="button"
-                          aria-expanded={themeYearDropdownOpen}
-                          onClick={() => setThemeYearDropdownOpen((v) => !v)}
-                          className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-primary text-light-primary hover:bg-light-surface-variant/40 font-mono text-mono-sm transition-colors duration-state-change"
-                        >
-                          <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{themeYear === "2028" ? "2028+" : themeYear}</span>
-                          <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-
-                        {themeYearDropdownOpen && (
-                          <div className="absolute right-0 mt-1 w-44 bg-light-surface-container-lowest border border-light-primary-container rounded-sm shadow-md z-30 py-1 flex flex-col">
-                            {(["2026", "2027", "2028"] as ThemeYearKey[]).map((yr) => (
-                              <button
-                                key={yr}
-                                type="button"
-                                onClick={() => {
-                                  setThemeYear(yr);
-                                  setSelectedTheme(THEMES_BY_YEAR[yr][0]);
-                                  updateDraft({
-                                    callYear: (yr === "2026" ? 2026 : 2027) as CallYear,
-                                    priorityTheme: THEMES_BY_YEAR[yr][0].title,
-                                  });
-                                  setThemeYearDropdownOpen(false);
-                                  setThemeListOpen(true);
-                                }}
-                                className={`w-full text-left px-gutter-md py-gutter-xs font-mono text-mono-sm transition-colors flex items-center justify-between ${
-                                  themeYear === yr
-                                    ? "bg-light-primary text-light-on-primary"
-                                    : "text-light-on-surface hover:bg-light-surface-container"
-                                }`}
-                              >
-                                <span>{yr === "2028" ? "2028+ Temaları" : `${yr} Temaları`}</span>
-                                <ChevronRight className="w-3.5 h-3.5" />
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="p-gutter-sm rounded-sm border border-light-primary bg-light-surface-variant/30 flex flex-wrap sm:flex-nowrap items-start sm:items-center justify-between gap-gutter-sm">
-                      <div className="flex flex-col gap-0.5 min-w-0">
-                        <span className="font-label text-label-md text-light-primary">
-                          {selectedTheme.title}
+                            {pt.code}
+                          </span>
+                          {selected && (
+                            <CheckCircle2
+                              className="w-4 h-4 text-light-primary"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </div>
+                        <span className="font-label text-label-lg text-light-on-surface">
+                          {pt.title}
                         </span>
                         <span className="text-body-sm text-light-on-surface-variant">
-                          {selectedTheme.desc}
+                          {pt.subtitle}
                         </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setThemeListOpen((v) => !v)}
-                        className="shrink-0 inline-flex items-center gap-1 px-gutter-sm py-1 rounded-sm border border-light-primary/40 bg-light-surface-container-lowest text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors duration-state-change"
-                      >
-                        <span>{t.changeTheme}</span>
-                        <ChevronDown className="w-3.5 h-3.5" />
                       </button>
-                    </div>
+                    );
+                  })}
+                </div>
+              </div>
 
-                    {themeListOpen && (
-                      <div className="flex flex-col gap-gutter-xs pl-gutter-sm border-l-2 border-light-primary">
-                        {THEMES_BY_YEAR[themeYear].map((th) => {
-                          const isSelected = selectedTheme.id === th.id;
-                          return (
+              {/* 2. Hedef Yaş Grubu */}
+              <div className="flex flex-col gap-gutter-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-title text-title-md text-light-on-surface">
+                    {t.step2TargetAge}
+                  </span>
+                  <InfoCircleButton
+                    label={t.step2TargetAge}
+                    onClick={(el) => openStepExample("studio_age", el)}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-gutter-sm">
+                  {AGE_GROUPS.map((age) => {
+                    const selected = selectedAge === age;
+                    return (
+                      <button
+                        key={age}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => {
+                          setSelectedAge(age);
+                          updateDraft({ targetAgeGroup: age });
+                        }}
+                        className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-sm border transition-colors duration-state-change ${
+                          selected
+                            ? "border-light-primary bg-light-primary text-light-on-primary"
+                            : "border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low"
+                        }`}
+                      >
+                        {selected && (
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        <span className="font-label text-label-md">{age}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3. Öncelikli Tema & Çağrı Yılı */}
+              <div className="flex flex-col gap-gutter-sm">
+                <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+                  <div className="flex items-center gap-2">
+                    <span className="font-title text-title-md text-light-on-surface">
+                      {t.step3ThemesByYear}
+                    </span>
+                    <InfoCircleButton
+                      label={t.step3ThemesByYear}
+                      onClick={(el) => openStepExample("studio_theme", el)}
+                    />
+                  </div>
+
+                  <div className="relative">
+                    <button
+                      type="button"
+                      aria-expanded={themeYearDropdownOpen}
+                      onClick={() => setThemeYearDropdownOpen((v) => !v)}
+                      className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-primary text-light-primary hover:bg-light-surface-variant/40 font-mono text-mono-sm transition-colors duration-state-change"
+                    >
+                      <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{themeYear === "2028" ? "2028+" : themeYear}</span>
+                      <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+
+                    {themeYearDropdownOpen && (
+                      <div className="absolute right-0 mt-1 w-44 bg-light-surface-container-lowest border border-light-primary-container rounded-sm shadow-md z-30 py-1 flex flex-col">
+                        {(["2026", "2027", "2028"] as ThemeYearKey[]).map(
+                          (yr) => (
                             <button
-                              key={th.id}
+                              key={yr}
                               type="button"
                               onClick={() => {
-                                setSelectedTheme(th);
-                                updateDraft({ priorityTheme: th.title });
-                                setThemeListOpen(false);
+                                setThemeYear(yr);
+                                setSelectedTheme(THEMES_BY_YEAR[yr][0]);
+                                updateDraft({
+                                  callYear: (yr === "2026"
+                                    ? 2026
+                                    : 2027) as CallYear,
+                                  priorityTheme: THEMES_BY_YEAR[yr][0].title,
+                                });
+                                setThemeYearDropdownOpen(false);
+                                setThemeListOpen(true);
                               }}
-                              className={`text-left p-gutter-sm rounded-sm border flex flex-col gap-0.5 ${
-                                isSelected
-                                  ? "border-light-primary bg-light-surface-variant/40"
-                                  : "border-light-outline-variant bg-light-surface-container-lowest hover:bg-light-surface-container-low"
+                              className={`w-full text-left px-gutter-md py-gutter-xs font-mono text-mono-sm transition-colors flex items-center justify-between ${
+                                themeYear === yr
+                                  ? "bg-light-primary text-light-on-primary"
+                                  : "text-light-on-surface hover:bg-light-surface-container"
                               }`}
                             >
-                              <div className="flex items-center justify-between w-full">
-                                <span
-                                  className={`font-label text-label-md ${
-                                    isSelected ? "text-light-primary" : "text-light-on-surface"
-                                  }`}
-                                >
-                                  {th.title}
-                                </span>
-                                {isSelected && <CheckCircle2 className="w-4 h-4 text-light-primary" />}
-                              </div>
-                              <span className="text-body-sm text-light-on-surface-variant">
-                                {th.desc}
+                              <span>
+                                {yr === "2028"
+                                  ? "2028+ Temaları"
+                                  : `${yr} Temaları`}
                               </span>
+                              <ChevronRight className="w-3.5 h-3.5" />
                             </button>
-                          );
-                        })}
+                          )
+                        )}
                       </div>
                     )}
                   </div>
-
-                  <div className="pt-gutter-md border-t border-light-outline-variant flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => setActivePhase("summary")}
-                      className="inline-flex items-center gap-2 px-gutter-lg py-2 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-container hover:text-light-on-primary-container font-label text-label-md transition-colors duration-state-change"
-                    >
-                      <span>Sonraki Adım: Özet &amp; İş Paketleri</span>
-                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                    </button>
-                  </div>
                 </div>
-              )}
 
-              {/* PHASE 2: Proje Özeti */}
-              {activePhase === "summary" && (
-                <div className="flex flex-col gap-gutter-lg">
-                  <div className="flex flex-wrap items-center justify-between gap-gutter-xs pb-gutter-sm border-b border-light-outline-variant">
-                    <div className="flex flex-col gap-0.5">
-                      <h2 className="font-title text-title-lg text-light-on-surface">
-                        Amaçlar, Kapsam &amp; İş Paketleri
-                      </h2>
-                      <Link
-                        href={`/gelistirme?mode=manual&step=${PHASE_TO_FORM_STEP.summary}`}
-                        className="text-label-sm text-light-primary hover:underline font-label"
-                      >
-                        10 Adımlı Resmî AB Formu Editöründe Aç →
-                      </Link>
-                    </div>
-                    <div className="flex items-center gap-gutter-xs">
-                      <button
-                        type="button"
-                        onClick={(e) =>
-                          openStepExample("summary_smart_objectives", e.currentTarget)
-                        }
-                        aria-label="Proje özeti ve amaçlar örnek panelini aç"
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-light-primary/40 bg-light-surface-container-low hover:bg-light-primary hover:text-light-on-primary text-light-primary font-label text-label-sm transition-colors duration-state-change"
-                      >
-                        <Info className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Örnek</span>
-                      </button>
-                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-sm">
-                        CANLI ORTAK DÜZENLEME
-                      </span>
-                    </div>
-                  </div>
-
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-md text-light-on-surface">
-                      Kısa Proje Özeti
+                <div className="p-gutter-sm rounded-sm border border-light-primary bg-light-surface-variant/30 flex flex-wrap sm:flex-nowrap items-start sm:items-center justify-between gap-gutter-sm">
+                  <div className="flex flex-col gap-0.5 min-w-0">
+                    <span className="font-label text-label-md text-light-primary">
+                      {selectedTheme.title}
                     </span>
-                    <textarea
-                      rows={3}
-                      value={draft.summary}
-                      onChange={(e) => updateDraft({ summary: e.target.value })}
-                      className="w-full px-gutter-md py-gutter-sm rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none resize-y"
-                    />
-                  </label>
-
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-md text-light-on-surface">
-                      Amaçlar &amp; Avrupa Katma Değeri
+                    <span className="text-body-sm text-light-on-surface-variant">
+                      {selectedTheme.desc}
                     </span>
-                    <textarea
-                      rows={3}
-                      value={draft.objectives}
-                      onChange={(e) => updateDraft({ objectives: e.target.value })}
-                      className="w-full px-gutter-md py-gutter-sm rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none resize-y"
-                    />
-                  </label>
-
-                  <div className="flex flex-col gap-gutter-xs">
-                    <span className="font-label text-label-md text-light-on-surface">
-                      İş Paketleri (WP1–WP3)
-                    </span>
-                    <div className="flex flex-col divide-y divide-light-outline-variant border border-light-outline-variant rounded-sm">
-                      {draft.workPackages.slice(0, 3).map((wp, idx) => (
-                        <div
-                          key={wp.id}
-                          className="grid grid-cols-1 sm:grid-cols-[64px_1fr_100px] gap-gutter-xs items-center px-gutter-sm py-gutter-xs"
-                        >
-                          <span className="font-mono text-mono-sm text-light-primary">
-                            {wp.code || `WP${idx + 1}`}
-                          </span>
-                          <input
-                            type="text"
-                            value={wp.title}
-                            onChange={(e) =>
-                              updateDraft({
-                                workPackages: draft.workPackages.map((w) =>
-                                  w.id === wp.id ? { ...w, title: e.target.value } : w
-                                ),
-                              })
-                            }
-                            className="w-full px-2 py-1 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface focus:border-light-primary outline-none"
-                          />
-                          <span className="font-mono text-mono-sm text-light-on-surface-variant sm:text-right">
-                            Ay {wp.startMonth}–{wp.endMonth} · {wp.leadCountryIso2}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
                   </div>
-
-                  <div className="pt-gutter-md border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
-                    <button
-                      type="button"
-                      onClick={() => setActivePhase("intro")}
-                      className="inline-flex items-center gap-1.5 px-gutter-md py-gutter-xs rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-label text-label-md"
-                    >
-                      <ArrowLeft className="w-4 h-4" />
-                      <span>{t.prev}: Giriş</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActivePhase("budget")}
-                      className="inline-flex items-center gap-1.5 px-gutter-lg py-gutter-xs rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-md"
-                    >
-                      <span>{t.next}: Detaylı Bütçeleme</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setThemeListOpen((v) => !v)}
+                    className="shrink-0 inline-flex items-center gap-1 px-gutter-sm py-1 rounded-sm border border-light-primary/40 bg-light-surface-container-lowest text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors duration-state-change"
+                  >
+                    <span>{t.changeTheme}</span>
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-              )}
 
-              {/* PHASE 3: Detaylı Bütçeleme (KA1 Birim Maliyet vs KA2 Götürü Hibe ayrımıyla) */}
-              {activePhase === "budget" && (
-                <div className="flex flex-col gap-gutter-md">
-                  <div className="flex flex-wrap items-start justify-between gap-gutter-sm pb-gutter-sm border-b border-light-outline-variant">
-                    <div className="flex flex-col gap-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="font-title text-title-lg text-light-on-surface">
-                          {isLumpSumAction
-                            ? "KA2 Sabit Götürü Hibe (Lump Sum) Planı"
-                            : "Ulusal Ajans Hibe Hesaplayıcı"}
-                        </h2>
-                        <button
-                          type="button"
-                          onClick={(e) =>
-                            openStepExample("budget_mobility", e.currentTarget)
-                          }
-                          aria-label="Bütçe ve hareketlilik örnek panelini aç"
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-light-primary/40 bg-light-surface-container-low hover:bg-light-primary hover:text-light-on-primary text-light-primary font-label text-label-sm transition-colors duration-state-change"
-                        >
-                          <Info className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Örnek</span>
-                        </button>
-                      </div>
-                      <Link
-                        href={`/gelistirme?mode=manual&step=${PHASE_TO_FORM_STEP.budget}`}
-                        className="text-label-sm text-light-primary hover:underline font-label"
-                      >
-                        10 Adımlı Resmî AB Formu Editöründe Aç →
-                      </Link>
-                    </div>
-                    <div className="flex flex-col items-end">
-                      <span className="font-label text-label-sm text-light-on-surface-variant">
-                        {isLumpSumAction ? `Götürü Hibe (${draft.actionCode})` : "Toplam Hibe"}
-                      </span>
-                      <span className="font-mono text-title-md text-light-primary font-bold tabular-nums">
-                        {effectiveBudgetEur.toLocaleString("tr-TR")} EUR
-                      </span>
-                    </div>
-                  </div>
-
-                  {isLumpSumAction ? (
-                    <div className="flex flex-col gap-gutter-sm">
-                      <div className="p-gutter-sm rounded-sm bg-light-surface-container-low border border-light-primary/40 text-body-sm text-light-on-surface">
-                        <strong>{draft.actionCode}</strong> eylem türünde hareketlilik birim maliyetleri yerine seçili{" "}
-                        <strong>Götürü Hibe (Lump Sum)</strong> ve İş Paketleri bütçe dağılımı esas alınır.
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-xs">
-                        {(activeRuleSpec.lumpSumTiersEur ?? [120000, 250000, 400000]).map(
-                          (tier) => {
-                            const selected = draft.selectedLumpSumEur === tier;
-                            return (
-                              <button
-                                key={tier}
-                                type="button"
-                                aria-pressed={selected}
-                                onClick={() => updateDraft({ selectedLumpSumEur: tier })}
-                                className={`p-gutter-sm rounded-sm border text-left flex items-center justify-between transition-colors ${
-                                  selected
-                                    ? "border-light-primary bg-light-surface-variant/40"
-                                    : "border-light-outline-variant bg-light-surface-container-lowest hover:bg-light-surface-container-low"
-                                }`}
-                              >
-                                <div className="flex flex-col">
-                                  <span className="font-mono text-mono-sm text-light-primary font-bold">
-                                    {tier.toLocaleString("tr-TR")} EUR
-                                  </span>
-                                  <span className="text-body-sm text-light-on-surface-variant">
-                                    Sabit Paket
-                                  </span>
-                                </div>
-                                {selected && (
-                                  <CheckCircle2 className="w-4 h-4 text-light-primary shrink-0" />
-                                )}
-                              </button>
-                            );
-                          }
-                        )}
-                      </div>
-
-                      <div className="p-gutter-sm rounded-sm bg-light-surface-container-low/60 border border-light-outline-variant flex flex-col gap-2">
-                        <span className="font-label text-label-md text-light-on-surface">
-                          İş Paketlerine Göre Hibe Dağılımı
-                        </span>
-                        <div className="flex flex-col divide-y divide-light-outline-variant">
-                          {draft.workPackages.map((wp) => {
-                            const wpEur = Math.round(
-                              (draft.selectedLumpSumEur * wp.allocatedSharePercent) / 100
-                            );
-                            return (
-                              <div
-                                key={wp.id}
-                                className="py-1.5 flex items-center justify-between gap-2 text-body-sm"
-                              >
-                                <span className="text-light-on-surface truncate">
-                                  <strong className="font-mono text-light-primary">{wp.code}</strong> · {wp.title}
-                                </span>
-                                <span className="font-mono text-mono-sm text-light-on-surface shrink-0">
-                                  %{wp.allocatedSharePercent} · {wpEur.toLocaleString("tr-TR")} EUR
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      {draft.actionCode === "KA122-SCH" && travelPax > 30 && (
-                        <div className="p-2.5 rounded-sm bg-amber-50 border border-amber-600/40 text-amber-950 text-body-sm">
-                          <strong>KA122-SCH Uyarısı:</strong> Kısa dönem okul hareketliliğinde toplam katılımcı üst sınırı genellikle 30 kişidir (Doğrulama Gerekli).
-                        </div>
-                      )}
-
-                      {/* 01 Seyahat */}
-                      <div className="p-gutter-sm rounded-sm bg-light-surface-container-low/60 border border-light-outline-variant flex flex-col gap-gutter-sm">
-                        <div className="flex items-center justify-between">
-                          <span className="font-label text-label-md text-light-on-surface">
-                            01 · Seyahat Maliyeti Hesaplama
-                          </span>
-                          <span className="font-mono text-mono-sm text-light-primary font-bold tabular-nums">
-                            {travelSubtotal.toLocaleString("tr-TR")} EUR
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-xs">
-                          <label className="flex flex-col gap-1">
-                            <span className="font-label text-label-sm text-light-on-surface-variant">
-                              Mesafe Bandı
-                            </span>
-                            <select
-                              value={distanceBand}
-                              onChange={(e) => {
-                                const val = Number(e.target.value);
-                                setDistanceBand(val);
-                                setTravelUnit(travelType === "green" ? Math.round(val * 1.13) : val);
-                              }}
-                              className="w-full px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface outline-none"
-                            >
-                              <option value={23}>10–99 km</option>
-                              <option value={180}>100–499 km</option>
-                              <option value={275}>500–1999 km</option>
-                              <option value={360}>2000–2999 km</option>
-                            </select>
-                          </label>
-                          <label className="flex flex-col gap-1">
-                            <span className="font-label text-label-sm text-light-on-surface-variant">
-                              Seyahat Türü
-                            </span>
-                            <select
-                              value={travelType}
-                              onChange={(e) => {
-                                const nextType = e.target.value as "green" | "standard";
-                                setTravelType(nextType);
-                                setTravelUnit(
-                                  nextType === "green" ? Math.round(distanceBand * 1.13) : distanceBand
-                                );
-                              }}
-                              className="w-full px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface outline-none"
-                            >
-                              <option value="green">Yeşil Seyahat</option>
-                              <option value="standard">Standart</option>
-                            </select>
-                          </label>
-                          <label className="flex flex-col gap-1">
-                            <span className="font-label text-label-sm text-light-on-surface-variant">
-                              Katılımcı
-                            </span>
-                            <input
-                              type="number"
-                              min={1}
-                              value={travelPax}
-                              onChange={(e) => setTravelPax(Math.max(1, Number(e.target.value)))}
-                              className="w-full px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface outline-none"
-                            />
-                          </label>
-                          <label className="flex flex-col gap-1">
-                            <span className="font-label text-label-sm text-light-on-surface-variant">
-                              Birim (EUR)
-                            </span>
-                            <input
-                              type="number"
-                              min={0}
-                              value={travelUnit}
-                              onChange={(e) => setTravelUnit(Math.max(0, Number(e.target.value)))}
-                              className="w-full px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface outline-none"
-                            />
-                          </label>
-                        </div>
-                      </div>
-
-                      {/* 02 Bireysel Destek */}
-                      <div className="p-gutter-sm rounded-sm bg-light-surface-container-low/60 border border-light-outline-variant flex flex-col gap-gutter-sm">
-                        <div className="flex items-center justify-between">
-                          <span className="font-label text-label-md text-light-on-surface">
-                            02 · Bireysel Destek Bütçelemesi
-                          </span>
-                          <span className="font-mono text-mono-sm text-light-secondary font-bold tabular-nums">
-                            {individualSubtotal.toLocaleString("tr-TR")} EUR
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-xs">
-                          <label className="flex flex-col gap-1">
-                            <span className="font-label text-label-sm text-light-on-surface-variant">
-                              Ülke Grubu
-                            </span>
-                            <select
-                              value={countryTier}
-                              onChange={(e) => setCountryTier(Number(e.target.value))}
-                              className="w-full px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface outline-none"
-                            >
-                              <option value={74}>Grup 1 (DK, FI, SE)</option>
-                              <option value={67}>Grup 2 (IT, ES, FR, DE)</option>
-                              <option value={60}>Grup 3 (PL, TR, RO)</option>
-                            </select>
-                          </label>
-                          <label className="flex flex-col gap-1">
-                            <span className="font-label text-label-sm text-light-on-surface-variant">
-                              Rol
-                            </span>
-                            <select
-                              value={indRole}
-                              onChange={(e) => setIndRole(e.target.value as "student" | "staff")}
-                              className="w-full px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface outline-none"
-                            >
-                              <option value="student">Öğrenci</option>
-                              <option value="staff">Personel</option>
-                            </select>
-                          </label>
-                          <label className="flex flex-col gap-1">
-                            <span className="font-label text-label-sm text-light-on-surface-variant">
-                              Gün
-                            </span>
-                            <input
-                              type="number"
-                              min={2}
-                              value={indDays}
-                              onChange={(e) => setIndDays(Math.max(1, Number(e.target.value)))}
-                              className="w-full px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface outline-none"
-                            />
-                          </label>
-                          <label className="flex flex-col gap-1">
-                            <span className="font-label text-label-sm text-light-on-surface-variant">
-                              Kişi
-                            </span>
-                            <input
-                              type="number"
-                              min={1}
-                              value={indPax}
-                              onChange={(e) => setIndPax(Math.max(1, Number(e.target.value)))}
-                              className="w-full px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface outline-none"
-                            />
-                          </label>
-                        </div>
-                      </div>
-
-                      {/* 03 Dil & 04 Kurumsal Yönetim */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
-                        <div className="p-gutter-sm rounded-sm bg-light-surface-container-low/60 border border-light-outline-variant flex flex-col gap-gutter-sm">
-                          <div className="flex items-center justify-between">
-                            <span className="font-label text-label-md text-light-on-surface">
-                              03 · Dil Desteği
-                            </span>
-                            <span className="font-mono text-mono-sm text-light-tertiary font-bold tabular-nums">
-                              {linguisticSubtotal.toLocaleString("tr-TR")} EUR
-                            </span>
-                          </div>
-                          <label className="flex flex-col gap-1">
-                            <span className="font-label text-label-sm text-light-on-surface-variant">
-                              Tür
-                            </span>
-                            <select
-                              value={langType}
-                              onChange={(e) => setLangType(Number(e.target.value))}
-                              className="w-full px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface outline-none"
-                            >
-                              <option value={150}>Özel Dil Desteği (150 EUR)</option>
-                              <option value={0}>OLS Çevrimiçi (Ücretsiz)</option>
-                            </select>
-                          </label>
-                          <label className="flex flex-col gap-1">
-                            <span className="font-label text-label-sm text-light-on-surface-variant">
-                              Destek Alan Kişi
-                            </span>
-                            <input
-                              type="number"
-                              min={0}
-                              value={langPax}
-                              onChange={(e) => setLangPax(Math.max(0, Number(e.target.value)))}
-                              className="w-full px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface outline-none"
-                            />
-                          </label>
-                        </div>
-
-                        <div className="p-gutter-sm rounded-sm bg-light-surface-container-low/60 border border-light-outline-variant flex flex-col gap-gutter-sm">
-                          <div className="flex items-center justify-between">
-                            <span className="font-label text-label-md text-light-on-surface">
-                              04 · Kurumsal Yönetim
-                            </span>
-                            <span className="font-mono text-mono-sm text-light-primary font-bold tabular-nums">
-                              {orgSubtotal.toLocaleString("tr-TR")} EUR
-                            </span>
-                          </div>
-                          <div className="grid grid-cols-2 gap-gutter-xs">
-                            <label className="flex flex-col gap-1">
-                              <span className="font-label text-label-sm text-light-on-surface-variant">
-                                Katılımcı (100€)
-                              </span>
-                              <input
-                                type="number"
-                                min={1}
-                                value={orgPax}
-                                onChange={(e) => setOrgPax(Math.max(0, Number(e.target.value)))}
-                                className="w-full px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface outline-none"
-                              />
-                            </label>
-                            <label className="flex flex-col gap-1">
-                              <span className="font-label text-label-sm text-light-on-surface-variant">
-                                Hazırlık (575€)
-                              </span>
-                              <input
-                                type="number"
-                                min={0}
-                                value={prepVisits}
-                                onChange={(e) => setPrepVisits(Math.max(0, Number(e.target.value)))}
-                                className="w-full px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface outline-none"
-                              />
-                            </label>
-                            <label className="flex flex-col gap-1 col-span-2">
-                              <span className="font-label text-label-sm text-light-on-surface-variant">
-                                Kapsayıcılık (100€)
-                              </span>
-                              <input
-                                type="number"
-                                min={0}
-                                value={inclusionPax}
-                                onChange={(e) => setInclusionPax(Math.max(0, Number(e.target.value)))}
-                                className="w-full px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface outline-none"
-                              />
-                            </label>
-                          </div>
-                        </div>
-                      </div>
-                    </>
-                  )}
-
-                  <div className="pt-gutter-md border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
-                    <button
-                      type="button"
-                      onClick={() => setActivePhase("summary")}
-                      className="inline-flex items-center gap-1.5 px-gutter-md py-gutter-xs rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-label text-label-md"
-                    >
-                      <ArrowLeft className="w-4 h-4" />
-                      <span>{t.prev}: Proje Özeti</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActivePhase("partners")}
-                      className="inline-flex items-center gap-1.5 px-gutter-lg py-gutter-xs rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-md"
-                    >
-                      <span>{t.next}: Ortaklıklar</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* PHASE 4: Ortaklıklar */}
-              {activePhase === "partners" && (
-                <div className="flex flex-col gap-gutter-lg">
-                  <div className="flex flex-wrap items-center justify-between gap-gutter-xs pb-gutter-sm border-b border-light-outline-variant">
-                    <div className="flex flex-col gap-0.5">
-                      <h2 className="font-title text-title-lg text-light-on-surface">
-                        Ortak Kurumlar &amp; Rol Yönetimi
-                      </h2>
-                      <Link
-                        href={`/gelistirme?mode=manual&step=${PHASE_TO_FORM_STEP.partners}`}
-                        className="text-label-sm text-light-primary hover:underline font-label"
-                      >
-                        10 Adımlı Resmî AB Formu Editöründe Aç →
-                      </Link>
-                    </div>
-                    <div className="flex items-center gap-gutter-xs">
-                      <button
-                        type="button"
-                        onClick={(e) =>
-                          openStepExample("partnership_tasks", e.currentTarget)
-                        }
-                        aria-label="Ortaklık ve görev dağılımı örnek panelini aç"
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-light-primary/40 bg-light-surface-container-low hover:bg-light-primary hover:text-light-on-primary text-light-primary font-label text-label-sm transition-colors duration-state-change"
-                      >
-                        <Info className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Örnek</span>
-                      </button>
-                      <span className="font-mono text-mono-sm px-2 py-0.5 rounded-sm bg-light-tertiary/10 text-light-tertiary">
-                        {draft.partners.length} Kurum · OID Doğrulu
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-xs">
-                    {draft.partners.map((p) => (
-                      <Link
-                        key={p.id}
-                        href="/ortaklar"
-                        className="p-gutter-sm rounded-sm border border-light-outline-variant bg-light-surface-container-low hover:border-light-primary flex flex-col gap-0.5"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-label text-label-md text-light-on-surface truncate">
-                            {p.orgName}
-                          </span>
-                          <span className="font-mono text-mono-sm text-light-primary shrink-0">
-                            {p.countryIso2}
-                          </span>
-                        </div>
-                        <span className="text-body-sm text-light-on-surface-variant">
-                          {p.city} · OID: {p.oid}
-                        </span>
-                      </Link>
-                    ))}
-                  </div>
-
-                  <div className="flex flex-col gap-gutter-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="font-label text-label-md text-light-on-surface">
-                        Ekip Yetki &amp; Rol Yönetimi
-                      </span>
-                      <span className="font-mono text-mono-sm text-light-primary">Eşitlendi</span>
-                    </div>
-                    <div className="flex flex-col divide-y divide-light-outline-variant bg-light-surface-container-lowest border border-light-outline-variant rounded-sm">
-                      <div className="flex items-center justify-between px-gutter-sm py-gutter-xs">
-                        <span className="text-body-sm text-light-on-surface">
-                          {profile.coordinatorName} ({profile.countryIso2})
-                        </span>
-                        <span className="font-mono text-mono-sm text-light-primary">
-                          {t.coordinator}
-                        </span>
-                      </div>
-                      {Object.entries(teamRoles).map(([member, role]) => (
-                        <div
-                          key={member}
-                          className="flex items-center justify-between px-gutter-sm py-gutter-xs gap-2"
-                        >
-                          <span className="text-body-sm text-light-on-surface">{member}</span>
-                          <select
-                            value={role}
-                            onChange={(e) =>
-                              setTeamRoles((prev) => ({ ...prev, [member]: e.target.value }))
-                            }
-                            className="px-2 py-1 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface outline-none"
-                          >
-                            <option>Düzenleyen</option>
-                            <option>Yorumcu</option>
-                            <option>İzleyici</option>
-                          </select>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="pt-gutter-md border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
-                    <button
-                      type="button"
-                      onClick={() => setActivePhase("budget")}
-                      className="inline-flex items-center gap-1.5 px-gutter-md py-gutter-xs rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-label text-label-md"
-                    >
-                      <ArrowLeft className="w-4 h-4" />
-                      <span>{t.prev}: Bütçeleme</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActivePhase("consolidate")}
-                      className="inline-flex items-center gap-1.5 px-gutter-lg py-gutter-xs rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-md"
-                    >
-                      <span>{t.next}: Birleştir &amp; Onayla</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* PHASE 5: Birleştir & Onayla */}
-              {activePhase === "consolidate" && (
-                <div className="flex flex-col gap-gutter-md">
-                  <div className="flex flex-wrap items-start justify-between gap-gutter-sm pb-gutter-sm border-b border-light-outline-variant">
-                    <div className="flex flex-col gap-0.5">
-                      <h2 className="font-title text-title-lg text-light-on-surface">
-                        Birleştirilmiş Resmi Proje Belgesi
-                      </h2>
-                      <Link
-                        href={`/gelistirme?mode=manual&step=${PHASE_TO_FORM_STEP.consolidate}`}
-                        className="text-label-sm text-light-primary hover:underline font-label"
-                      >
-                        10 Adımlı Resmî AB Formu Editöründe Aç →
-                      </Link>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-gutter-xs">
-                      <button
-                        type="button"
-                        onClick={(e) =>
-                          openStepExample("checklist_consolidation", e.currentTarget)
-                        }
-                        aria-label="Kontrol ve başvuruya hazırlık örnek panelini aç"
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-light-primary/40 bg-light-surface-container-low hover:bg-light-primary hover:text-light-on-primary text-light-primary font-label text-label-sm transition-colors duration-state-change"
-                      >
-                        <Info className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Örnek</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowEnglishCopy((v) => !v)}
-                        className="inline-flex items-center gap-1.5 px-gutter-sm py-1.5 rounded-sm bg-light-secondary-container text-light-on-secondary-container border border-light-secondary/40 hover:bg-light-secondary hover:text-light-on-secondary font-label text-label-sm transition-colors"
-                      >
-                        <Languages className="w-4 h-4" />
-                        <span>Otomatik İngilizce Kopya (EN)</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="p-gutter-md rounded-sm bg-light-surface-container-low border border-light-primary-container flex flex-col gap-gutter-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-gutter-xs border-b border-light-outline-variant">
-                      <span className="font-title text-title-md text-light-on-surface">
-                        {draft.title}
-                      </span>
-                      <span className="font-mono text-mono-sm text-light-primary">
-                        {draft.actionCode} · {draft.callYear} · {effectiveBudgetEur.toLocaleString("tr-TR")} EUR
-                      </span>
-                    </div>
-                    <p className="text-body-sm text-light-on-surface-variant">{draft.summary}</p>
-                  </div>
-
-                  {showEnglishCopy && (
-                    <div className="p-gutter-md rounded-sm bg-light-surface-container-lowest border-2 border-light-secondary flex flex-col gap-gutter-sm">
-                      <div className="flex flex-wrap items-center justify-between gap-2 pb-gutter-xs border-b border-light-outline-variant">
-                        <span className="font-title text-title-md text-light-on-surface">
-                          {draft.titleEn || draft.title}
-                        </span>
-                        <span className="font-mono text-mono-sm px-2 py-0.5 rounded-sm bg-light-secondary-container text-light-on-secondary-container">
-                          EN COPY · {draft.actionCode} · {effectiveBudgetEur.toLocaleString("en-US")} EUR
-                        </span>
-                      </div>
-                      <p className="text-body-sm text-light-on-surface-variant">
-                        {draft.summaryEn ||
-                          `European partner schools collaboration project aligned with ${draft.callYear} Erasmus+ programme priorities.`}
-                      </p>
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-xs">
-                    {(
-                      [
-                        "PDF · Resmi Başvuru Formu",
-                        "DOCX · Ulusal Ajans Taslağı",
-                        "XML · AB Portal Şeması",
-                      ] as const
-                    ).map((fmt) => {
-                      const active = exportFormat === fmt;
+                {themeListOpen && (
+                  <div className="flex flex-col gap-gutter-xs pl-gutter-sm border-l-2 border-light-primary">
+                    {THEMES_BY_YEAR[themeYear].map((th) => {
+                      const isSelected = selectedTheme.id === th.id;
                       return (
                         <button
-                          key={fmt}
+                          key={th.id}
                           type="button"
-                          onClick={() => setExportFormat(fmt)}
-                          className={`p-gutter-sm rounded-sm border text-left flex items-center justify-between ${
-                            active
+                          onClick={() => {
+                            setSelectedTheme(th);
+                            updateDraft({ priorityTheme: th.title });
+                            setThemeListOpen(false);
+                          }}
+                          className={`text-left p-gutter-sm rounded-sm border flex flex-col gap-0.5 ${
+                            isSelected
                               ? "border-light-primary bg-light-surface-variant/40"
                               : "border-light-outline-variant bg-light-surface-container-lowest hover:bg-light-surface-container-low"
                           }`}
                         >
-                          <span className="font-mono text-mono-sm text-light-on-surface">{fmt}</span>
-                          {active && <CheckCircle2 className="w-4 h-4 text-light-primary shrink-0" />}
+                          <div className="flex items-center justify-between w-full">
+                            <span
+                              className={`font-label text-label-md ${
+                                isSelected
+                                  ? "text-light-primary"
+                                  : "text-light-on-surface"
+                              }`}
+                            >
+                              {th.title}
+                            </span>
+                            {isSelected && (
+                              <CheckCircle2 className="w-4 h-4 text-light-primary" />
+                            )}
+                          </div>
+                          <span className="text-body-sm text-light-on-surface-variant">
+                            {th.desc}
+                          </span>
                         </button>
                       );
                     })}
                   </div>
+                )}
+              </div>
 
-                  {actionNote && (
-                    <div className="p-2.5 rounded-sm bg-light-surface-container text-light-primary text-body-sm font-label">
-                      {actionNote}
-                    </div>
-                  )}
-
-                  <div className="pt-gutter-md border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
-                    <button
-                      type="button"
-                      onClick={() => setActivePhase("partners")}
-                      className="inline-flex items-center gap-1.5 px-gutter-md py-gutter-xs rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-label text-label-md"
-                    >
-                      <ArrowLeft className="w-4 h-4" />
-                      <span>{t.prev}: Ortaklıklar</span>
-                    </button>
-                    <div className="flex flex-wrap items-center gap-gutter-sm">
-                      <button
-                        type="button"
-                        onClick={handleExportDraft}
-                        className="inline-flex items-center gap-1.5 px-gutter-md py-gutter-xs rounded-sm border border-light-primary text-light-primary bg-light-surface-container-lowest hover:bg-light-primary hover:text-light-on-primary font-label text-label-md"
-                      >
-                        <Share2 className="w-4 h-4" />
-                        <span>Taslağı Dışa Aktar</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          saveVersionSnapshot("Başvuru taslağı kesinleştirildi");
-                          setActionNote("Başvuru taslağı kaydedildi.");
-                        }}
-                        className="inline-flex items-center gap-1.5 px-gutter-lg py-gutter-xs rounded-sm border border-light-primary bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-md"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>Başvuruyu Kesinleştir</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
+              {/* Ayrı Düzenleme Sayfasına (/gelistirme) Yönlendirme */}
+              <div className="pt-gutter-md border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-2">
+                <span className="text-body-sm text-light-on-surface-variant">
+                  {t.manualEditorHint}
+                </span>
+                <Link
+                  href="/gelistirme?mode=manual&step=call_context"
+                  className="inline-flex items-center gap-2 px-gutter-lg py-2 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-container hover:text-light-on-primary-container font-label text-label-md transition-colors duration-state-change shrink-0"
+                >
+                  <span>{t.goToManualEditorBtn}</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </Link>
+              </div>
             </article>
 
             {/* Katılımcılar Bölümü */}
             <section
               id="participants-addition-section"
-              aria-label="Katılımcılar"
+              aria-label={t.participantsTitle}
               className="bg-light-surface-container-lowest border border-light-primary-container rounded-sm p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-gutter-xs">
                 <div className="flex items-center gap-gutter-xs">
-                  <UserPlus className="w-5 h-5 text-light-primary" aria-hidden="true" />
+                  <UserPlus
+                    className="w-5 h-5 text-light-primary"
+                    aria-hidden="true"
+                  />
                   <h2 className="font-title text-title-md text-light-on-surface">
-                    Katılımcılar
+                    {t.participantsTitle}
                   </h2>
                   <span className="font-mono text-mono-sm px-2 py-0.5 rounded-sm bg-light-primary/10 text-light-primary tabular-nums">
                     {participants.length}
                   </span>
+                  <InfoCircleButton
+                    label={t.participantsTitle}
+                    onClick={(el) => openStepExample("studio_participants", el)}
+                  />
                 </div>
 
                 <button
@@ -1819,7 +1405,7 @@ export default function ProjectStudioPage() {
                   onClick={() => setParticipantListOpen((v) => !v)}
                   className="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-sm border border-light-outline-variant bg-light-surface-container-low hover:border-light-primary text-light-on-surface font-label text-label-sm transition-colors duration-state-change"
                 >
-                  <span>Listeyi Gör</span>
+                  <span>{t.viewList}</span>
                   <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </div>
@@ -1861,7 +1447,7 @@ export default function ProjectStudioPage() {
                       handleAddParticipant();
                     }
                   }}
-                  placeholder="Katılımcı adı ve ülke (örn: Anna Nowak - PL)"
+                  placeholder={t.participantPlaceholder}
                   className="w-full px-gutter-sm py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
                 />
                 <select
@@ -1869,13 +1455,32 @@ export default function ProjectStudioPage() {
                   onChange={(e) => setNewParticipantCountry(e.target.value)}
                   className="w-full px-2 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface outline-none"
                 >
-                  {["TR", "IT", "ES", "DE", "FR", "PL", "FI", "NL", "PT", "EL", "SE", "AT", "BE", "CZ", "HU", "RO", "BG", "HR", "DK", "IE"].map(
-                    (c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    )
-                  )}
+                  {[
+                    "TR",
+                    "IT",
+                    "ES",
+                    "DE",
+                    "FR",
+                    "PL",
+                    "FI",
+                    "NL",
+                    "PT",
+                    "EL",
+                    "SE",
+                    "AT",
+                    "BE",
+                    "CZ",
+                    "HU",
+                    "RO",
+                    "BG",
+                    "HR",
+                    "DK",
+                    "IE",
+                  ].map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
                 </select>
                 <select
                   value={newParticipantRole}
@@ -1884,20 +1489,21 @@ export default function ProjectStudioPage() {
                 >
                   <option value="Teacher / Öğretmen">Teacher / Öğretmen</option>
                   <option value="Student / Öğrenci">Student / Öğrenci</option>
-                  <option value="Coordinator / Koordinatör">Coordinator / Koordinatör</option>
+                  <option value="Coordinator / Koordinatör">
+                    Coordinator / Koordinatör
+                  </option>
                   <option value="Expert / Uzman">Expert / Uzman</option>
                 </select>
                 <button
                   type="button"
-                  onClick={handleAddParticipant}
+                  onClick={() => handleAddParticipant()}
                   className="inline-flex items-center justify-center gap-1 px-gutter-md py-1.5 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-container hover:text-light-on-primary-container font-label text-label-sm whitespace-nowrap transition-colors duration-state-change"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
-                  <span>Ekle</span>
+                  <span>{t.add}</span>
                 </button>
               </div>
 
-              {/* Katılımcı Yönetim Listesi */}
               {participantListOpen && (
                 <div className="flex flex-col border border-light-outline-variant rounded-sm bg-light-surface-container-low/50 divide-y divide-light-outline-variant">
                   {participants.map((pt) => (
@@ -1921,21 +1527,32 @@ export default function ProjectStudioPage() {
               )}
             </section>
 
-            {/* Konuyu Ben Belirleyeceğim (code.html ile birebir) */}
+            {/* Konuyu Ben Belirleyeceğim */}
             <section
               id="custom-topic-section"
-              aria-label="Konuyu Ben Belirleyeceğim"
+              aria-label={t.customTopicTitle}
               className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-gutter-md flex flex-col gap-gutter-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
                 <div className="flex items-center gap-gutter-xs">
-                  <Edit3 className="w-5 h-5 text-light-primary" aria-hidden="true" />
+                  <Edit3
+                    className="w-5 h-5 text-light-primary"
+                    aria-hidden="true"
+                  />
                   <div className="flex flex-col">
-                    <h2 className="font-title text-title-md text-light-on-surface">
-                      Konuyu Ben Belirleyeceğim
-                    </h2>
+                    <div className="flex items-center gap-2">
+                      <h2 className="font-title text-title-md text-light-on-surface">
+                        {t.customTopicTitle}
+                      </h2>
+                      <InfoCircleButton
+                        label={t.customTopicTitle}
+                        onClick={(el) =>
+                          openStepExample("studio_custom_topic", el)
+                        }
+                      />
+                    </div>
                     <span className="text-body-sm text-light-on-surface-variant">
-                      Seçilmezse bu alan pasif kalır ve konuyu yapay zeka belirler.
+                      {t.customTopicDesc}
                     </span>
                   </div>
                 </div>
@@ -1959,7 +1576,9 @@ export default function ProjectStudioPage() {
                       <span className="w-4 h-4 rounded-full bg-light-surface-container-lowest shadow-sm" />
                     </span>
                     <span className="font-label text-label-sm text-light-on-surface whitespace-nowrap">
-                      {useMyIdeaEnabled ? "Kendi Fikrim Aktif" : "Yapay Zeka Üretecek"}
+                      {useMyIdeaEnabled
+                        ? t.customTopicActive
+                        : t.customTopicAiMode}
                     </span>
                   </button>
                 </div>
@@ -1970,7 +1589,7 @@ export default function ProjectStudioPage() {
                   htmlFor="custom-project-idea"
                   className="font-label text-label-sm text-light-on-surface-variant"
                 >
-                  Özel Proje Konusu &amp; Fikrim
+                  {t.customTopicFieldLabel}
                 </label>
                 <textarea
                   ref={customIdeaRef}
@@ -1979,7 +1598,7 @@ export default function ProjectStudioPage() {
                   disabled={!useMyIdeaEnabled}
                   value={customProjectIdea}
                   onChange={(e) => setCustomProjectIdea(e.target.value)}
-                  placeholder="Konuyu kendiniz belirlemek için yukarıdaki 'Konuyu Ben Belirleyeceğim' anahtarını açın..."
+                  placeholder={t.customTopicPlaceholder}
                   className={`w-full px-gutter-sm py-gutter-xs rounded-sm border border-light-outline-variant text-body-md text-light-on-surface placeholder:text-light-on-surface-variant/70 focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none transition-all duration-state-change ${
                     useMyIdeaEnabled
                       ? "bg-light-surface-container-lowest"
@@ -1998,7 +1617,7 @@ export default function ProjectStudioPage() {
               </div>
             )}
 
-            {/* Alt Birincil CTA: Yapay Zeka ile Taslak Oluştur */}
+            {/* Alt Birincil CTA: Yapay Zeka ile Tam Proje Oluştur */}
             <div className="pt-gutter-sm flex justify-center">
               <button
                 type="button"
@@ -2009,7 +1628,9 @@ export default function ProjectStudioPage() {
               >
                 <Sparkles className="w-6 h-6" aria-hidden="true" />
                 <span>
-                  {aiGenerating ? "Taslak Hazırlanıyor..." : "Yapay Zeka ile Taslak Oluştur"}
+                  {aiGenerating
+                    ? t.generatingFullProjectBtn
+                    : t.generateWithAiBtn}
                 </span>
               </button>
             </div>
@@ -2019,10 +1640,13 @@ export default function ProjectStudioPage() {
         {/* SAĞ SÜTUN: Arkadaşlarım, Proje Gruplarım, Başvuru Takvimi */}
         <aside className="hidden lg:flex flex-col bg-light-surface-container-low border-l border-light-outline-variant p-gutter-md gap-gutter-lg">
           {/* Arkadaşlarım */}
-          <section id="arkadaslarim-section" className="flex flex-col gap-gutter-sm">
+          <section
+            id="arkadaslarim-section"
+            className="flex flex-col gap-gutter-sm"
+          >
             <div className="flex items-center justify-between">
               <span className="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-                ARKADAŞLARIM
+                {t.myFriends}
               </span>
               <span className="font-mono text-mono-sm text-light-primary tabular-nums">
                 {WELCOME_FRIENDS.length}
@@ -2032,32 +1656,41 @@ export default function ProjectStudioPage() {
             <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-gutter-sm flex flex-col gap-gutter-sm">
               <ul className="flex flex-col gap-gutter-xs">
                 {WELCOME_FRIENDS.slice(0, 3).map((col) => (
-                  <li
-                    key={col.id}
-                    className="flex items-center justify-between gap-2 p-1.5 rounded-sm bg-light-surface-container-low/60 border border-light-outline-variant/70"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`w-7 h-7 rounded-full ${col.badgeClass} flex items-center justify-center font-label text-label-sm shrink-0`}
-                      >
-                        {col.initials}
-                      </span>
-                      <div className="flex flex-col min-w-0">
-                        <span className="font-label text-label-sm text-light-on-surface truncate">
-                          {col.name} ({col.countryIso2})
-                        </span>
-                        <span className="text-body-sm text-light-on-surface-variant truncate">
-                          {col.institution}
-                        </span>
-                      </div>
-                    </div>
-                    <span
-                      className={`font-mono text-mono-sm shrink-0 ${
-                        col.online ? "text-light-primary" : "text-light-on-surface-variant"
-                      }`}
+                  <li key={col.id}>
+                    <button
+                      type="button"
+                      onClick={() => setActiveModal("friends")}
+                      className="w-full text-left flex items-center justify-between gap-2 p-1.5 rounded-sm bg-light-surface-container-low/60 border border-light-outline-variant/70 hover:border-light-primary transition-colors"
                     >
-                      {col.statusLabel}
-                    </span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`w-7 h-7 rounded-full ${col.badgeClass} flex items-center justify-center font-label text-label-sm shrink-0`}
+                        >
+                          {col.initials}
+                        </span>
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-label text-label-sm text-light-on-surface truncate">
+                            {col.name} ({col.countryIso2})
+                          </span>
+                          <span className="text-body-sm text-light-on-surface-variant truncate">
+                            {col.institution}
+                          </span>
+                        </div>
+                      </div>
+                      <span
+                        className={`font-mono text-mono-sm shrink-0 ${
+                          col.online
+                            ? "text-light-primary"
+                            : "text-light-on-surface-variant"
+                        }`}
+                      >
+                        {col.online
+                          ? t.statusOnline
+                          : col.statusLabel === "Hazır"
+                          ? t.statusReady
+                          : t.statusOffline}
+                      </span>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -2081,7 +1714,7 @@ export default function ProjectStudioPage() {
           >
             <div className="flex items-center justify-between">
               <span className="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-                PROJE GRUPLARIM
+                {t.myProjectGroups}
               </span>
               <span className="font-mono text-mono-sm text-light-secondary tabular-nums">
                 {WELCOME_PROJECT_GROUPS.length}
@@ -2091,23 +1724,30 @@ export default function ProjectStudioPage() {
             <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-gutter-sm flex flex-col gap-gutter-sm">
               <ul className="flex flex-col gap-gutter-xs">
                 {WELCOME_PROJECT_GROUPS.slice(0, 3).map((grp) => (
-                  <li
-                    key={grp.title}
-                    className={`p-2 rounded-sm bg-light-surface-container-low/60 border flex flex-col gap-0.5 ${
-                      grp.highlight ? "border-light-primary/40" : "border-light-outline-variant/70"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-label text-label-sm text-light-on-surface truncate">
-                        {grp.title}
+                  <li key={grp.title}>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenGroupInEditor(grp)}
+                      className={`w-full text-left p-2 rounded-sm bg-light-surface-container-low/60 border hover:border-light-primary flex flex-col gap-0.5 transition-colors ${
+                        grp.highlight
+                          ? "border-light-primary/40"
+                          : "border-light-outline-variant/70"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1 w-full">
+                        <span className="font-label text-label-sm text-light-on-surface truncate">
+                          {grp.title}
+                        </span>
+                        <span
+                          className={`font-mono text-mono-sm shrink-0 ${grp.codeColor}`}
+                        >
+                          {grp.shortCode}
+                        </span>
+                      </div>
+                      <span className="text-body-sm text-light-on-surface-variant">
+                        {grp.summaryLine}
                       </span>
-                      <span className={`font-mono text-mono-sm shrink-0 ${grp.codeColor}`}>
-                        {grp.shortCode}
-                      </span>
-                    </div>
-                    <span className="text-body-sm text-light-on-surface-variant">
-                      {grp.summaryLine}
-                    </span>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -2130,7 +1770,7 @@ export default function ProjectStudioPage() {
                   <circle cx="6.5" cy="16.5" r="2.6" />
                   <circle cx="17.5" cy="16.5" r="2.6" />
                 </svg>
-                <span>Tüm Gruplarım</span>
+                <span>{t.allMyGroups}</span>
               </button>
             </div>
           </section>
@@ -2144,13 +1784,16 @@ export default function ProjectStudioPage() {
               <span className="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">
                 {t.applicationCalendar}
               </span>
-              <Calendar className="w-4 h-4 text-light-primary" aria-hidden="true" />
+              <Calendar
+                className="w-4 h-4 text-light-primary"
+                aria-hidden="true"
+              />
             </div>
 
             <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-gutter-sm flex flex-col gap-gutter-xs">
               <div className="flex items-center justify-between pb-gutter-xs border-b border-light-outline-variant">
                 <span className="font-label text-label-md text-light-on-surface">
-                  {calendarMonth === "feb" ? "Şubat 2027" : "Mayıs 2027"}
+                  {calendarMonth === "feb" ? t.calendarMonthFeb : t.calendarMonthMay}
                 </span>
                 <div className="inline-flex items-center gap-1">
                   <button
@@ -2162,7 +1805,7 @@ export default function ProjectStudioPage() {
                         : "text-light-on-surface-variant hover:text-light-on-surface"
                     }`}
                   >
-                    Şub
+                    {t.calendarShortFeb}
                   </button>
                   <button
                     type="button"
@@ -2173,19 +1816,19 @@ export default function ProjectStudioPage() {
                         : "text-light-on-surface-variant hover:text-light-on-surface"
                     }`}
                   >
-                    May
+                    {t.calendarShortMay}
                   </button>
                 </div>
               </div>
 
               <div className="grid grid-cols-7 text-center text-label-sm font-label text-light-on-surface-variant pt-0.5">
-                <span>Pt</span>
-                <span>Sa</span>
-                <span>Ça</span>
-                <span>Pe</span>
-                <span>Cu</span>
-                <span>Ct</span>
-                <span>Pz</span>
+                <span>{t.weekdayMon}</span>
+                <span>{t.weekdayTue}</span>
+                <span>{t.weekdayWed}</span>
+                <span>{t.weekdayThu}</span>
+                <span>{t.weekdayFri}</span>
+                <span>{t.weekdaySat}</span>
+                <span>{t.weekdaySun}</span>
               </div>
 
               {calendarMonth === "feb" ? (
@@ -2208,7 +1851,10 @@ export default function ProjectStudioPage() {
               ) : (
                 <div className="grid grid-cols-7 gap-y-1 text-center font-mono text-mono-sm tabular-nums">
                   {[26, 27, 28, 29, 30].map((d) => (
-                    <span key={`p-${d}`} className="py-1 text-light-on-surface-variant/35">
+                    <span
+                      key={`p-${d}`}
+                      className="py-1 text-light-on-surface-variant/35"
+                    >
                       {d}
                     </span>
                   ))}
@@ -2242,12 +1888,11 @@ export default function ProjectStudioPage() {
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <span className="w-2 h-2 rounded-sm bg-light-tertiary" />
-                  Değerlendirme
+                  {t.calendarEvaluation}
                 </span>
               </div>
             </div>
 
-            {/* Bölge Filtresi */}
             <div className="grid grid-cols-3 gap-1 p-0.5 rounded-sm bg-light-surface-container border border-light-outline-variant">
               {(
                 [
@@ -2278,13 +1923,19 @@ export default function ProjectStudioPage() {
                   className={`bg-light-surface-container-lowest border-l-4 ${d.border} border border-light-outline-variant rounded-sm p-gutter-sm flex flex-col gap-0.5`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className={`font-mono text-mono-sm ${d.tagColor}`}>{d.tag}</span>
+                    <span className={`font-mono text-mono-sm ${d.tagColor}`}>
+                      {d.tag}
+                    </span>
                     <span className="font-mono text-mono-sm text-light-on-surface-variant">
                       {d.time}
                     </span>
                   </div>
-                  <span className="font-label text-label-md text-light-on-surface">{d.date}</span>
-                  <span className="text-body-sm text-light-on-surface-variant">{d.detail}</span>
+                  <span className="font-label text-label-md text-light-on-surface">
+                    {d.date}
+                  </span>
+                  <span className="text-body-sm text-light-on-surface-variant">
+                    {d.detail}
+                  </span>
                 </article>
               ))}
             </div>
@@ -2292,120 +1943,377 @@ export default function ProjectStudioPage() {
         </aside>
       </div>
 
-      {/* Ara Taslak İnceleme Modalı (#draft-review-modal — code.html ile birebir) */}
-      {reviewModalOpen && aiPreviewMeta && (
+      {/* YAPAY ZEKA TAM PROJE ÖNİZLEME ARA PANELİ (#draft-review-modal) */}
+      {reviewModalOpen && generatedFullProject && previewDraft && (
         <div
           id="draft-review-modal"
           role="dialog"
           aria-modal="true"
           aria-labelledby="modal-draft-title"
-          className="fixed inset-0 z-50 bg-light-inverse-surface/60 backdrop-blur-sm flex items-center justify-center p-gutter-md"
+          className="fixed inset-0 z-40 bg-light-inverse-surface/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
         >
-          <article className="w-full max-w-[600px] bg-light-surface-container-lowest border-2 border-light-primary rounded-sm p-gutter-lg sm:p-gutter-xl flex flex-col gap-gutter-md shadow-2xl">
-            <div className="flex items-start justify-between gap-gutter-sm pb-gutter-sm border-b border-light-outline-variant">
-              <div className="flex items-center gap-gutter-sm min-w-0">
-                <div className="w-9 h-9 rounded-sm bg-light-primary/10 text-light-primary flex items-center justify-center shrink-0">
+          <article className="w-full max-w-[920px] max-h-[90vh] bg-light-surface-container-lowest border-2 border-light-primary rounded-sm flex flex-col shadow-2xl overflow-hidden">
+            {/* Üst Başlık */}
+            <header className="px-4 sm:px-6 py-4 bg-light-surface-container-low border-b border-light-outline-variant flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-sm bg-light-primary text-light-on-primary flex items-center justify-center shrink-0 mt-0.5">
                   <FileCheck2 className="w-5 h-5" aria-hidden="true" />
                 </div>
-                <div className="flex flex-col min-w-0">
-                  <span className="font-mono text-mono-sm text-light-secondary">
-                    ARA TASLAK İNCELEME · {aiPreviewMeta.source}
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <span className="font-mono text-[11px] text-light-secondary font-bold uppercase">
+                    YAPAY ZEKA TAM PROJE ARA PANELİ · TÜM 10 RESMÎ AB FORMU ADIMI ÜRETİLDİ ({generatedFullProject.modeLabel})
                   </span>
                   <h2
                     id="modal-draft-title"
-                    className="font-headline text-title-lg text-light-on-surface truncate"
+                    className="font-headline text-title-lg text-light-on-surface"
                   >
-                    Taslak Hazır: {aiPreviewMeta.title}
+                    {previewDraft.title}
                   </h2>
+                  <span className="font-mono text-[11px] text-light-on-surface-variant">
+                    EN: {previewDraft.titleEn} · Kısaltma: {previewDraft.acronym} · Kaynak: {generatedFullProject.source}
+                  </span>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setReviewModalOpen(false)}
-                aria-label="Paneli Kapat"
-                className="w-8 h-8 rounded-sm text-light-on-surface-variant hover:bg-light-surface-container flex items-center justify-center transition-colors duration-state-change shrink-0"
+                aria-label="Ara paneli kapat"
+                className="w-8 h-8 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:border-light-primary hover:text-light-primary flex items-center justify-center shrink-0"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
+            </header>
+
+            {/* Özet Kartları + 10 Resmî Başvuru Adımı Tam Önizlemesi */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="p-2.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col">
+                  <span className="text-[11px] text-light-on-surface-variant">
+                    Eylem &amp; Çağrı
+                  </span>
+                  <strong className="font-mono text-mono-sm text-light-primary">
+                    {previewDraft.actionCode} · {previewDraft.callYear} ({previewDraft.callRound})
+                  </strong>
+                </div>
+                <div className="p-2.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col">
+                  <span className="text-[11px] text-light-on-surface-variant">
+                    Süre &amp; Ulusal Ajans
+                  </span>
+                  <strong className="font-mono text-mono-sm text-light-on-surface">
+                    {previewDraft.durationMonths} Ay · {previewDraft.nationalAgencyCode}
+                  </strong>
+                </div>
+                <div className="p-2.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col">
+                  <span className="text-[11px] text-light-on-surface-variant">
+                    Bütçe Modeli
+                  </span>
+                  <strong className="font-mono text-mono-sm text-light-secondary">
+                    {previewBudgetEur.toLocaleString("tr-TR")} EUR
+                  </strong>
+                </div>
+                <div className="p-2.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col">
+                  <span className="text-[11px] text-light-on-surface-variant">
+                    Konsorsiyum / Ortaklar
+                  </span>
+                  <strong className="font-mono text-mono-sm text-light-tertiary">
+                    {previewDraft.partners.length} Kurum (
+                    {previewDraft.partners.map((p) => p.countryIso2).join("·")})
+                  </strong>
+                </div>
+              </div>
+
+              {generatedFullProject.assumptions.length > 0 && (
+                <div className="p-3 rounded-sm bg-amber-50/75 border border-amber-500/40 text-[12px] text-amber-950 flex flex-col gap-1">
+                  <strong>Üretim Notları &amp; Doğrulama İlkeleri:</strong>
+                  <ul className="list-disc list-inside flex flex-col gap-0.5">
+                    {generatedFullProject.assumptions.map((a, idx) => (
+                      <li key={idx}>{a}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* 10 Resmî Adımın Tamamı (Her Birinde "i" Aşama & Örnek Senaryo Butonu İle) */}
+              <div className="flex flex-col gap-3">
+                {previewSteps.map((st) => (
+                  <section
+                    key={st.key}
+                    className="p-3.5 rounded-sm border border-light-primary-container bg-light-surface-container-low/35 flex flex-col gap-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-light-outline-variant">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-label text-label-md text-light-primary">
+                          {st.titleTr}
+                        </span>
+                        <span className="font-mono text-[11px] text-light-on-surface-variant">
+                          (AB Webform: {st.portalSectionEn})
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <InfoCircleButton
+                          label={st.titleTr}
+                          onClick={(el) => openStepExample(st.key, el)}
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleAcceptAndOpenEditor("manual", st.key)
+                          }
+                          className="text-[11px] font-label text-light-primary hover:underline"
+                        >
+                          {t.editThisStepBtn}
+                        </button>
+                      </div>
+                    </div>
+
+                    {st.key === "call_context" && (
+                      <div className="text-body-sm text-light-on-surface grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        <span>
+                          <strong>Başlık:</strong> {previewDraft.title}
+                        </span>
+                        <span>
+                          <strong>EN Başlık:</strong> {previewDraft.titleEn}
+                        </span>
+                        <span>
+                          <strong>Başlangıç &amp; Süre:</strong>{" "}
+                          {previewDraft.startDate} · {previewDraft.durationMonths} Ay
+                        </span>
+                        <span>
+                          <strong>Hedef Yaş &amp; Dil:</strong>{" "}
+                          {previewDraft.targetAgeGroup} ·{" "}
+                          {previewDraft.applicationLanguage}
+                        </span>
+                        {previewDraft.actionCode === "KA121-VET" && (
+                          <span className="sm:col-span-2">
+                            <strong>KA120-VET Akreditasyon:</strong>{" "}
+                            {previewDraft.accreditationCode}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {st.key === "needs_target_groups" && (
+                      <div className="text-body-sm text-light-on-surface flex flex-col gap-1.5">
+                        <p>
+                          <strong>Kurum Profili &amp; Deneyim:</strong>{" "}
+                          {previewDraft.applicantProfileAndExperience}
+                        </p>
+                        <p>
+                          <strong>İhtiyaç Analizi:</strong>{" "}
+                          {previewDraft.needsAnalysis}
+                        </p>
+                        <p>
+                          <strong>Dayanak Kanıt (Baseline):</strong>{" "}
+                          {previewDraft.evidenceBaseline}
+                        </p>
+                        <p>
+                          <strong>Hedef Grup &amp; Kapsayıcılık:</strong>{" "}
+                          {previewDraft.participantProfile}{" "}
+                          {previewDraft.barriersAndInclusion}
+                        </p>
+                      </div>
+                    )}
+
+                    {st.key === "relevance_eu_value" && (
+                      <div className="text-body-sm text-light-on-surface flex flex-col gap-1.5">
+                        <p>
+                          <strong>Öncelik Uyumu ({previewDraft.priorityTheme}):</strong>{" "}
+                          {previewDraft.priorityAlignment}
+                        </p>
+                        <p>
+                          <strong>Avrupa Katma Değeri:</strong>{" "}
+                          {previewDraft.europeanAddedValue}
+                        </p>
+                      </div>
+                    )}
+
+                    {st.key === "summary_smart_objectives" && (
+                      <div className="text-body-sm text-light-on-surface flex flex-col gap-1.5">
+                        <p className="whitespace-pre-line">
+                          <strong>Proje Özeti (TR):</strong>{" "}
+                          {previewDraft.summary}
+                        </p>
+                        <p className="whitespace-pre-line text-light-on-surface-variant">
+                          <strong>Project Summary (EN):</strong>{" "}
+                          {previewDraft.summaryEn}
+                        </p>
+                        <p className="whitespace-pre-line">
+                          <strong>SMART Amaçlar:</strong>{" "}
+                          {previewDraft.objectives}
+                        </p>
+                        <p>
+                          <strong>Göstergeler:</strong>{" "}
+                          {previewDraft.smartIndicators}
+                        </p>
+                      </div>
+                    )}
+
+                    {st.key === "partnership_tasks" && (
+                      <div className="text-body-sm text-light-on-surface flex flex-col gap-2">
+                        <div className="flex flex-col gap-1">
+                          {previewDraft.partners.map((p) => (
+                            <div
+                              key={p.id}
+                              className="px-2.5 py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant text-[12px]"
+                            >
+                              <strong>
+                                {p.orgName} ({p.countryIso2}, {p.city})
+                              </strong>{" "}
+                              · <span className="font-mono">OID: {p.oid}</span> —{" "}
+                              {p.assignedResponsibility}
+                            </div>
+                          ))}
+                        </div>
+                        <p>
+                          <strong>Eşgüdüm &amp; Karar Alma:</strong>{" "}
+                          {previewDraft.cooperationGovernance}
+                        </p>
+                      </div>
+                    )}
+
+                    {st.key === "activities_work_packages" && (
+                      <div className="text-body-sm text-light-on-surface flex flex-col gap-2">
+                        <p>{previewDraft.activitiesAndMethodology}</p>
+                        <div className="flex flex-col gap-1">
+                          {previewDraft.workPackages.map((w) => (
+                            <div
+                              key={w.id}
+                              className="px-2.5 py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant text-[12px] flex flex-col gap-0.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <strong>
+                                  {w.code}: {w.title}
+                                </strong>
+                                <span className="font-mono text-[11px] text-light-primary shrink-0">
+                                  Ay {w.startMonth}–{w.endMonth} · Lider:{" "}
+                                  {w.leadCountryIso2} · %{w.allocatedSharePercent}
+                                </span>
+                              </div>
+                              <span className="text-light-on-surface-variant">
+                                Çıktı &amp; Gösterge: {w.indicators}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {st.key === "budget_mobility" && (
+                      <div className="text-body-sm text-light-on-surface flex flex-col gap-1.5">
+                        <p>
+                          <strong>
+                            Toplam Bütçe ({previewBudgetEur.toLocaleString("tr-TR")}{" "}
+                            EUR):
+                          </strong>{" "}
+                          {previewDraft.budgetJustification}
+                        </p>
+                        {previewDraft.specialCostsAndInclusionSupport && (
+                          <p className="text-[12px] text-light-on-surface-variant">
+                            <strong>Özel Maliyetler (Special Costs):</strong>{" "}
+                            {previewDraft.specialCostsAndInclusionSupport}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {st.key === "impact_dissemination" && (
+                      <div className="text-body-sm text-light-on-surface flex flex-col gap-1.5">
+                        <p>
+                          <strong>Değerlendirme &amp; Europass Tanınma:</strong>{" "}
+                          {previewDraft.evaluationRecognition}
+                        </p>
+                        <p>
+                          <strong>Yaygınlaştırma &amp; Açık Erişim (OER):</strong>{" "}
+                          {previewDraft.disseminationPlan}
+                        </p>
+                        <p>
+                          <strong>Hibe Sonrası Sürdürülebilirlik:</strong>{" "}
+                          {previewDraft.sustainabilityPlan}
+                        </p>
+                      </div>
+                    )}
+
+                    {st.key === "risk_safety_inclusion" && (
+                      <div className="text-body-sm text-light-on-surface flex flex-col gap-1.5">
+                        <p>
+                          <strong>Risk Yönetimi:</strong>{" "}
+                          {previewDraft.riskMitigation}
+                        </p>
+                        <p>
+                          <strong>Katılımcı Güvenliği (Safeguarding) &amp; GDPR:</strong>{" "}
+                          {previewDraft.safeguardingAndDataProtection}
+                        </p>
+                        <p>
+                          <strong>Yeşil Seyahat &amp; Dijital Uygulamalar:</strong>{" "}
+                          {previewDraft.greenAndDigitalPractices}
+                        </p>
+                      </div>
+                    )}
+
+                    {st.key === "checklist_consolidation" && (
+                      <p className="text-body-sm text-light-on-surface">
+                        Doğruluk Beyanı (Declaration on Honour), OID kontrolü,{" "}
+                        {previewRuleSpec?.keyAction === "KA2"
+                          ? "Ortaklık Yetki Belgeleri (Mandate Letters)"
+                          : "Erasmus Kalite Standartları taahhüdü"}{" "}
+                        ve ön kontrol listesi Geliştirme Alanı&apos;ndaki 10. adımda
+                        onaya ve dışa aktarıma hazırdır.
+                      </p>
+                    )}
+                  </section>
+                ))}
+              </div>
             </div>
 
-            <p className="text-body-md text-light-on-surface leading-relaxed">
-              {aiPreviewMeta.summary}
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
-              <div className="p-gutter-sm rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-sm text-light-on-surface-variant">
-                  Üretim Modu
-                </span>
-                <span className="font-label text-label-md text-light-primary">
-                  {aiPreviewMeta.modeLabel}
-                </span>
-              </div>
-              <div className="p-gutter-sm rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-sm text-light-on-surface-variant">
-                  Bütçe &amp; Eylem
-                </span>
-                <span className="font-mono text-mono-sm text-light-on-surface">
-                  {draft.actionCode} · {effectiveBudgetEur.toLocaleString("tr-TR")} EUR
-                </span>
-              </div>
-              <div className="p-gutter-sm rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-sm text-light-on-surface-variant">
-                  Katılımcı Ekip
-                </span>
-                <span className="font-label text-label-md text-light-tertiary">
-                  {participants.length} Katılımcı
-                </span>
-              </div>
-            </div>
-
-            <div className="pt-gutter-md border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+            {/* Alt Aksiyon Çubuğu: Düzenleme Ayrı Sayfaya (/gelistirme) Yönlendirilir */}
+            <footer className="px-4 sm:px-6 py-3.5 bg-light-surface-container-low border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-2.5">
               <button
                 type="button"
                 onClick={() => setReviewModalOpen(false)}
-                className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-error-container hover:text-light-error font-label text-label-md transition-colors duration-state-change"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-error font-label text-label-md"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
-                <span>Çıkış</span>
+                <span>{t.closeLabel}</span>
               </button>
 
-              <div className="flex flex-wrap items-center gap-gutter-sm">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   disabled={aiGenerating}
                   onClick={handleGenerateWithAi}
-                  className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-sm border border-light-secondary text-light-secondary bg-light-surface-container-lowest hover:bg-light-secondary-container/40 font-label text-label-md transition-colors duration-state-change disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-sm border border-light-secondary text-light-secondary bg-light-surface-container-lowest hover:bg-light-secondary-container/40 font-label text-label-md disabled:opacity-60"
                 >
                   <RefreshCw
                     className={`w-4 h-4 ${aiGenerating ? "animate-spin" : ""}`}
                     aria-hidden="true"
                   />
-                  <span>{aiGenerating ? "Yenileniyor..." : "Yeniden Üret"}</span>
+                  <span>
+                    {aiGenerating ? t.generatingFullProjectBtn : t.regenerateBtn}
+                  </span>
                 </button>
 
-                <Link
-                  href="/gelistirme?mode=ai"
-                  onClick={() => setReviewModalOpen(false)}
-                  className="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-xs rounded-sm border border-light-primary bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change"
+                <button
+                  type="button"
+                  onClick={() => handleAcceptAndOpenEditor("manual", "call_context")}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-md transition-colors"
                 >
-                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                  <span>Onayla ve Geliştirme Alanına Geç</span>
-                </Link>
+                  <Edit3 className="w-4 h-4" aria-hidden="true" />
+                  <span>{t.openInEditorBtn}</span>
+                </button>
               </div>
-            </div>
+            </footer>
           </article>
         </div>
       )}
 
-      {/* Ara Paneller (Tüm Arkadaşlarım / Proje Gruplarım / Örnek Taslaklar) */}
+      {/* ARA PANELLER: Projelerim / Tüm Arkadaşlarım / Proje Gruplarım / Örnek Taslaklar */}
       {activeModal && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-light-inverse-surface/60 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-40 bg-light-inverse-surface/60 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <article className="w-full max-w-[540px] bg-light-surface-container-lowest border-2 border-light-primary rounded-sm p-gutter-lg shadow-2xl flex flex-col gap-gutter-md">
+          <article className="w-full max-w-[560px] bg-light-surface-container-lowest border-2 border-light-primary rounded-sm p-gutter-lg shadow-2xl flex flex-col gap-gutter-md">
             <div className="flex items-center justify-between gap-2 pb-gutter-sm border-b border-light-outline-variant">
               <div className="flex flex-col">
                 <span className="font-mono text-mono-sm text-light-primary uppercase">
@@ -2413,13 +2321,17 @@ export default function ProjectStudioPage() {
                     ? `Ara Panel · ${WELCOME_FRIENDS.length} Kişi`
                     : activeModal === "groups"
                     ? `Ara Panel · ${WELCOME_PROJECT_GROUPS.length} Proje Grubu`
-                    : `Ara Panel · ${SAMPLE_DRAFTS.length} Taslak`}
+                    : activeModal === "projects"
+                    ? `Ara Panel · ${versions.length} Kayıtlı Proje`
+                    : `Ara Panel · ${SAMPLE_DRAFTS.length} Örnek Taslak`}
                 </span>
                 <h3 className="font-headline text-title-md text-light-on-surface">
                   {activeModal === "friends"
                     ? t.allFriends
                     : activeModal === "groups"
                     ? t.myProjectGroups
+                    : activeModal === "projects"
+                    ? "Projelerim & Kayıtlı Taslaklar"
                     : "Örnek Proje Taslakları (4)"}
                 </h3>
               </div>
@@ -2433,12 +2345,73 @@ export default function ProjectStudioPage() {
               </button>
             </div>
 
+            {activeModal === "projects" && (
+              <div className="flex flex-col gap-2.5 max-h-[380px] overflow-y-auto pr-1">
+                <div className="p-3 rounded-sm bg-light-surface-container-low border-2 border-light-primary/40 flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-bold text-light-primary">
+                      AKTİF ÇALIŞMA TASLAĞI · {draft.actionCode} ({draft.callYear})
+                    </span>
+                  </div>
+                  <strong className="text-body-md text-light-on-surface">
+                    {draft.title}
+                  </strong>
+                  <div className="flex justify-end pt-1">
+                    <Link
+                      href="/gelistirme?mode=manual"
+                      onClick={() => setActiveModal(null)}
+                      className="px-3 py-1.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm"
+                    >
+                      Düzenleme Sayfasında Aç →
+                    </Link>
+                  </div>
+                </div>
+
+                {versions.map((ver) => (
+                  <div
+                    key={ver.id}
+                    className="p-3 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-mono-sm text-light-primary font-bold">
+                        {ver.versionLabel} · {ver.actionCode} ({ver.callYear})
+                      </span>
+                      <span className="text-[11px] text-light-on-surface-variant">
+                        {ver.createdAt}
+                      </span>
+                    </div>
+                    {ver.title && (
+                      <strong className="text-body-sm text-light-on-surface">
+                        {ver.title}
+                      </strong>
+                    )}
+                    <span className="text-body-sm text-light-on-surface-variant">
+                      {ver.note}
+                    </span>
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          restoreVersionSnapshot(ver.id);
+                          setActiveModal(null);
+                          router.push("/gelistirme?mode=manual");
+                        }}
+                        className="px-3 py-1 rounded-sm border border-light-primary text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors"
+                      >
+                        Yükle ve Düzenle →
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {activeModal === "friends" && (
               <div className="flex flex-col gap-2 max-h-[360px] overflow-y-auto pr-1">
                 {WELCOME_FRIENDS.map((c) => (
                   <div
                     key={c.id}
-                    className="flex items-center justify-between p-2.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant"
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
@@ -2456,17 +2429,23 @@ export default function ProjectStudioPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        className={`font-mono text-mono-sm ${
-                          c.online ? "text-light-primary" : "text-light-on-surface-variant"
-                        }`}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleAddParticipant({
+                            name: c.name,
+                            country: c.countryIso2,
+                            role: "Teacher / Öğretmen",
+                          })
+                        }
+                        className="px-2 py-1 rounded-sm bg-light-primary/10 text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-[11px] transition-colors"
                       >
-                        {c.statusLabel}
-                      </span>
+                        + Katılımcı
+                      </button>
                       <Link
                         href="/mesajlar"
                         onClick={() => setActiveModal(null)}
-                        className="font-label text-label-sm text-light-primary hover:underline"
+                        className="font-label text-label-sm text-light-tertiary hover:underline"
                       >
                         Mesaj
                       </Link>
@@ -2479,26 +2458,28 @@ export default function ProjectStudioPage() {
             {activeModal === "groups" && (
               <div className="flex flex-col gap-2 max-h-[360px] overflow-y-auto pr-1">
                 {WELCOME_PROJECT_GROUPS.map((g) => (
-                  <Link
+                  <button
                     key={g.title}
-                    href="/gelistirme?mode=manual"
-                    onClick={() => setActiveModal(null)}
-                    className={`p-3 rounded-sm bg-light-surface-container-low border hover:border-light-primary flex flex-col gap-1 ${
-                      g.highlight ? "border-light-primary/50" : "border-light-outline-variant"
+                    type="button"
+                    onClick={() => handleOpenGroupInEditor(g)}
+                    className={`text-left p-3 rounded-sm bg-light-surface-container-low border hover:border-light-primary flex flex-col gap-1 transition-colors ${
+                      g.highlight
+                        ? "border-light-primary/50"
+                        : "border-light-outline-variant"
                     }`}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between w-full">
                       <span className="font-label text-label-md text-light-on-surface">
                         {g.title}
                       </span>
                       <span className={`font-mono text-mono-sm ${g.codeColor}`}>
-                        {g.fullCode}
+                        {g.fullCode} · Düzenle →
                       </span>
                     </div>
                     <span className="text-body-sm text-light-on-surface-variant">
                       {g.detailLine}
                     </span>
-                  </Link>
+                  </button>
                 ))}
               </div>
             )}
@@ -2506,29 +2487,38 @@ export default function ProjectStudioPage() {
             {activeModal === "samples" && (
               <div className="flex flex-col gap-gutter-xs max-h-[360px] overflow-y-auto pr-1">
                 {SAMPLE_DRAFTS.map((s) => (
-                  <button
+                  <div
                     key={s.title}
-                    type="button"
-                    onClick={() => {
-                      handleSelectProjectType(s.code, s.code);
-                      updateDraft({ title: s.title });
-                      setActivePhase("intro");
-                      setActiveModal(null);
-                    }}
-                    className="text-left p-3 rounded-sm bg-light-surface-container-low border border-light-outline-variant hover:border-light-primary flex flex-col gap-1 transition-colors duration-state-change"
+                    className="p-3 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-2"
                   >
-                    <div className="flex items-center justify-between w-full">
+                    <div className="flex items-center justify-between w-full gap-2">
                       <span className="font-label text-label-md text-light-on-surface">
                         {s.title}
                       </span>
-                      <span className="font-mono text-mono-sm text-light-primary">
+                      <span className="font-mono text-mono-sm text-light-primary shrink-0">
                         {s.code}
                       </span>
                     </div>
                     <span className="text-body-sm text-light-on-surface-variant">
                       {s.meta}
                     </span>
-                  </button>
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenSampleInEditor(s, false)}
+                        className="px-2.5 py-1 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest hover:border-light-primary font-label text-label-sm"
+                      >
+                        Kuruluma Seç
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenSampleInEditor(s, true)}
+                        className="px-3 py-1 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-sm"
+                      >
+                        Düzenleme Sayfasında Aç →
+                      </button>
+                    </div>
+                  </div>
                 ))}
               </div>
             )}
@@ -2536,12 +2526,20 @@ export default function ProjectStudioPage() {
         </div>
       )}
 
-      {/* Her Basamakta "Örnek" / (i) Yan Rehber Paneli */}
+      {/* Her Aşamada "i" Yan Rehber ve Örnek Senaryo Paneli (z-50 -> modal üstünde de açılır!) */}
       <StepExampleDrawer
         open={exampleDrawerKey !== null}
         stepKey={exampleDrawerKey}
-        actionCode={draft.actionCode}
-        callYear={draft.callYear}
+        actionCode={
+          previewDraft && reviewModalOpen
+            ? previewDraft.actionCode
+            : draft.actionCode
+        }
+        callYear={
+          previewDraft && reviewModalOpen
+            ? previewDraft.callYear
+            : draft.callYear
+        }
         triggerRef={exampleTriggerRef}
         onClose={() => setExampleDrawerKey(null)}
       />

@@ -14,6 +14,8 @@ import {
   ExampleTargetKey,
   getStepExampleContent,
 } from "@/lib/erasmus/form-workflow";
+import { useErasMoveL } from "@/context/ErasMoveLContext";
+import { getUiStrings } from "@/lib/i18n/translations";
 
 interface StepExampleDrawerProps {
   open: boolean;
@@ -32,6 +34,8 @@ export function StepExampleDrawer({
   triggerRef,
   onClose,
 }: StepExampleDrawerProps) {
+  const { locale } = useErasMoveL();
+  const t = getUiStrings(locale);
   const drawerRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(false);
@@ -144,22 +148,27 @@ export function StepExampleDrawer({
         </header>
 
         <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4 text-body-sm">
-          {/* 1. Tanım */}
+          {/* 1. Aşama Nedir / Tanım */}
           <section className="p-3.5 rounded-sm bg-light-surface-container-low/70 border border-light-outline-variant flex flex-col gap-1.5">
             <h3 className="font-label text-label-md text-light-primary flex items-center gap-1.5">
-              <Info className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Tanım</span>
+              <span
+                aria-hidden="true"
+                className="w-5 h-5 rounded-full bg-light-primary text-light-on-primary inline-flex items-center justify-center font-mono text-[11px] font-bold"
+              >
+                i
+              </span>
+              <span>{t.drawerWhatIsStep}</span>
             </h3>
             <p className="text-light-on-surface leading-relaxed">
               {content.tanimTr}
             </p>
           </section>
 
-          {/* 2. İyi Örnek */}
+          {/* 2. Örnek Senaryo */}
           <section className="p-3.5 rounded-sm bg-green-50/70 border border-green-700/30 flex flex-col gap-1.5">
             <h3 className="font-label text-label-md text-green-900 flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>İyi örnek ({actionCode})</span>
+              <span>{t.drawerExampleScenario} ({actionCode})</span>
             </h3>
             <p className="text-green-950 leading-relaxed whitespace-pre-line">
               {content.iyiOrnekTr}
@@ -170,7 +179,7 @@ export function StepExampleDrawer({
           <section className="p-3.5 rounded-sm bg-amber-50/80 border border-amber-600/40 flex flex-col gap-1.5">
             <h3 className="font-label text-label-md text-amber-950 flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Dikkat</span>
+              <span>{t.drawerEvaluatorNote}</span>
             </h3>
             <p className="text-amber-950 leading-relaxed">
               {content.dikkatTr}
@@ -181,7 +190,7 @@ export function StepExampleDrawer({
           <section className="p-3.5 rounded-sm bg-light-surface-container-lowest border border-light-primary-container/70 flex flex-col gap-2">
             <h3 className="font-label text-label-md text-light-on-surface flex items-center gap-1.5">
               <BookOpen className="w-4 h-4 text-light-tertiary shrink-0" aria-hidden="true" />
-              <span>Kaynak</span>
+              <span>{t.drawerOfficialSource}</span>
             </h3>
             <div className="text-[12px] text-light-on-surface-variant flex flex-col gap-0.5">
               <strong className="text-light-on-surface">
@@ -208,13 +217,13 @@ export function StepExampleDrawer({
         </div>
 
         <footer className="px-4 py-3 bg-light-surface-container-low border-t border-light-outline-variant flex items-center justify-between gap-2 text-[11px] text-light-on-surface-variant">
-          <span>Esc veya × ile kapatın; girdiğiniz veriler korunur.</span>
+          <span>{t.drawerFooterHint}</span>
           <button
             type="button"
             onClick={onClose}
             className="px-3 py-1.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm hover:bg-light-tertiary"
           >
-            Forma Dön
+            {t.drawerBackToForm}
           </button>
         </footer>
       </aside>
