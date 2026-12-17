@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
+import { generateContentWithFallback } from "@/lib/ai/gemini-model";
 import { getActionRuleSpec } from "@/lib/erasmus/rules";
 import {
   ProjectPreparationDraft,
@@ -151,7 +152,6 @@ export async function POST(request: NextRequest) {
     }
 
     const ai = new GoogleGenAI({ apiKey });
-    const modelName = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
     const prompt = `Sen deneyimli bir Erasmus+ Ulusal Ajans bağımsız dış uzman değerlendiricisisin.
 Görevin: Aşağıdaki Erasmus+ proje taslağını, geçmişte KABUL EDİLEN ve REDDEDİLEN Erasmus+ projelerindeki değerlendirme kalıplarıyla karşılaştırarak titiz, objektif ve uygulanabilir bir inceleme raporu üretmek.
@@ -213,14 +213,17 @@ JSON ŞEMASI:
   "priorityFixes": ["string (3-4 öncelikli aksiyon)"]
 }`;
 
-    const response = await ai.models.generateContent({
-      model: modelName,
-      contents: prompt,
-      config: {
-        temperature: 0.35,
-        responseMimeType: "application/json",
+    const { response } = await generateContentWithFallback(
+      ai,
+      {
+        contents: prompt,
+        config: {
+          temperature: 0.35,
+          responseMimeType: "application/json",
+        },
       },
-    });
+      "standard"
+    );
 
     const rawText = response.text?.trim() || "";
     const parsed = JSON.parse(rawText) as Partial<ProjectReviewResult>;

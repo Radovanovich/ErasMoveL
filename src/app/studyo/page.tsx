@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowRight,
   Calendar,
   Check,
   CheckCircle2,
@@ -456,6 +455,7 @@ export default function ProjectStudioPage() {
 
   // Her aşamada "i" Ara Paneli state
   const exampleTriggerRef = useRef<HTMLElement | null>(null);
+  const savedGeneratedDraftIdRef = useRef<string | null>(null);
   const [exampleDrawerKey, setExampleDrawerKey] =
     useState<ExampleTargetKey | null>(null);
 
@@ -627,6 +627,12 @@ export default function ProjectStudioPage() {
       const data = await res.json();
       if (res.ok && data.fullDraft) {
         const nextFullDraft = data.fullDraft as ProjectPreparationDraft;
+        updateDraft(nextFullDraft);
+        saveVersionSnapshot(
+          `Yapay Zeka ile Üretildi: ${nextFullDraft.acronym || nextFullDraft.actionCode} (${nextFullDraft.actionCode})`,
+          nextFullDraft
+        );
+        savedGeneratedDraftIdRef.current = nextFullDraft.id;
         setGeneratedFullProject({
           fullDraft: nextFullDraft,
           modeLabel:
@@ -663,10 +669,13 @@ export default function ProjectStudioPage() {
     if (!generatedFullProject) return;
     const full = generatedFullProject.fullDraft;
     updateDraft(full);
-    saveVersionSnapshot(
-      `Yapay zeka ile 10 adımlı tam proje üretildi (${full.actionCode})`,
-      full
-    );
+    if (savedGeneratedDraftIdRef.current !== full.id) {
+      saveVersionSnapshot(
+        `Yapay Zeka ile Üretildi: ${full.acronym || full.actionCode} (${full.actionCode})`,
+        full
+      );
+      savedGeneratedDraftIdRef.current = full.id;
+    }
     setReviewModalOpen(false);
     router.push(`/gelistirme?mode=${editorMode}&step=${initialStep}`);
   };
@@ -679,6 +688,13 @@ export default function ProjectStudioPage() {
         : null,
     [previewDraft]
   );
+  const previewKa1Breakdown = useMemo(() => {
+    if (!previewDraft || !previewRuleSpec || previewRuleSpec.budgetModel !== "unit_cost") {
+      return null;
+    }
+    return calculateKa122EstimatedTotalEur(previewDraft);
+  }, [previewDraft, previewRuleSpec]);
+
   const previewBudgetEur = useMemo(() => {
     if (!previewDraft || !previewRuleSpec) return 0;
     if (previewRuleSpec.budgetModel === "lump_sum") {
@@ -1358,20 +1374,6 @@ export default function ProjectStudioPage() {
                     })}
                   </div>
                 )}
-              </div>
-
-              {/* Ayrı Düzenleme Sayfasına (/gelistirme) Yönlendirme */}
-              <div className="pt-gutter-md border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-2">
-                <span className="text-body-sm text-light-on-surface-variant">
-                  {t.manualEditorHint}
-                </span>
-                <Link
-                  href="/gelistirme?mode=manual&step=call_context"
-                  className="inline-flex items-center gap-2 px-gutter-lg py-2 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-container hover:text-light-on-primary-container font-label text-label-md transition-colors duration-state-change shrink-0"
-                >
-                  <span>{t.goToManualEditorBtn}</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </Link>
               </div>
             </article>
 
@@ -2075,13 +2077,27 @@ export default function ProjectStudioPage() {
                           <strong>EN Başlık:</strong> {previewDraft.titleEn}
                         </span>
                         <span>
+                          <strong>Kısaltma &amp; Eylem:</strong>{" "}
+                          {previewDraft.acronym} · {previewDraft.actionCode} ({previewDraft.callYear} {previewDraft.callRound})
+                        </span>
+                        <span>
+                          <strong>Başvuru Sahibi &amp; OID:</strong>{" "}
+                          {previewDraft.partners[0]?.orgName || profile.institutionName} ({previewDraft.partners[0]?.oid || profile.oid})
+                        </span>
+                        <span>
                           <strong>Başlangıç &amp; Süre:</strong>{" "}
-                          {previewDraft.startDate} · {previewDraft.durationMonths} Ay
+                          {previewDraft.startDate} · {previewDraft.durationMonths} Ay ({previewDraft.nationalAgencyCode})
                         </span>
                         <span>
                           <strong>Hedef Yaş &amp; Dil:</strong>{" "}
                           {previewDraft.targetAgeGroup} ·{" "}
                           {previewDraft.applicationLanguage}
+                        </span>
+                        <span className="sm:col-span-2">
+                          <strong>Öncelikler:</strong> {previewDraft.priorityTheme}
+                          {previewDraft.secondaryPriority
+                            ? ` · İkincil: ${previewDraft.secondaryPriority}`
+                            : ""}
                         </span>
                         {previewDraft.actionCode === "KA121-VET" && (
                           <span className="sm:col-span-2">
@@ -2098,7 +2114,7 @@ export default function ProjectStudioPage() {
                           <strong>Kurum Profili &amp; Deneyim:</strong>{" "}
                           {previewDraft.applicantProfileAndExperience}
                         </p>
-                        <p>
+                        <p className="whitespace-pre-line">
                           <strong>İhtiyaç Analizi:</strong>{" "}
                           {previewDraft.needsAnalysis}
                         </p>
@@ -2107,10 +2123,19 @@ export default function ProjectStudioPage() {
                           {previewDraft.evidenceBaseline}
                         </p>
                         <p>
-                          <strong>Hedef Grup &amp; Kapsayıcılık:</strong>{" "}
-                          {previewDraft.participantProfile}{" "}
+                          <strong>Hedef Grup &amp; Katılımcılar:</strong>{" "}
+                          {previewDraft.participantProfile}
+                        </p>
+                        <p>
+                          <strong>Engeller &amp; Kapsayıcılık Desteği:</strong>{" "}
                           {previewDraft.barriersAndInclusion}
                         </p>
+                        {previewDraft.consultedStakeholders && (
+                          <p>
+                            <strong>Danışılan Paydaşlar:</strong>{" "}
+                            {previewDraft.consultedStakeholders}
+                          </p>
+                        )}
                       </div>
                     )}
 
@@ -2199,7 +2224,56 @@ export default function ProjectStudioPage() {
                     )}
 
                     {st.key === "budget_mobility" && (
-                      <div className="text-body-sm text-light-on-surface flex flex-col gap-1.5">
+                      <div className="text-body-sm text-light-on-surface flex flex-col gap-2">
+                        {previewKa1Breakdown ? (
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[12px]">
+                            <div className="px-2.5 py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant">
+                              <span className="text-light-on-surface-variant block">Seyahat ({previewDraft.ka122UnitParams.travelDistanceBandId} km)</span>
+                              <strong className="font-mono">{previewKa1Breakdown.travelEur.toLocaleString("tr-TR")} EUR</strong>
+                            </div>
+                            <div className="px-2.5 py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant">
+                              <span className="text-light-on-surface-variant block">Bireysel Destek ({previewDraft.ka122UnitParams.learnerParticipants + previewDraft.ka122UnitParams.staffParticipants} kişi)</span>
+                              <strong className="font-mono">{previewKa1Breakdown.individualSupportEur.toLocaleString("tr-TR")} EUR</strong>
+                            </div>
+                            <div className="px-2.5 py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant">
+                              <span className="text-light-on-surface-variant block">Kurumsal Destek &amp; Hazırlık</span>
+                              <strong className="font-mono">{previewKa1Breakdown.orgSupportEur.toLocaleString("tr-TR")} EUR</strong>
+                            </div>
+                            <div className="px-2.5 py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant">
+                              <span className="text-light-on-surface-variant block">Dil Desteği (OLS/Kurs)</span>
+                              <strong className="font-mono">{previewKa1Breakdown.linguisticEur.toLocaleString("tr-TR")} EUR</strong>
+                            </div>
+                            <div className="px-2.5 py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant">
+                              <span className="text-light-on-surface-variant block">Kapsayıcılık Desteği</span>
+                              <strong className="font-mono">{previewKa1Breakdown.inclusionEur.toLocaleString("tr-TR")} EUR</strong>
+                            </div>
+                            <div className="px-2.5 py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-primary/40">
+                              <span className="text-light-on-surface-variant block">Toplam Tahmini Hibe</span>
+                              <strong className="font-mono text-light-primary">{previewKa1Breakdown.totalEur.toLocaleString("tr-TR")} EUR</strong>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[12px]">
+                            {previewDraft.workPackages.map((wp) => (
+                              <div
+                                key={wp.id}
+                                className="px-2.5 py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant"
+                              >
+                                <span className="text-light-on-surface-variant block">
+                                  {wp.code} (%{wp.allocatedSharePercent})
+                                </span>
+                                <strong className="font-mono">
+                                  {Math.round(
+                                    (previewDraft.selectedLumpSumEur *
+                                      wp.allocatedSharePercent) /
+                                      100
+                                  ).toLocaleString("tr-TR")}{" "}
+                                  EUR
+                                </strong>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                         <p>
                           <strong>
                             Toplam Bütçe ({previewBudgetEur.toLocaleString("tr-TR")}{" "}
@@ -2251,14 +2325,29 @@ export default function ProjectStudioPage() {
                     )}
 
                     {st.key === "checklist_consolidation" && (
-                      <p className="text-body-sm text-light-on-surface">
-                        Doğruluk Beyanı (Declaration on Honour), OID kontrolü,{" "}
-                        {previewRuleSpec?.keyAction === "KA2"
-                          ? "Ortaklık Yetki Belgeleri (Mandate Letters)"
-                          : "Erasmus Kalite Standartları taahhüdü"}{" "}
-                        ve ön kontrol listesi Geliştirme Alanı&apos;ndaki 10. adımda
-                        onaya ve dışa aktarıma hazırdır.
-                      </p>
+                      <div className="text-body-sm text-light-on-surface flex flex-col gap-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[12px]">
+                          <div className="px-2.5 py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex items-center gap-1.5">
+                            <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span>Doğruluk Beyanı (Declaration on Honour)</span>
+                          </div>
+                          <div className="px-2.5 py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex items-center gap-1.5">
+                            <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span>
+                              {previewRuleSpec?.keyAction === "KA2"
+                                ? "Ortaklık Yetki Belgeleri (Mandate Letters)"
+                                : "Erasmus Kalite Standartları (4/4 İlke)"}
+                            </span>
+                          </div>
+                          <div className="px-2.5 py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex items-center gap-1.5">
+                            <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span>Faaliyet Zaman Çizelgesi &amp; OID Doğrulaması</span>
+                          </div>
+                        </div>
+                        <p className="text-[12px] text-light-on-surface-variant">
+                          Projenin tüm 10 resmî başvuru adımı üretildi ve otomatik olarak çalışma alanınıza kaydedildi. İsterseniz Geliştirme Alanı&apos;na geçerek her bölümü adım adım inceleyebilir, düzenleyebilir ve dışa aktarabilirsiniz.
+                        </p>
+                      </div>
                     )}
                   </section>
                 ))}

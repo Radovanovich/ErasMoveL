@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI, Schema, Type } from "@google/genai";
 import { LOCALE_BCP47, UiLocale } from "@/lib/i18n/translations";
+import { generateContentWithFallback } from "@/lib/ai/gemini-model";
 
 interface TranslateRequestBody {
   targetLocale: UiLocale;
@@ -279,9 +280,10 @@ export async function POST(req: NextRequest) {
           required: ["items"],
         };
 
-        const response = await ai.models.generateContent({
-          model: process.env.GEMINI_MODEL || "gemini-2.5-flash-lite",
-          contents: `Translate the following ${pending.length} Erasmus+ web application UI strings from Turkish into language locale "${bcp47}" (${targetLocale}).
+        const { response } = await generateContentWithFallback(
+          ai,
+          {
+            contents: `Translate the following ${pending.length} Erasmus+ web application UI strings from Turkish into language locale "${bcp47}" (${targetLocale}).
 RULES:
 1. Return an array "items" with the EXACT same length (${pending.length}) and order as the input array.
 2. Keep brand tokens untouched: "ErasMoveL", "Erasmus+", "KA122-SCH", "KA121-VET", "KA210-SCH", "KA210-YOU", "KA220-SCH", "OID", "EUR", "Europass", "ESEP".
@@ -289,12 +291,14 @@ RULES:
 
 INPUT_ARRAY:
 ${JSON.stringify(pending)}`,
-          config: {
-            responseMimeType: "application/json",
-            responseSchema: schema,
-            temperature: 0.1,
+            config: {
+              responseMimeType: "application/json",
+              responseSchema: schema,
+              temperature: 0.1,
+            },
           },
-        });
+          "lite"
+        );
 
         const parsed = JSON.parse(response.text || "{}") as { items?: string[] };
         if (Array.isArray(parsed.items) && parsed.items.length === pending.length) {
