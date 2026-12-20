@@ -1,19 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, CheckCircle2 } from "lucide-react";
+import { Building2, CheckCircle2, MapPin } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
 import { ActionCode, ERASMUS_COUNTRIES } from "@/lib/erasmus/rules";
-
-const CITY_COORDINATES: Record<string, [number, number]> = {
-  Ankara: [32.8597, 39.9334],
-  İstanbul: [28.9784, 41.0082],
-  İzmir: [27.1428, 38.4237],
-  Antalya: [30.7133, 36.8969],
-  Bursa: [29.061, 40.1885],
-};
+import {
+  getCitiesForCountry,
+  getDistrictsForCountryCity,
+  resolveRealCoordinates,
+  TR_PROVINCES_SORTED,
+} from "@/lib/geo/locations";
 
 export default function InstitutionSetupPage() {
   const router = useRouter();
@@ -23,6 +21,7 @@ export default function InstitutionSetupPage() {
   const [oid, setOid] = useState(profile.oid);
   const [countryIso2, setCountryIso2] = useState(profile.countryIso2);
   const [city, setCity] = useState(profile.city);
+  const [district, setDistrict] = useState(profile.district || "");
   const [orgType, setOrgType] = useState(profile.institutionType);
   const [coordName, setCoordName] = useState(profile.coordinatorName);
   const [coordTitle, setCoordTitle] = useState(profile.coordinatorTitle);
@@ -30,6 +29,26 @@ export default function InstitutionSetupPage() {
   const [accredited, setAccredited] = useState(profile.accredited);
   const [actions, setActions] = useState<ActionCode[]>(profile.targetActions);
   const [savedBanner, setSavedBanner] = useState(false);
+
+  const availableDistricts = useMemo(
+    () => getDistrictsForCountryCity(countryIso2, city),
+    [countryIso2, city]
+  );
+  const availableEuCities = useMemo(
+    () => getCitiesForCountry(countryIso2),
+    [countryIso2]
+  );
+
+  const liveResolved = useMemo(
+    () =>
+      resolveRealCoordinates({
+        countryIso2,
+        city,
+        district,
+        institutionName: orgName,
+      }),
+    [countryIso2, city, district, orgName]
+  );
 
   const toggleAction = (code: ActionCode) => {
     setActions((prev) =>
@@ -39,18 +58,20 @@ export default function InstitutionSetupPage() {
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    const countryRec = ERASMUS_COUNTRIES.find((c) => c.iso2 === countryIso2);
-    const coords =
-      CITY_COORDINATES[city.trim()] ||
-      countryRec?.coordinates ||
-      profile.coordinates;
+    const resolved = resolveRealCoordinates({
+      countryIso2,
+      city: city.trim(),
+      district: district.trim() || undefined,
+      institutionName: orgName.trim(),
+    });
 
     updateProfile({
       institutionName: orgName.trim(),
       oid: oid.trim().toUpperCase(),
-      countryIso2,
-      city: city.trim(),
-      coordinates: coords,
+      countryIso2: resolved.countryIso2,
+      city: resolved.city,
+      district: resolved.district,
+      coordinates: resolved.coordinates,
       institutionType: orgType,
       coordinatorName: coordName.trim(),
       coordinatorTitle: coordTitle.trim(),
@@ -76,7 +97,7 @@ export default function InstitutionSetupPage() {
             Kurum Profili ve OID Yapılandırması
           </h1>
           <p className="text-body-sm text-light-on-surface-variant">
-            Buradaki bilgiler ortaklık haritasındaki kurum konumunuzu (izinsiz GPS kullanmadan yalnızca beyan ettiğiniz şehir merkezini) ve hazırlık taslaklarındaki başvuru sahibi kimliğini belirler.
+            Seçtiğiniz ülke, il ve ilçe bilgisi ortaklık haritasında kurumunuzun gerçek coğrafi konumunu (81 il ve ilçe koordinat sistemiyle) belirler.
           </p>
         </header>
 
@@ -112,7 +133,13 @@ export default function InstitutionSetupPage() {
               <span className="font-label text-label-md">Ülke</span>
               <select
                 value={countryIso2}
-                onChange={(e) => setCountryIso2(e.target.value)}
+                onChange={(e) => {
+                  const nextIso = e.target.value;
+                  setCountryIso2(nextIso);
+                  const firstCity = getCitiesForCountry(nextIso)[0]?.name || "";
+                  setCity(nextIso === "TR" ? "Ankara" : firstCity);
+                  setDistrict("");
+                }}
                 className="px-3 py-2 rounded-sm border border-light-outline-variant text-body-sm"
               >
                 {ERASMUS_COUNTRIES.slice(0, 33).map((c) => (
@@ -123,17 +150,83 @@ export default function InstitutionSetupPage() {
               </select>
             </label>
 
+            {countryIso2 === "TR" ? (
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-md">İl (81 İl)</span>
+                <select
+                  value={
+                    TR_PROVINCES_SORTED.find(
+                      (p) => p.name.toLowerCase() === city.trim().toLowerCase()
+                    )?.name || liveResolved.city
+                  }
+                  onChange={(e) => {
+                    setCity(e.target.value);
+                    setDistrict("");
+                  }}
+                  className="px-3 py-2 rounded-sm border border-light-outline-variant text-body-sm"
+                >
+                  {TR_PROVINCES_SORTED.map((prov) => (
+                    <option key={prov.plate} value={prov.name}>
+                      {prov.name} ({prov.plate})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-md">Şehir</span>
+                <input
+                  type="text"
+                  required
+                  list="profile-eu-cities"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="Berlin, Bologna, Barcelona..."
+                  className="px-3 py-2 rounded-sm border border-light-outline-variant text-body-sm"
+                />
+                <datalist id="profile-eu-cities">
+                  {availableEuCities.map((c) => (
+                    <option key={c.name} value={c.name} />
+                  ))}
+                </datalist>
+              </label>
+            )}
+
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-md">Şehir</span>
+              <span className="font-label text-label-md">
+                İlçe / Alt Bölge (İsteğe Bağlı)
+              </span>
               <input
                 type="text"
-                required
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="Ankara, İstanbul, İzmir..."
+                list="profile-tr-districts"
+                value={district}
+                onChange={(e) => setDistrict(e.target.value)}
+                placeholder={
+                  countryIso2 === "TR"
+                    ? "Örn. Çerkezköy, Çorlu, Çankaya, Kadıköy..."
+                    : "İlçe / belediye (isteğe bağlı)"
+                }
                 className="px-3 py-2 rounded-sm border border-light-outline-variant text-body-sm"
               />
+              {availableDistricts.length > 0 && (
+                <datalist id="profile-tr-districts">
+                  {availableDistricts.map((d) => (
+                    <option key={d.name} value={d.name} />
+                  ))}
+                </datalist>
+              )}
             </label>
+
+            <div className="flex flex-col justify-end">
+              <div className="px-3 py-2 rounded-sm bg-light-surface-container-low border border-light-primary/30 text-body-sm flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-light-primary shrink-0" />
+                <span className="font-mono text-[12px] text-light-on-surface truncate">
+                  {liveResolved.displayLabel} ·{" "}
+                  {liveResolved.coordinates[1].toFixed(4)}°K,{" "}
+                  {liveResolved.coordinates[0].toFixed(4)}°D
+                </span>
+              </div>
+            </div>
 
             <label className="flex flex-col gap-1 sm:col-span-2">
               <span className="font-label text-label-md">Kurum Türü</span>
@@ -150,6 +243,9 @@ export default function InstitutionSetupPage() {
                 </option>
                 <option value="İlkokul / Ortaokul (Temel Eğitim)">
                   İlkokul / Ortaokul (Temel Eğitim)
+                </option>
+                <option value="Halk Eğitimi Merkezi / Yetişkin Eğitimi">
+                  Halk Eğitimi Merkezi / Yetişkin Eğitimi
                 </option>
                 <option value="İl / İlçe Millî Eğitim Müdürlüğü">
                   İl / İlçe Millî Eğitim Müdürlüğü
@@ -202,7 +298,13 @@ export default function InstitutionSetupPage() {
             </span>
             <div className="flex flex-wrap gap-2">
               {(
-                ["KA122-SCH", "KA210-SCH", "KA220-SCH", "KA210-YOU"] as ActionCode[]
+                [
+                  "KA122-SCH",
+                  "KA121-VET",
+                  "KA210-SCH",
+                  "KA220-SCH",
+                  "KA210-YOU",
+                ] as ActionCode[]
               ).map((code) => {
                 const active = actions.includes(code);
                 return (
@@ -232,7 +334,7 @@ export default function InstitutionSetupPage() {
               className="w-4 h-4 accent-light-primary"
             />
             <span>
-              Kurumumuz geçerli bir Erasmus+ Okul Eğitimi Akreditasyonuna (KA120) sahiptir.
+              Kurumumuz geçerli bir Erasmus+ Okul / Mesleki Eğitim Akreditasyonuna (KA120) sahiptir.
             </span>
           </label>
 
@@ -240,22 +342,22 @@ export default function InstitutionSetupPage() {
             <div className="p-3 rounded-sm bg-green-50 border border-green-700/40 text-green-900 text-body-sm flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4" />
-                Kurum profiliniz güncellendi.
+                Kurum profiliniz ve gerçek harita konumunuz ({liveResolved.displayLabel}) güncellendi.
               </span>
               <button
                 type="button"
-                onClick={() => router.push("/studyo")}
+                onClick={() => router.push("/harita")}
                 className="font-label underline"
               >
-                Proje Stüdyosuna Geç →
+                Ortaklık Haritasına Geç →
               </button>
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-light-outline-variant">
+          <div className="flex justify-end gap-2 pt-2">
             <button
               type="submit"
-              className="px-5 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-lg"
+              className="px-6 py-2.5 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-lg transition-colors"
             >
               Kurum Profilini Kaydet
             </button>

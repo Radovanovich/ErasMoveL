@@ -178,8 +178,10 @@ function PartnersPageContent() {
                       {activeSchool.institutionName}
                     </h1>
                     <span className="text-body-md text-light-on-surface-variant">
-                      {activeSchool.city}, {activeSchool.countryIso2} ·{" "}
-                      {eligibility?.statusLabelTr}
+                      {activeSchool.district
+                        ? `${activeSchool.district} / ${activeSchool.city}`
+                        : activeSchool.city}
+                      , {activeSchool.countryIso2} · {eligibility?.statusLabelTr}
                     </span>
                   </div>
 

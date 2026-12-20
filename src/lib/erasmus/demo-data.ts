@@ -10,6 +10,7 @@ export interface PartnerAnnouncement {
   accredited: boolean;
   countryIso2: string;
   city: string;
+  district?: string;
   coordinates: [number, number]; // [lon, lat]
   actionCode: ActionCode;
   callYear: CallYear;
@@ -84,6 +85,7 @@ export interface InstitutionProfile {
   oid: string;
   countryIso2: string;
   city: string;
+  district?: string;
   coordinates: [number, number];
   institutionType: string;
   coordinatorName: string;

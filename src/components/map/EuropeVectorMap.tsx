@@ -4,7 +4,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { geoAzimuthalEqualArea, geoPath } from "d3-geo";
 import * as topojson from "topojson-client";
 import worldTopology from "world-atlas/countries-50m.json";
-import { RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
+import { Crosshair, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import {
   ActionCode,
   CallYear,
@@ -13,6 +13,7 @@ import {
   evaluateCountryEligibility,
 } from "@/lib/erasmus/rules";
 import { PartnerAnnouncement } from "@/lib/erasmus/demo-data";
+import { healLocationCoordinates } from "@/lib/geo/locations";
 
 interface GeoFeature {
   type: "Feature";
@@ -28,12 +29,17 @@ interface EuropeVectorMapProps {
   announcements: PartnerAnnouncement[];
   userCoordinates: [number, number]; // [lon, lat]
   userCityLabel: string;
+  userDistrictLabel?: string;
   userCountryIso2: string;
   selectedPinId?: string | null;
   selectedCountryIso2?: string | null;
   onSelectPin?: (pinId: string) => void;
   onSelectCountry?: (countryIso2: string) => void;
   showConnectionArcs?: boolean;
+  pickLocationMode?: boolean;
+  pickedCoordinates?: [number, number] | null;
+  pickedLocationLabel?: string;
+  onPickCoordinates?: (coordinates: [number, number]) => void;
 }
 
 const VIEW_W = 820;
@@ -97,33 +103,45 @@ export function EuropeVectorMap({
   announcements,
   userCoordinates,
   userCityLabel,
+  userDistrictLabel,
   userCountryIso2,
   selectedPinId,
   selectedCountryIso2,
   onSelectPin,
   onSelectCountry,
   showConnectionArcs = true,
+  pickLocationMode = false,
+  pickedCoordinates = null,
+  pickedLocationLabel,
+  onPickCoordinates,
 }: EuropeVectorMapProps) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<{
     dragging: boolean;
     startX: number;
     startY: number;
     origX: number;
     origY: number;
+    movedPx: number;
   }>({
     dragging: false,
     startX: 0,
     startY: 0,
     origX: 0,
     origY: 0,
+    movedPx: 0,
   });
 
   // TopoJSON ülke geometrilerini tek seferde çöz
   const renderedCountries = useMemo(() => {
     const topo = worldTopology as unknown as Parameters<typeof topojson.feature>[0];
-    const objects = (worldTopology as unknown as { objects: { countries: Parameters<typeof topojson.feature>[1] } }).objects;
+    const objects = (
+      worldTopology as unknown as {
+        objects: { countries: Parameters<typeof topojson.feature>[1] };
+      }
+    ).objects;
     const collection = topojson.feature(topo, objects.countries) as unknown as {
       features: GeoFeature[];
     };
@@ -140,7 +158,9 @@ export function EuropeVectorMap({
       .map((f) => {
         const id = f.id ? String(f.id).padStart(3, "0") : "";
         const record = erasmusByNumeric.get(id) || null;
-        const d = PATH_GENERATOR(f as unknown as Parameters<typeof PATH_GENERATOR>[0]) || "";
+        const d =
+          PATH_GENERATOR(f as unknown as Parameters<typeof PATH_GENERATOR>[0]) ||
+          "";
         return {
           numericId: id,
           record,
@@ -150,29 +170,77 @@ export function EuropeVectorMap({
       .filter((item) => item.d.length > 0);
   }, []);
 
+  const effectiveUserLocation = useMemo(() => {
+    return healLocationCoordinates({
+      countryIso2: userCountryIso2,
+      city: userCityLabel,
+      district: userDistrictLabel,
+      coordinates: userCoordinates,
+    });
+  }, [userCountryIso2, userCityLabel, userDistrictLabel, userCoordinates]);
+
   const projectedUser = useMemo(() => {
-    const pt = BASE_PROJECTION(userCoordinates);
+    const pt = BASE_PROJECTION(effectiveUserLocation.coordinates);
     return pt ? { x: pt[0], y: pt[1] } : { x: 640, y: 420 };
-  }, [userCoordinates]);
+  }, [effectiveUserLocation]);
+
+  const projectedPicked = useMemo(() => {
+    if (!pickedCoordinates) return null;
+    const pt = BASE_PROJECTION(pickedCoordinates);
+    return pt ? { x: pt[0], y: pt[1] } : null;
+  }, [pickedCoordinates]);
 
   const projectedPins = useMemo(() => {
-    return announcements
+    const rawProjected = announcements
       .map((ann) => {
-        const pt = BASE_PROJECTION(ann.coordinates);
+        const healed = healLocationCoordinates({
+          countryIso2: ann.countryIso2,
+          city: ann.city,
+          district: ann.district,
+          institutionName: ann.institutionName,
+          coordinates: ann.coordinates,
+        });
+        const pt = BASE_PROJECTION(healed.coordinates);
         if (!pt) return null;
+        const healedAnn: PartnerAnnouncement = {
+          ...ann,
+          city: healed.resolvedCity,
+          district: ann.district || healed.resolvedDistrict,
+          coordinates: healed.coordinates,
+        };
         return {
-          ann,
+          ann: healedAnn,
           x: pt[0],
           y: pt[1],
         };
       })
-      .filter((x): x is { ann: PartnerAnnouncement; x: number; y: number } => Boolean(x));
+      .filter(
+        (x): x is { ann: PartnerAnnouncement; x: number; y: number } =>
+          Boolean(x)
+      );
+
+    // Aynı nokta üzerinde birden fazla duyuru varsa hafif dairesel ayrıştırma uygula
+    const bucketCounts = new Map<string, number>();
+    return rawProjected.map((item) => {
+      const key = `${Math.round(item.x * 2)}:${Math.round(item.y * 2)}`;
+      const seen = bucketCounts.get(key) || 0;
+      bucketCounts.set(key, seen + 1);
+      if (seen === 0) return item;
+      const angle = (seen * 2.39996) % (Math.PI * 2);
+      const radius = 5.5 * Math.ceil(seen / 3);
+      return {
+        ...item,
+        x: item.x + Math.cos(angle) * radius,
+        y: item.y + Math.sin(angle) * radius,
+      };
+    });
   }, [announcements]);
 
-  const handleZoomIn = () => setZoom((z) => Math.min(2.8, Number((z + 0.35).toFixed(2))));
+  const handleZoomIn = () =>
+    setZoom((z) => Math.min(6, Number((z + 0.5).toFixed(2))));
   const handleZoomOut = () => {
     setZoom((z) => {
-      const next = Math.max(1, Number((z - 0.35).toFixed(2)));
+      const next = Math.max(1, Number((z - 0.5).toFixed(2)));
       if (next === 1) setPan({ x: 0, y: 0 });
       return next;
     });
@@ -180,6 +248,17 @@ export function EuropeVectorMap({
   const handleResetView = () => {
     setZoom(1);
     setPan({ x: 0, y: 0 });
+  };
+
+  const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
+    if (mode === "mini") return;
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.35 : -0.35;
+    setZoom((z) => {
+      const next = Math.max(1, Math.min(6, Number((z + delta).toFixed(2))));
+      if (next === 1) setPan({ x: 0, y: 0 });
+      return next;
+    });
   };
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -190,6 +269,7 @@ export function EuropeVectorMap({
       startY: e.clientY,
       origX: pan.x,
       origY: pan.y,
+      movedPx: 0,
     };
   };
 
@@ -197,7 +277,9 @@ export function EuropeVectorMap({
     if (mode === "mini" || !dragRef.current.dragging) return;
     const dx = e.clientX - dragRef.current.startX;
     const dy = e.clientY - dragRef.current.startY;
-    const limit = 260 * zoom;
+    dragRef.current.movedPx = Math.hypot(dx, dy);
+    if (dragRef.current.movedPx < 3) return;
+    const limit = 340 * zoom;
     setPan({
       x: Math.max(-limit, Math.min(limit, dragRef.current.origX + dx)),
       y: Math.max(-limit, Math.min(limit, dragRef.current.origY + dy)),
@@ -208,23 +290,73 @@ export function EuropeVectorMap({
     dragRef.current.dragging = false;
   };
 
-  // Seçili pine odaklanma düğmesi (tam harita için)
+  const handleSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (mode === "mini" || !pickLocationMode || !onPickCoordinates) return;
+    if (dragRef.current.movedPx > 5) return;
+    const svgEl = svgRef.current;
+    if (!svgEl) return;
+
+    const rect = svgEl.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const svgX = ((e.clientX - rect.left) / rect.width) * VIEW_W;
+    const svgY = ((e.clientY - rect.top) / rect.height) * VIEW_H;
+
+    // Mevcut pan ve zoom dönüşümünün tersini alarak temel projeksiyon düzlemine dön
+    const baseX = (svgX - (VIEW_W / 2 + pan.x)) / zoom + VIEW_W / 2;
+    const baseY = (svgY - (VIEW_H / 2 + pan.y)) / zoom + VIEW_H / 2;
+
+    const inverted = BASE_PROJECTION.invert?.([baseX, baseY]);
+    if (
+      inverted &&
+      Number.isFinite(inverted[0]) &&
+      Number.isFinite(inverted[1])
+    ) {
+      const lon = Number(inverted[0].toFixed(5));
+      const lat = Number(inverted[1].toFixed(5));
+      onPickCoordinates([lon, lat]);
+    }
+  };
+
+  // Seçili pine veya önizleme konumuna odaklanma
+  const focusTargetPoint = (pt: { x: number; y: number }, targetZoom = 2.8) => {
+    setZoom(targetZoom);
+    setPan({
+      x: (VIEW_W / 2 - pt.x) * targetZoom,
+      y: (VIEW_H / 2 - pt.y) * targetZoom,
+    });
+  };
+
   const focusSelectedPin = () => {
+    if (projectedPicked) {
+      focusTargetPoint(projectedPicked, 3.2);
+      return;
+    }
     if (!selectedPinId) return;
     const found = projectedPins.find((p) => p.ann.id === selectedPinId);
     if (!found) return;
-    const targetZoom = 1.75;
-    setZoom(targetZoom);
-    setPan({
-      x: (VIEW_W / 2 - found.x) * targetZoom * 0.55,
-      y: (VIEW_H / 2 - found.y) * targetZoom * 0.55,
-    });
+    focusTargetPoint(found, 2.8);
   };
 
   const isMini = mode === "mini";
 
+  const userBadgeText = `${
+    effectiveUserLocation.resolvedDistrict
+      ? `${effectiveUserLocation.resolvedDistrict}/`
+      : ""
+  }${effectiveUserLocation.resolvedCity} · SİZ`;
+  const userBadgeWidth = Math.max(84, Math.min(168, userBadgeText.length * 5.4 + 14));
+
   return (
     <div className="relative w-full h-full select-none bg-[#E9EFFA] rounded-sm overflow-hidden">
+      {/* Haritadan Konum Seçim Modu Bilgi Çubuğu */}
+      {!isMini && pickLocationMode && (
+        <div className="absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-amber-600 text-white font-label text-label-sm shadow-md">
+          <Crosshair className="w-3.5 h-3.5 animate-pulse shrink-0" />
+          <span>Haritada kurumunuzun bulunduğu gerçek noktaya tıklayın</span>
+        </div>
+      )}
+
       {/* Tam harita etkileşim araç çubuğu */}
       {!isMini && (
         <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1 bg-light-surface-container-lowest/95 backdrop-blur-sm border border-light-primary-container rounded-sm p-1 shadow-sm">
@@ -246,7 +378,7 @@ export function EuropeVectorMap({
           >
             <ZoomOut className="w-4 h-4" />
           </button>
-          {selectedPinId && (
+          {(selectedPinId || projectedPicked) && (
             <button
               type="button"
               onClick={focusSelectedPin}
@@ -268,6 +400,7 @@ export function EuropeVectorMap({
       )}
 
       <svg
+        ref={svgRef}
         viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
         role="img"
         aria-label={
@@ -275,12 +408,18 @@ export function EuropeVectorMap({
             ? "Avrupa ortak kurumlar ve duyurular mini haritası"
             : `${callYear} ${actionCode} ülke uygunluğu ve ortak kurumlar Avrupa haritası`
         }
+        onWheel={handleWheel}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerUp}
+        onClick={handleSvgClick}
         className={`w-full h-full ${
-          !isMini ? "cursor-grab active:cursor-grabbing touch-none" : ""
+          !isMini
+            ? pickLocationMode
+              ? "cursor-crosshair touch-none"
+              : "cursor-grab active:cursor-grabbing touch-none"
+            : ""
         }`}
       >
         {/* Deniz Koordinat Izgarası */}
@@ -322,15 +461,16 @@ export function EuropeVectorMap({
                   stroke={colors.stroke}
                   strokeWidth={colors.strokeWidth / Math.sqrt(zoom)}
                   onClick={
-                    !isMini && record && onSelectCountry
+                    !isMini && !pickLocationMode && record && onSelectCountry
                       ? (e) => {
+                          if (dragRef.current.movedPx > 5) return;
                           e.stopPropagation();
                           onSelectCountry(record.iso2);
                         }
                       : undefined
                   }
                   className={
-                    !isMini && record
+                    !isMini && !pickLocationMode && record
                       ? "cursor-pointer transition-opacity hover:opacity-85"
                       : ""
                   }
@@ -356,7 +496,9 @@ export function EuropeVectorMap({
               opacity="0.38"
             >
               {projectedPins.map(({ ann, x, y }) => {
-                if (ann.countryIso2 === userCountryIso2 && ann.city === userCityLabel) {
+                if (
+                  Math.hypot(projectedUser.x - x, projectedUser.y - y) < 2
+                ) {
                   return null;
                 }
                 const midX = (projectedUser.x + x) / 2;
@@ -371,10 +513,10 @@ export function EuropeVectorMap({
             </g>
           )}
 
-          {/* Kullanıcının / Koordinatör Kurumun Konumu (Açıkça ayırt edilir) */}
+          {/* Kullanıcının / Koordinatör Kurumun Konumu */}
           <g
             transform={`translate(${projectedUser.x}, ${projectedUser.y})`}
-            aria-label={`Kurumunuzun konumu: ${userCityLabel}, ${userCountryIso2}`}
+            aria-label={`Kurumunuzun konumu: ${effectiveUserLocation.resolvedCity}, ${userCountryIso2}`}
           >
             <circle
               r={isMini ? 9 : 11 / Math.sqrt(zoom)}
@@ -392,11 +534,15 @@ export function EuropeVectorMap({
               strokeWidth={2 / Math.sqrt(zoom)}
             />
             {!isMini && (
-              <g transform={`translate(0, ${17 / Math.sqrt(zoom)}) scale(${1 / Math.sqrt(zoom)})`}>
+              <g
+                transform={`translate(0, ${17 / Math.sqrt(zoom)}) scale(${
+                  1 / Math.sqrt(zoom)
+                })`}
+              >
                 <rect
-                  x="-42"
+                  x={-userBadgeWidth / 2}
                   y="-10"
-                  width="84"
+                  width={userBadgeWidth}
                   height="15"
                   rx="2"
                   fill="#FFFFFF"
@@ -408,12 +554,12 @@ export function EuropeVectorMap({
                   x="0"
                   y="1"
                   textAnchor="middle"
-                  fontSize="9"
+                  fontSize="8.8"
                   fontFamily="var(--font-space-mono), monospace"
                   fontWeight="700"
                   fill="#900043"
                 >
-                  {userCityLabel} · SİZ
+                  {userBadgeText}
                 </text>
               </g>
             )}
@@ -423,12 +569,22 @@ export function EuropeVectorMap({
           {projectedPins.map(({ ann, x, y }) => {
             const isSelected = selectedPinId === ann.id;
             const isOpenBroadcast = ann.partnerSearchStatus === "open";
-            // Görsel ayrım: Açık etkin duyuru (yeşil/zümrüt), incelemede/kurum kaydı (çivit mavi), seçili (mor vurgu)
             const pinColor = isSelected
               ? "#7033D5"
               : isOpenBroadcast
               ? "#15803D"
               : "#1C4DD7";
+
+            const locPart = ann.district
+              ? `${ann.district}/${ann.city}`
+              : ann.city;
+            const trimmedLoc =
+              locPart.length > 20 ? `${locPart.slice(0, 19)}…` : locPart;
+            const fullLabel = `${trimmedLoc} · ${ann.countryIso2}`;
+            const labelBoxWidth = Math.max(
+              86,
+              Math.min(182, fullLabel.length * 5.3 + 14)
+            );
 
             return (
               <g
@@ -436,17 +592,20 @@ export function EuropeVectorMap({
                 transform={`translate(${x}, ${y})`}
                 role={!isMini ? "button" : undefined}
                 tabIndex={!isMini ? 0 : undefined}
-                aria-label={`${ann.institutionName} (${ann.city}, ${ann.countryIso2}) - ${ann.actionCode}`}
+                aria-label={`${ann.institutionName} (${
+                  ann.district ? `${ann.district}, ` : ""
+                }${ann.city}, ${ann.countryIso2}) - ${ann.actionCode}`}
                 onClick={
-                  onSelectPin
+                  !pickLocationMode && onSelectPin
                     ? (e) => {
+                        if (dragRef.current.movedPx > 5) return;
                         e.stopPropagation();
                         onSelectPin(ann.id);
                       }
                     : undefined
                 }
                 onKeyDown={
-                  !isMini && onSelectPin
+                  !isMini && !pickLocationMode && onSelectPin
                     ? (e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
@@ -455,7 +614,11 @@ export function EuropeVectorMap({
                       }
                     : undefined
                 }
-                className={onSelectPin ? "cursor-pointer focus:outline-none" : ""}
+                className={
+                  !pickLocationMode && onSelectPin
+                    ? "cursor-pointer focus:outline-none"
+                    : ""
+                }
               >
                 {isOpenBroadcast && (
                   <>
@@ -465,7 +628,6 @@ export function EuropeVectorMap({
                       opacity="0.28"
                       className="broadcast-ring"
                     />
-                    {/* Yanıp sönen yeşil alarm / duyuru simgesi (aktif iş birliği duyurusu) */}
                     <g
                       className="broadcast-alarm-beacon"
                       transform={`translate(0, ${
@@ -498,7 +660,6 @@ export function EuropeVectorMap({
                   strokeWidth={2 / Math.sqrt(zoom)}
                 />
 
-                {/* Küçük haritada üst üste binmeyi önlemek için yalnızca ülke kodu; tam haritada şehir + ülke etiketi */}
                 {isMini ? (
                   <text
                     x="0"
@@ -521,9 +682,9 @@ export function EuropeVectorMap({
                     })`}
                   >
                     <rect
-                      x="-44"
+                      x={-labelBoxWidth / 2}
                       y="-11"
-                      width="88"
+                      width={labelBoxWidth}
                       height="15"
                       rx="2"
                       fill={isSelected ? "#7033D5" : "#FFFFFF"}
@@ -535,18 +696,79 @@ export function EuropeVectorMap({
                       x="0"
                       y="0"
                       textAnchor="middle"
-                      fontSize="8.8"
+                      fontSize="8.6"
                       fontFamily="var(--font-space-mono), monospace"
                       fontWeight="700"
                       fill={isSelected ? "#FFFFFF" : "#1E1A2B"}
                     >
-                      {ann.city.slice(0, 10)} · {ann.countryIso2}
+                      {fullLabel}
                     </text>
                   </g>
                 )}
               </g>
             );
           })}
+
+          {/* Duyuru Oluştururken Seçilen / Tıklanan Canlı Konum Önizleme İğnesi */}
+          {!isMini && projectedPicked && (
+            <g
+              transform={`translate(${projectedPicked.x}, ${projectedPicked.y})`}
+              aria-label="Seçilen yeni duyuru konumu"
+            >
+              <circle
+                r={18 / Math.sqrt(zoom)}
+                fill="#D97706"
+                opacity="0.26"
+                className="broadcast-ring"
+              />
+              <circle
+                r={8.5 / Math.sqrt(zoom)}
+                fill="#D97706"
+                stroke="#FFFFFF"
+                strokeWidth={2.4 / Math.sqrt(zoom)}
+              />
+              <g
+                transform={`translate(0, ${-18 / Math.sqrt(zoom)}) scale(${
+                  1 / Math.sqrt(zoom)
+                })`}
+              >
+                {(() => {
+                  const previewText = pickedLocationLabel
+                    ? `YENİ KONUM: ${pickedLocationLabel}`
+                    : "SEÇİLEN DUYURU KONUMU";
+                  const boxW = Math.max(
+                    126,
+                    Math.min(230, previewText.length * 5.4 + 14)
+                  );
+                  return (
+                    <>
+                      <rect
+                        x={-boxW / 2}
+                        y="-11"
+                        width={boxW}
+                        height="16"
+                        rx="2"
+                        fill="#D97706"
+                        stroke="#FFFFFF"
+                        strokeWidth="1.2"
+                      />
+                      <text
+                        x="0"
+                        y="0"
+                        textAnchor="middle"
+                        fontSize="8.6"
+                        fontFamily="var(--font-space-mono), monospace"
+                        fontWeight="700"
+                        fill="#FFFFFF"
+                      >
+                        {previewText}
+                      </text>
+                    </>
+                  );
+                })()}
+              </g>
+            </g>
+          )}
         </g>
       </svg>
     </div>

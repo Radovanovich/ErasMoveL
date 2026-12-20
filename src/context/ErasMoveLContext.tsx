@@ -29,6 +29,10 @@ import {
   resolveCountryAndLocaleFromSignals,
   UiLocale,
 } from "@/lib/i18n/translations";
+import {
+  healLocationCoordinates,
+  resolveRealCoordinates,
+} from "@/lib/geo/locations";
 import { UiDomLocalizer } from "@/components/i18n/UiDomLocalizer";
 export type { UiLocale };
 import {
@@ -147,6 +151,12 @@ interface ErasMoveLContextValue {
     summary: string;
     seekingPartnersCount: number;
     durationMonths: number;
+    institutionName?: string;
+    countryIso2?: string;
+    city?: string;
+    district?: string;
+    coordinates?: [number, number];
+    syncToProfile?: boolean;
   }) => PartnerAnnouncement;
   partnershipRequests: PartnershipRequestRecord[];
   sendPartnershipRequest: (announcement: PartnerAnnouncement, note: string) => void;
@@ -328,8 +338,40 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
             setSelectedCountryIso2(matched.countryIso2);
           }
         }
-        if (parsed.profile) setProfile(parsed.profile);
-        if (parsed.announcements) setAnnouncements(parsed.announcements);
+        if (parsed.profile) {
+          const healedProf = healLocationCoordinates({
+            countryIso2: parsed.profile.countryIso2 || "TR",
+            city: parsed.profile.city || "Ankara",
+            district: parsed.profile.district,
+            institutionName: parsed.profile.institutionName,
+            coordinates: parsed.profile.coordinates,
+          });
+          setProfile({
+            ...parsed.profile,
+            city: healedProf.resolvedCity,
+            district: parsed.profile.district || healedProf.resolvedDistrict,
+            coordinates: healedProf.coordinates,
+          });
+        }
+        if (Array.isArray(parsed.announcements)) {
+          setAnnouncements(
+            parsed.announcements.map((ann: PartnerAnnouncement) => {
+              const healed = healLocationCoordinates({
+                countryIso2: ann.countryIso2,
+                city: ann.city,
+                district: ann.district,
+                institutionName: ann.institutionName,
+                coordinates: ann.coordinates,
+              });
+              return {
+                ...ann,
+                city: healed.resolvedCity,
+                district: ann.district || healed.resolvedDistrict,
+                coordinates: healed.coordinates,
+              };
+            })
+          );
+        }
         if (parsed.partnershipRequests)
           setPartnershipRequests(parsed.partnershipRequests);
         if (parsed.draft) {
@@ -486,18 +528,32 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         if (snap.empty) return;
         const liveItems: PartnerAnnouncement[] = snap.docs.map((d) => {
           const data = d.data();
+          const rawCountry = String(data.countryIso2 || "TR");
+          const rawCity = String(data.city || "Ankara");
+          const rawDistrict = data.district ? String(data.district) : undefined;
+          const rawInstName = String(data.institutionName || "Kurum");
+          const rawCoords: [number, number] | null = Array.isArray(data.coordinates)
+            ? [Number(data.coordinates[0]), Number(data.coordinates[1])]
+            : null;
+          const healed = healLocationCoordinates({
+            countryIso2: rawCountry,
+            city: rawCity,
+            district: rawDistrict,
+            institutionName: rawInstName,
+            coordinates: rawCoords,
+          });
+          const effectiveDistrict = rawDistrict || healed.resolvedDistrict;
           return {
             id: d.id,
             isDemoData: false,
             institutionId: String(data.authorUid || d.id),
-            institutionName: String(data.institutionName || "Kurum"),
+            institutionName: rawInstName,
             oid: String(data.oid || "E10000000"),
             accredited: Boolean(data.accredited),
-            countryIso2: String(data.countryIso2 || "TR"),
-            city: String(data.city || "Ankara"),
-            coordinates: Array.isArray(data.coordinates)
-              ? [Number(data.coordinates[0]), Number(data.coordinates[1])]
-              : [32.85, 39.93],
+            countryIso2: rawCountry,
+            city: healed.resolvedCity,
+            district: effectiveDistrict,
+            coordinates: healed.coordinates,
             actionCode: (data.actionCode || "KA122-SCH") as ActionCode,
             callYear: (Number(data.callYear) === 2027 ? 2027 : 2026) as CallYear,
             announcementType: data.announcementType || "partner_search",
@@ -515,7 +571,9 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
             contactRole: String(data.contactRole || "Erasmus+ Koordinatörü"),
             contactEmail: String(data.contactEmail || ""),
             contactPhone: String(data.contactPhone || "Uygulama içi mesajlaşma"),
-            addressAndWeb: `${data.city || ""}, ${data.countryIso2 || ""}`,
+            addressAndWeb: `${
+              effectiveDistrict ? `${effectiveDistrict}, ` : ""
+            }${healed.resolvedCity}, ${rawCountry}`,
             publishedLabelTr: "Canlı Firestore Yayını",
             openProposals: [
               {
@@ -792,7 +850,37 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
 
   const updateProfile = (patch: Partial<InstitutionProfile>) => {
     setProfile((prev) => {
-      const next = { ...prev, ...patch };
+      const merged = { ...prev, ...patch };
+      let resolvedCoords = merged.coordinates;
+      let resolvedCity = merged.city;
+      let resolvedDistrict = merged.district;
+
+      if (
+        patch.coordinates === undefined &&
+        (patch.city !== undefined ||
+          patch.district !== undefined ||
+          patch.countryIso2 !== undefined ||
+          patch.institutionName !== undefined)
+      ) {
+        const loc = resolveRealCoordinates({
+          countryIso2: merged.countryIso2,
+          city: merged.city,
+          district: merged.district,
+          institutionName: merged.institutionName,
+        });
+        resolvedCoords = loc.coordinates;
+        resolvedCity = loc.city;
+        if (patch.district === undefined && loc.district) {
+          resolvedDistrict = loc.district;
+        }
+      }
+
+      const next: InstitutionProfile = {
+        ...merged,
+        city: resolvedCity,
+        district: resolvedDistrict,
+        coordinates: resolvedCoords,
+      };
       const fb = getFirebaseClient();
       if (fb && authUser?.isFirebaseAuth) {
         void setDoc(
@@ -805,6 +893,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
             oid: next.oid,
             countryIso2: next.countryIso2,
             city: next.city,
+            district: next.district || "",
             coordinates: next.coordinates,
             institutionType: next.institutionType,
             coordinatorTitle: next.coordinatorTitle,
@@ -822,16 +911,52 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
   const publishAnnouncement: ErasMoveLContextValue["publishAnnouncement"] = (
     input
   ) => {
+    const targetCountry = (input.countryIso2 || profile.countryIso2 || "TR")
+      .trim()
+      .toUpperCase();
+    const targetInstName = (
+      input.institutionName || profile.institutionName
+    ).trim();
+    const targetCityRaw = (input.city || profile.city || "Ankara").trim();
+    const targetDistrictRaw = (
+      input.district !== undefined ? input.district : profile.district || ""
+    ).trim();
+
+    const resolvedLoc = input.coordinates
+      ? {
+          countryIso2: targetCountry,
+          city: targetCityRaw,
+          district: targetDistrictRaw || undefined,
+          coordinates: input.coordinates,
+        }
+      : resolveRealCoordinates({
+          countryIso2: targetCountry,
+          city: targetCityRaw,
+          district: targetDistrictRaw || undefined,
+          institutionName: targetInstName,
+        });
+
+    if (input.syncToProfile !== false) {
+      updateProfile({
+        institutionName: targetInstName,
+        countryIso2: resolvedLoc.countryIso2,
+        city: resolvedLoc.city,
+        district: resolvedLoc.district,
+        coordinates: resolvedLoc.coordinates,
+      });
+    }
+
     const newItem: PartnerAnnouncement = {
       id: `user-ann-${Date.now()}`,
       isDemoData: false,
       institutionId: authUser?.uid || "ankara-user",
-      institutionName: profile.institutionName,
+      institutionName: targetInstName,
       oid: profile.oid,
       accredited: profile.accredited,
-      countryIso2: profile.countryIso2,
-      city: profile.city,
-      coordinates: profile.coordinates,
+      countryIso2: resolvedLoc.countryIso2,
+      city: resolvedLoc.city,
+      district: resolvedLoc.district,
+      coordinates: resolvedLoc.coordinates,
       actionCode: input.actionCode,
       callYear: input.callYear,
       announcementType: input.announcementType,
@@ -841,7 +966,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
       summary: input.summary.trim(),
       targetAgeRange: "14–18 Yaş",
       studentStaffRatio: "Kurum Profili Kaydı",
-      languages: ["TR", "EN"],
+      languages: [resolvedLoc.countryIso2, "EN"],
       completedErasmusCount: 2,
       seekingPartnersCount: input.seekingPartnersCount,
       durationMonths: input.durationMonths,
@@ -849,7 +974,9 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
       contactRole: profile.coordinatorTitle,
       contactEmail: profile.coordinatorEmail,
       contactPhone: "Kurum profilinden doğrulanır",
-      addressAndWeb: `${profile.city}, ${profile.countryIso2}`,
+      addressAndWeb: `${
+        resolvedLoc.district ? `${resolvedLoc.district}, ` : ""
+      }${resolvedLoc.city}, ${resolvedLoc.countryIso2}`,
       publishedLabelTr: `Canlı Duyuru · ${input.callYear} Çağrısı`,
       openProposals: [
         {
@@ -879,6 +1006,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         accredited: newItem.accredited,
         countryIso2: newItem.countryIso2,
         city: newItem.city,
+        district: newItem.district || "",
         coordinates: newItem.coordinates,
         actionCode: newItem.actionCode,
         callYear: newItem.callYear,

@@ -41,6 +41,7 @@ export function MiniEuropeMapCard() {
               announcements={announcements}
               userCoordinates={profile.coordinates}
               userCityLabel={profile.city}
+              userDistrictLabel={profile.district}
               userCountryIso2={profile.countryIso2}
               selectedPinId={selectedPinId}
               onSelectPin={(pinId) =>
@@ -61,7 +62,11 @@ export function MiniEuropeMapCard() {
             <div className="flex items-start justify-between gap-1.5">
               <div className="min-w-0">
                 <span className="font-mono text-[10px] text-light-primary font-bold block">
-                  {selectedSchool.actionCode} · {selectedSchool.city} ({selectedSchool.countryIso2})
+                  {selectedSchool.actionCode} ·{" "}
+                  {selectedSchool.district
+                    ? `${selectedSchool.district}, ${selectedSchool.city}`
+                    : selectedSchool.city}{" "}
+                  ({selectedSchool.countryIso2})
                 </span>
                 <strong className="font-label text-label-sm text-light-on-surface block truncate">
                   {selectedSchool.institutionName}
