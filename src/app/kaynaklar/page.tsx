@@ -169,7 +169,15 @@ export default function ResourcesLibraryPage() {
             </div>
             <div className="flex flex-wrap gap-1">
               {(
-                ["KA122-SCH", "KA210-SCH", "KA220-SCH", "KA210-YOU"] as ActionCode[]
+                [
+                  "KA122-ADU",
+                  "KA122-SCH",
+                  "KA121-VET",
+                  "KA210-ADU",
+                  "KA210-SCH",
+                  "KA220-SCH",
+                  "KA210-YOU",
+                ] as ActionCode[]
               ).map((ac) => (
                 <button
                   key={ac}

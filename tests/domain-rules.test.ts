@@ -5,16 +5,22 @@ import {
   ERASMUS_COUNTRIES,
   evaluateCountryEligibility,
   getActionRuleSpec,
+  isKa1MobilityAction,
 } from "../src/lib/erasmus/rules";
 import {
   calculateKa122EstimatedTotalEur,
+  calculateKa1OfficialBudgetBreakdown,
+  createEmptyDraftDefaults,
   ProjectPreparationDraft,
   runConsistencyChecks,
 } from "../src/lib/erasmus/consistency";
 import { NATIONAL_AGENCIES_DIRECTORY } from "../src/lib/erasmus/national-agencies";
 
 const SUPPORTED_ACTIONS: ActionCode[] = [
+  "KA122-ADU",
   "KA122-SCH",
+  "KA121-VET",
+  "KA210-ADU",
   "KA210-SCH",
   "KA220-SCH",
   "KA210-YOU",
@@ -22,8 +28,53 @@ const SUPPORTED_ACTIONS: ActionCode[] = [
 
 function makeBaseDraft(actionCode: ActionCode, callYear: 2026 | 2027): ProjectPreparationDraft {
   const spec = getActionRuleSpec(actionCode, callYear);
-  const isKa1 = spec.budgetModel === "unit_cost";
+  const isKa1 = isKa1MobilityAction(actionCode);
   return {
+    ...createEmptyDraftDefaults({
+      accreditationCode: actionCode === "KA121-VET" ? "2024-1-TR01-KA120-VET-000123" : "",
+      selectedTopics: ["Environment and climate change"],
+      objectiveItems: [
+        {
+          id: "obj-1",
+          title: "Sentetik Test Hedefi 1",
+          explanation: "Tespit edilen kurumsal ihtiyacı Avrupa iyi uygulaması ile karşılar.",
+          measuringSuccess: "Ön-son testte %35 gelişim.",
+        },
+      ],
+      mobilityFlows: isKa1
+        ? [
+            {
+              id: "flow-1",
+              flowCode: "JOBSH-01",
+              activityType: "job_shadowing",
+              destinationCountryIso2: "DE",
+              participantsCount: 4,
+              durationDays: 5,
+              travelDays: 2,
+              accompanyingPersonsCount: 0,
+              accompanyingDurationDays: 0,
+              fewerOpportunitiesCount: 1,
+              blendedMobility: false,
+              greenTravel: true,
+              nonTeachingStaffCount: 0,
+              travelDistanceBandId: "500-1999",
+              dailyIndividualRateEur: 144,
+              language: "English",
+              olsAvailableCount: 0,
+              preparatoryVisitParticipants: 2,
+              courseDaysPerParticipant: 0,
+              inclusionSupportParticipantsEur: 0,
+              inclusionSupportParticipantsNote: "",
+              exceptionalExpensiveTravel: false,
+              plannedContentAndProfiles: "Sentetik içerik ve katılımcı profili.",
+              expectedLearningOutcomes: "Sentetik öğrenme çıktıları.",
+              learningOutcomesEvaluation: "Europass ve ön-son anket.",
+              linkedObjectiveIds: ["obj-1"],
+              hostingOrgSearchAndProfile: "EPALE / ESEP üzerinden seçilecektir.",
+            },
+          ]
+        : [],
+    }),
     id: `syn-${actionCode}-${callYear}`,
     title: `Sentetik Test Projesi (${actionCode} ${callYear})`,
     actionCode,
@@ -54,20 +105,23 @@ function makeBaseDraft(actionCode: ActionCode, callYear: 2026 | 2027): ProjectPr
       preparatoryVisitParticipants: 0,
       inclusionParticipants: isKa1 ? 2 : 0,
     },
-    partners:
-      actionCode === "KA220-SCH"
+    partners: isKa1
+      ? [
+          { id: "p1", orgName: "Sentetik TR", oid: "E10000001", countryIso2: "TR", city: "Ankara", role: "applicant_coordinator", assignedResponsibility: "Yönetim" },
+        ]
+      : actionCode === "KA220-SCH"
         ? [
-            { id: "p1", orgName: "Sentetik TR", oid: "E10000001", countryIso2: "TR", city: "Ankara", role: "applicant_coordinator", assignedResponsibility: "Yönetim" },
-            { id: "p2", orgName: "Sentetik DE", oid: "E10000002", countryIso2: "DE", city: "Berlin", role: "full_partner", assignedResponsibility: "WP2" },
-            { id: "p3", orgName: "Sentetik ES", oid: "E10000003", countryIso2: "ES", city: "Madrid", role: "full_partner", assignedResponsibility: "WP3" },
+            { id: "p1", orgName: "Sentetik TR", oid: "E10000001", countryIso2: "TR", city: "Ankara", role: "applicant_coordinator", assignedResponsibility: "Yönetim ve kalite güvencesi" },
+            { id: "p2", orgName: "Sentetik DE", oid: "E10000002", countryIso2: "DE", city: "Berlin", role: "full_partner", assignedResponsibility: "WP2 teknik içerik üretimi" },
+            { id: "p3", orgName: "Sentetik ES", oid: "E10000003", countryIso2: "ES", city: "Madrid", role: "full_partner", assignedResponsibility: "WP3 pilot uygulama lideri" },
           ]
         : [
-            { id: "p1", orgName: "Sentetik TR", oid: "E10000001", countryIso2: "TR", city: "Ankara", role: "applicant_coordinator", assignedResponsibility: "Yönetim" },
-            { id: "p2", orgName: "Sentetik IT", oid: "E10000002", countryIso2: "IT", city: "Roma", role: "full_partner", assignedResponsibility: "Uygulama" },
+            { id: "p1", orgName: "Sentetik TR", oid: "E10000001", countryIso2: "TR", city: "Ankara", role: "applicant_coordinator", assignedResponsibility: "Yönetim ve koordinasyon" },
+            { id: "p2", orgName: "Sentetik IT", oid: "E10000002", countryIso2: "IT", city: "Roma", role: "full_partner", assignedResponsibility: "Uygulama ve yaygınlaştırma" },
           ],
     workPackages: [
-      { id: "w1", code: "WP1", title: "Yönetim", leadCountryIso2: "TR", startMonth: 1, endMonth: 6, indicators: "2 rapor", allocatedSharePercent: 30 },
-      { id: "w2", code: "WP2", title: "Uygulama", leadCountryIso2: "DE", startMonth: 2, endMonth: 12, indicators: "4 çıktı", allocatedSharePercent: 70 },
+      { id: "w1", code: "WP1", title: "Yönetim", leadCountryIso2: "TR", startMonth: 1, endMonth: 6, indicators: "2 ara kalite raporu tamamlandı", allocatedSharePercent: 20 },
+      { id: "w2", code: "WP2", title: "Uygulama", leadCountryIso2: "DE", startMonth: 2, endMonth: 12, indicators: "4 açık lisanslı modül çıktısı", allocatedSharePercent: 80 },
     ],
     updatedAt: new Date().toISOString(),
   };
@@ -114,18 +168,18 @@ test("Her geçerli 2026 kategorisinde sıfır kural hatası (error=0)", () => {
   }
 });
 
-test("Negatif testler: geçersiz süre, bütçe != %100, yetersiz ortak, KA122 mentor sınırı, 2027 uyarısı", () => {
-  // 1. KA122 süre aşımı (24 ay > max 18) & eşzamanlı mentor > 2
+test("Negatif testler: geçersiz süre, bütçe != %100, yetersiz ortak, KA122 hazırlık ziyareti sınırı, 2027 uyarısı", () => {
+  // 1. KA122 süre aşımı (24 ay > max 18) & hazırlık ziyareti > 3
   const badKa122 = makeBaseDraft("KA122-SCH", 2026);
   badKa122.durationMonths = 24;
-  badKa122.ka122UnitParams.jobShadowingSameMentorConcurrent = 4;
+  badKa122.mobilityFlows[0].preparatoryVisitParticipants = 5;
   const ka122Errors = runConsistencyChecks(badKa122).filter((i) => i.severity === "error");
-  assert.ok(ka122Errors.length >= 2, "KA122 süre ve mentor hataları yakalanmalı");
+  assert.ok(ka122Errors.length >= 2, "KA122 süre ve hazırlık ziyareti hataları yakalanmalı");
 
   // 2. KA220 yetersiz ortak (2 < 3) ve WP toplamı != %100
   const badKa220 = makeBaseDraft("KA220-SCH", 2026);
   badKa220.partners = badKa220.partners.slice(0, 2);
-  badKa220.workPackages[1].allocatedSharePercent = 50; // toplam 80
+  badKa220.workPackages[1].allocatedSharePercent = 50; // toplam 70
   const ka220Errors = runConsistencyChecks(badKa220).filter((i) => i.severity === "error");
   assert.ok(ka220Errors.length >= 2, "KA220 ortak sayısı ve bütçe toplam hatası yakalanmalı");
 
@@ -140,4 +194,30 @@ test("Negatif testler: geçersiz süre, bütçe != %100, yetersiz ortak, KA122 m
   // 4. KA122 birim maliyet hesaplayıcı pozitif değer üretir
   const ka1Totals = calculateKa122EstimatedTotalEur(makeBaseDraft("KA122-SCH", 2026));
   assert.ok(ka1Totals.totalEur > 0);
+});
+
+test("Resmî PDF KA122-ADU-204D7314 bütçe eşitliği (5.165,00 EUR)", () => {
+  const pdfDraft = makeBaseDraft("KA122-ADU", 2026);
+  pdfDraft.mobilityFlows = [
+    {
+      ...pdfDraft.mobilityFlows[0],
+      flowCode: "JOBSH-01",
+      activityType: "job_shadowing",
+      destinationCountryIso2: "BE",
+      participantsCount: 6,
+      durationDays: 5,
+      travelDays: 0,
+      fewerOpportunitiesCount: 1,
+      olsAvailableCount: 0,
+      preparatoryVisitParticipants: 3,
+      travelDistanceBandId: "none",
+      dailyIndividualRateEur: 0,
+    },
+  ];
+  const bd = calculateKa1OfficialBudgetBreakdown(pdfDraft);
+  assert.equal(bd.organisationalSupportEur, 2100);
+  assert.equal(bd.linguisticSupportEur, 900);
+  assert.equal(bd.preparatoryVisitsEur, 2040);
+  assert.equal(bd.inclusionSupportOrgsEur, 125);
+  assert.equal(bd.totalEur, 5165);
 });

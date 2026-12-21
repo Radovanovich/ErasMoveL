@@ -1,8 +1,16 @@
 import {
   ActionCode,
   CallYear,
+  KA1_COURSE_FEE_DAILY_EUR,
+  KA1_COURSE_FEE_MAX_PER_PAX_EUR,
+  KA1_INCLUSION_SUPPORT_ORG_UNIT_EUR,
+  KA1_LINGUISTIC_SUPPORT_UNIT_EUR,
+  KA1_PREPARATORY_VISIT_UNIT_EUR,
+  Ka1ActivityTypeId,
   evaluateCountryEligibility,
   getActionRuleSpec,
+  getKa1ActivityTypeSpec,
+  isKa1MobilityAction,
 } from "./rules";
 
 export interface DraftPartnerEntry {
@@ -26,6 +34,120 @@ export interface DraftWorkPackageEntry {
   allocatedSharePercent: number;
 }
 
+/**
+ * Resmî AB Webform (af-ui-forms v4.4.1-10) — Background bölümü
+ * "Who are you as an organisation?" + Organisation size + Past participation
+ */
+export interface OfficialBackgroundProfile {
+  isPublicBody: boolean;
+  isNonProfit: boolean;
+  organisationType: string;
+  mainActivitiesAndProgrammes: string;
+  learnerProfilesAndFewerOpportunities: string;
+  yearsOfExperience: number;
+  numberOfLearners: number;
+  numberOfTeachingStaff: number;
+  numberOfNonTeachingStaff: number;
+  isNewcomer: boolean;
+  isLessExperienced: boolean;
+  isFirstTimeApplicant: boolean;
+  pastParticipationComments: string;
+}
+
+/**
+ * Resmî AB Webform — Project Objectives: List of objectives (Objective 1..N)
+ */
+export interface OfficialObjectiveItem {
+  id: string;
+  title: string; // max 250 chars
+  explanation: string; // max 3000 chars
+  measuringSuccess: string; // max 3000 chars
+}
+
+/**
+ * Resmî AB Webform — Activities: Mobility Flow + 5 Description sorusu
+ */
+export interface OfficialMobilityFlow {
+  id: string;
+  flowCode: string; // Örn: JOBSH-01, COURS-01, GRP-01
+  activityType: Ka1ActivityTypeId;
+  destinationCountryIso2: string;
+  participantsCount: number;
+  durationDays: number;
+  travelDays: number; // 0..6 (0 -> hesaplanmamış taslak, standart 2, yeşil seyahat azami 6)
+  accompanyingPersonsCount: number;
+  accompanyingDurationDays: number;
+  fewerOpportunitiesCount: number;
+  blendedMobility: boolean;
+  greenTravel: boolean;
+  nonTeachingStaffCount: number;
+  travelDistanceBandId: string; // "none" | "10-99" | "100-499" | ... | "8000+"
+  dailyIndividualRateEur: number;
+  language: string;
+  olsAvailableCount: number;
+  preparatoryVisitParticipants: number;
+  courseDaysPerParticipant: number;
+  inclusionSupportParticipantsEur: number;
+  inclusionSupportParticipantsNote: string;
+  exceptionalExpensiveTravel: boolean;
+  plannedContentAndProfiles: string;
+  expectedLearningOutcomes: string;
+  learningOutcomesEvaluation: string;
+  linkedObjectiveIds: string[];
+  hostingOrgSearchAndProfile: string;
+}
+
+/**
+ * Resmî AB Webform — Budget > Exceptional costs
+ */
+export interface OfficialExceptionalCostItem {
+  id: string;
+  costType: "visa_residence_medical" | "expensive_travel" | "financial_guarantee";
+  flowCode: string;
+  destinationCountryIso2: string;
+  supportedPersonsCount: number;
+  descriptionAndJustification: string;
+  eligibleCostsEur: number;
+  supportRatePct: 80 | 100;
+}
+
+/**
+ * Resmî AB Webform — Follow-up (6 tam soru)
+ */
+export interface OfficialFollowUpAnswers {
+  basicPrinciplesContribution: string;
+  projectTeamAndDivisionOfTasks: string;
+  integrationIntoRegularWork: string;
+  shareWithinOrganisation: string;
+  shareWithOtherOrgsAndPublic: string;
+  publiclyAcknowledgeEuFunding: string;
+}
+
+/**
+ * Resmî AB Webform — Project summary (i. Background, ii. Objectives, iii. Results × TR/EN)
+ */
+export interface OfficialSummaryParts {
+  backgroundTr: string;
+  backgroundEn: string;
+  objectivesTr: string;
+  objectivesEn: string;
+  resultsTr: string;
+  resultsEn: string;
+}
+
+/**
+ * Resmî AB Webform — Application conditions (7 yasal onay kutusu)
+ */
+export interface OfficialApplicationConditions {
+  euValuesAdherence: boolean;
+  euValuesEvaluationAgreed: boolean;
+  noEuSanctions: boolean;
+  noRussianOwnership: boolean;
+  originalContentAuthored: boolean;
+  noExternalPaidDrafting: boolean;
+  dataProtectionAcknowledged: boolean;
+}
+
 export interface ProjectPreparationDraft {
   id: string;
   title: string;
@@ -42,6 +164,23 @@ export interface ProjectPreparationDraft {
   secondaryPriority: string;
   targetAgeGroup: string;
   durationMonths: number;
+  // --- Resmî AB Webform (af-ui-forms v4.4.1-10) Yapısal Alanları ---
+  ka1ProjectType: "individual_organisation" | "mobility_consortium_coordinator";
+  applicantWebsite: string;
+  hasSupportingOrganisations: boolean;
+  supportingOrganisationsNote: string;
+  backgroundProfile: OfficialBackgroundProfile;
+  objectiveItems: OfficialObjectiveItem[];
+  selectedTopics: string[];
+  mobilityFlows: OfficialMobilityFlow[];
+  exceptionalCosts: OfficialExceptionalCostItem[];
+  naRequestedFinancialGuarantee: boolean;
+  qualityStandardsReadConfirmed: boolean;
+  qualityStandardsEvaluationAgreed: boolean;
+  followUp: OfficialFollowUpAnswers;
+  summaryParts: OfficialSummaryParts;
+  applicationConditions: OfficialApplicationConditions;
+  // --- Özet / Geriye Dönük Senkron Metin Alanları ---
   summary: string;
   summaryEn: string;
   needsAnalysis: string;
@@ -103,10 +242,55 @@ export const DEFAULT_QUALITY_STANDARDS_CHECKLIST: Record<string, boolean> = {
 };
 
 export const DEFAULT_PRE_SUBMISSION_CHECKLIST: Record<string, boolean> = {
-  eligibility_criteria_met: false,
-  all_mandatory_fields_completed: false,
-  no_double_eu_funding: false,
-  data_protection_notice_accepted: false,
+  fulfills_eligibility_criteria: false,
+  all_relevant_fields_completed: false,
+  correct_national_agency_chosen: false,
+  correct_field_chosen: false,
+  ors_documents_up_to_date: false,
+};
+
+export const DEFAULT_BACKGROUND_PROFILE: OfficialBackgroundProfile = {
+  isPublicBody: true,
+  isNonProfit: true,
+  organisationType: "School/Institute/Educational centre – General education (secondary level)",
+  mainActivitiesAndProgrammes: "",
+  learnerProfilesAndFewerOpportunities: "",
+  yearsOfExperience: 10,
+  numberOfLearners: 0,
+  numberOfTeachingStaff: 0,
+  numberOfNonTeachingStaff: 0,
+  isNewcomer: false,
+  isLessExperienced: true,
+  isFirstTimeApplicant: false,
+  pastParticipationComments: "",
+};
+
+export const DEFAULT_FOLLOW_UP: OfficialFollowUpAnswers = {
+  basicPrinciplesContribution: "",
+  projectTeamAndDivisionOfTasks: "",
+  integrationIntoRegularWork: "",
+  shareWithinOrganisation: "",
+  shareWithOtherOrgsAndPublic: "",
+  publiclyAcknowledgeEuFunding: "",
+};
+
+export const DEFAULT_SUMMARY_PARTS: OfficialSummaryParts = {
+  backgroundTr: "",
+  backgroundEn: "",
+  objectivesTr: "",
+  objectivesEn: "",
+  resultsTr: "",
+  resultsEn: "",
+};
+
+export const DEFAULT_APPLICATION_CONDITIONS: OfficialApplicationConditions = {
+  euValuesAdherence: false,
+  euValuesEvaluationAgreed: false,
+  noEuSanctions: false,
+  noRussianOwnership: false,
+  originalContentAuthored: false,
+  noExternalPaidDrafting: false,
+  dataProtectionAcknowledged: false,
 };
 
 export function createEmptyDraftDefaults(
@@ -134,6 +318,7 @@ export function createEmptyDraftDefaults(
   | "workPackages"
   | "updatedAt"
 > {
+  const legacyChecklist = base?.preSubmissionChecklist || {};
   return {
     titleEn: base?.titleEn ?? "",
     acronym: base?.acronym ?? "",
@@ -143,6 +328,42 @@ export function createEmptyDraftDefaults(
     startDate: base?.startDate ?? "2026-09-01",
     accreditationCode: base?.accreditationCode ?? "",
     secondaryPriority: base?.secondaryPriority ?? "",
+    ka1ProjectType:
+      base?.ka1ProjectType === "mobility_consortium_coordinator"
+        ? "mobility_consortium_coordinator"
+        : "individual_organisation",
+    applicantWebsite: base?.applicantWebsite ?? "",
+    hasSupportingOrganisations: Boolean(base?.hasSupportingOrganisations),
+    supportingOrganisationsNote: base?.supportingOrganisationsNote ?? "",
+    backgroundProfile: {
+      ...DEFAULT_BACKGROUND_PROFILE,
+      ...(base?.backgroundProfile || {}),
+    },
+    objectiveItems: Array.isArray(base?.objectiveItems) ? base.objectiveItems : [],
+    selectedTopics: Array.isArray(base?.selectedTopics)
+      ? base.selectedTopics.slice(0, 3)
+      : [],
+    mobilityFlows: Array.isArray(base?.mobilityFlows) ? base.mobilityFlows : [],
+    exceptionalCosts: Array.isArray(base?.exceptionalCosts)
+      ? base.exceptionalCosts
+      : [],
+    naRequestedFinancialGuarantee: Boolean(base?.naRequestedFinancialGuarantee),
+    qualityStandardsReadConfirmed: Boolean(base?.qualityStandardsReadConfirmed),
+    qualityStandardsEvaluationAgreed: Boolean(
+      base?.qualityStandardsEvaluationAgreed
+    ),
+    followUp: {
+      ...DEFAULT_FOLLOW_UP,
+      ...(base?.followUp || {}),
+    },
+    summaryParts: {
+      ...DEFAULT_SUMMARY_PARTS,
+      ...(base?.summaryParts || {}),
+    },
+    applicationConditions: {
+      ...DEFAULT_APPLICATION_CONDITIONS,
+      ...(base?.applicationConditions || {}),
+    },
     evidenceBaseline: base?.evidenceBaseline ?? "",
     participantProfile: base?.participantProfile ?? "",
     barriersAndInclusion: base?.barriersAndInclusion ?? "",
@@ -162,8 +383,26 @@ export function createEmptyDraftDefaults(
       ...(base?.qualityStandardsChecklist || {}),
     },
     preSubmissionChecklist: {
-      ...DEFAULT_PRE_SUBMISSION_CHECKLIST,
-      ...(base?.preSubmissionChecklist || {}),
+      fulfills_eligibility_criteria: Boolean(
+        legacyChecklist.fulfills_eligibility_criteria ??
+          legacyChecklist.eligibility_criteria_met
+      ),
+      all_relevant_fields_completed: Boolean(
+        legacyChecklist.all_relevant_fields_completed ??
+          legacyChecklist.all_mandatory_fields_completed
+      ),
+      correct_national_agency_chosen: Boolean(
+        legacyChecklist.correct_national_agency_chosen ??
+          legacyChecklist.no_double_eu_funding
+      ),
+      correct_field_chosen: Boolean(
+        legacyChecklist.correct_field_chosen ??
+          legacyChecklist.eligibility_criteria_met
+      ),
+      ors_documents_up_to_date: Boolean(
+        legacyChecklist.ors_documents_up_to_date ??
+          legacyChecklist.data_protection_notice_accepted
+      ),
     },
     annexChecklist: {
       ...DEFAULT_ANNEX_CHECKLIST,
@@ -172,12 +411,129 @@ export function createEmptyDraftDefaults(
   };
 }
 
+/**
+ * Yapısal resmî alanlar doluysa, geriye dönük uyumlu özet/anlatı alanlarını otomatik doldurur veya senkronize eder.
+ */
+export function syncLegacyNarrativeFieldsFromOfficial(
+  draft: ProjectPreparationDraft
+): ProjectPreparationDraft {
+  const next = { ...draft };
+
+  // summaryParts -> summary & summaryEn
+  const sp = next.summaryParts;
+  if (
+    sp &&
+    (sp.backgroundTr.trim() || sp.objectivesTr.trim() || sp.resultsTr.trim())
+  ) {
+    next.summary = [
+      sp.backgroundTr.trim() ? `Arka Plan: ${sp.backgroundTr.trim()}` : "",
+      sp.objectivesTr.trim() ? `Hedefler: ${sp.objectivesTr.trim()}` : "",
+      sp.resultsTr.trim() ? `Sonuçlar: ${sp.resultsTr.trim()}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+  }
+  if (
+    sp &&
+    (sp.backgroundEn.trim() || sp.objectivesEn.trim() || sp.resultsEn.trim())
+  ) {
+    next.summaryEn = [
+      sp.backgroundEn.trim() ? `Background: ${sp.backgroundEn.trim()}` : "",
+      sp.objectivesEn.trim() ? `Objectives: ${sp.objectivesEn.trim()}` : "",
+      sp.resultsEn.trim() ? `Results: ${sp.resultsEn.trim()}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+  }
+
+  // objectiveItems -> objectives & smartIndicators
+  if (next.objectiveItems.length > 0 && isKa1MobilityAction(next.actionCode)) {
+    next.objectives = next.objectiveItems
+      .map(
+        (obj, idx) =>
+          `Objective ${idx + 1}: ${obj.title}\nAçıklama: ${obj.explanation}\nBaşarı Ölçümü: ${obj.measuringSuccess}`
+      )
+      .join("\n\n");
+    next.smartIndicators = next.objectiveItems
+      .map((obj, idx) => `Hedef ${idx + 1} Ölçümü: ${obj.measuringSuccess}`)
+      .filter((s) => s.trim().length > 18)
+      .join(" | ");
+  }
+
+  // backgroundProfile -> applicantProfileAndExperience
+  if (
+    next.backgroundProfile &&
+    (next.backgroundProfile.mainActivitiesAndProgrammes.trim() ||
+      next.backgroundProfile.learnerProfilesAndFewerOpportunities.trim())
+  ) {
+    const bp = next.backgroundProfile;
+    next.applicantProfileAndExperience = [
+      bp.mainActivitiesAndProgrammes.trim(),
+      bp.learnerProfilesAndFewerOpportunities.trim(),
+      `Deneyim: ${bp.yearsOfExperience} yıl | Öğrenici: ${bp.numberOfLearners} | Eğitici/Öğretmen: ${bp.numberOfTeachingStaff} | Diğer Personel: ${bp.numberOfNonTeachingStaff}`,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+  }
+
+  // mobilityFlows -> activitiesAndMethodology & evaluationRecognition
+  if (next.mobilityFlows.length > 0 && isKa1MobilityAction(next.actionCode)) {
+    next.activitiesAndMethodology = next.mobilityFlows
+      .map((f) => {
+        const spec = getKa1ActivityTypeSpec(f.activityType);
+        return `${f.flowCode} (${spec.labelEnByAction[next.actionCode] || spec.labelEnDefault} -> ${f.destinationCountryIso2}, ${f.participantsCount} katılımcı, ${f.durationDays} gün): ${f.plannedContentAndProfiles}`;
+      })
+      .join("\n\n");
+    if (!next.evaluationRecognition.trim()) {
+      next.evaluationRecognition = next.mobilityFlows
+        .map((f) => `${f.flowCode}: ${f.learningOutcomesEvaluation}`)
+        .filter((s) => s.length > 10)
+        .join("\n\n");
+    }
+  }
+
+  // followUp -> disseminationPlan, sustainabilityPlan, greenAndDigitalPractices, cooperationGovernance
+  if (isKa1MobilityAction(next.actionCode) && next.followUp) {
+    const fu = next.followUp;
+    const dissem = [
+      fu.shareWithinOrganisation.trim()
+        ? `Kurum İçi: ${fu.shareWithinOrganisation.trim()}`
+        : "",
+      fu.shareWithOtherOrgsAndPublic.trim()
+        ? `Diğer Kurumlar ve Kamuoyu: ${fu.shareWithOtherOrgsAndPublic.trim()}`
+        : "",
+      fu.publiclyAcknowledgeEuFunding.trim()
+        ? `AB Görünürlüğü: ${fu.publiclyAcknowledgeEuFunding.trim()}`
+        : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    if (dissem) next.disseminationPlan = dissem;
+    if (fu.integrationIntoRegularWork.trim()) {
+      next.sustainabilityPlan = fu.integrationIntoRegularWork.trim();
+    }
+    if (fu.basicPrinciplesContribution.trim()) {
+      next.greenAndDigitalPractices = fu.basicPrinciplesContribution.trim();
+    }
+    if (fu.projectTeamAndDivisionOfTasks.trim()) {
+      next.cooperationGovernance = fu.projectTeamAndDivisionOfTasks.trim();
+    }
+  }
+
+  // selectedTopics -> priorityTheme
+  if (next.selectedTopics.length > 0 && !next.priorityTheme.trim()) {
+    next.priorityTheme = next.selectedTopics.join(" · ");
+  }
+
+  return next;
+}
+
 export function normalizeProjectDraft(
   partial: Partial<ProjectPreparationDraft>,
   fallback: ProjectPreparationDraft
 ): ProjectPreparationDraft {
   const merged = { ...fallback, ...partial };
-  return {
+  const normalized: ProjectPreparationDraft = {
     ...merged,
     ...createEmptyDraftDefaults(merged),
     ka122UnitParams: {
@@ -191,6 +547,7 @@ export function normalizeProjectDraft(
       ? partial.workPackages
       : fallback.workPackages,
   };
+  return syncLegacyNarrativeFieldsFromOfficial(normalized);
 }
 
 export function extractVerificationPlaceholders(
@@ -255,6 +612,218 @@ export interface ConsistencyCheckItem {
   detailTr: string;
 }
 
+export interface Ka1FlowBudgetRow {
+  flowId: string;
+  flowCode: string;
+  activityType: Ka1ActivityTypeId;
+  activityLabelEn: string;
+  activityLabelTr: string;
+  destinationCountryIso2: string;
+  participantsCount: number;
+  organisationalSupportEur: number;
+  travelEur: number;
+  individualSupportEur: number;
+  courseFeesEur: number;
+  linguisticSupportEur: number;
+  preparatoryVisitsEur: number;
+  inclusionSupportOrgsEur: number;
+  inclusionSupportParticipantsEur: number;
+  exceptionalCostsEur: number;
+  totalEur: number;
+}
+
+export interface Ka1OfficialBudgetBreakdown {
+  rows: Ka1FlowBudgetRow[];
+  organisationalSupportEur: number;
+  travelEur: number;
+  individualSupportEur: number;
+  courseFeesEur: number;
+  linguisticSupportEur: number;
+  preparatoryVisitsEur: number;
+  inclusionSupportOrgsEur: number;
+  inclusionSupportParticipantsEur: number;
+  exceptionalCostsEur: number;
+  totalParticipantsCount: number;
+  totalEur: number;
+}
+
+/**
+ * Resmî AB Webform (af-ui-forms v4.4.1-10) 7+1 Bütçe Özeti Hesaplayıcısı
+ * KA122-ADU-204D7314 PDF s. 14–21 ile kuruşu kuruşuna eşleşir:
+ *  - Job-shadowing / Teaching / Individual learner: Organisational support = 350 €/kişi
+ *  - Courses / Group learners / Invited experts / Hosting teachers: Organisational support = 100 €/kişi
+ *  - Course fees (Courses only): 80 €/gün, katılımcı başı azami 800 €
+ *  - Linguistic support: max(0, participants - olsAvailableCount) * 150 €
+ *  - Preparatory visits: preparatoryVisitParticipants * 680 €
+ *  - Inclusion support for organisations: fewerOpportunitiesCount * 125 €
+ */
+export function calculateKa1OfficialBudgetBreakdown(
+  draft: ProjectPreparationDraft
+): Ka1OfficialBudgetBreakdown {
+  const spec = getActionRuleSpec(
+    isKa1MobilityAction(draft.actionCode) ? draft.actionCode : "KA122-ADU",
+    draft.callYear
+  );
+  const travelBands = spec.unitCostReference?.travelBands || [];
+
+  const rows: Ka1FlowBudgetRow[] = (draft.mobilityFlows || []).map((flow) => {
+    const actSpec = getKa1ActivityTypeSpec(flow.activityType);
+    const pax = Math.max(0, Math.round(Number(flow.participantsCount) || 0));
+    const days = Math.max(0, Math.round(Number(flow.durationDays) || 0));
+    const travelDays = Math.max(0, Math.min(6, Math.round(Number(flow.travelDays) || 0)));
+    const accPax = Math.max(0, Math.round(Number(flow.accompanyingPersonsCount) || 0));
+    const accDays = Math.max(0, Math.round(Number(flow.accompanyingDurationDays) || 0));
+    const fewerOpp = Math.max(0, Math.min(pax, Math.round(Number(flow.fewerOpportunitiesCount) || 0)));
+    const olsAvail = Math.max(0, Math.min(pax, Math.round(Number(flow.olsAvailableCount) || 0)));
+    const prepPax = Math.max(0, Math.round(Number(flow.preparatoryVisitParticipants) || 0));
+    const dailyRate = Math.max(0, Number(flow.dailyIndividualRateEur) || 0);
+    const courseDays = Math.max(0, Math.round(Number(flow.courseDaysPerParticipant) || 0));
+
+    const organisationalSupportEur = pax * actSpec.orgSupportEurPerPax;
+
+    let travelEur = 0;
+    if (
+      flow.travelDistanceBandId &&
+      flow.travelDistanceBandId !== "none" &&
+      !flow.exceptionalExpensiveTravel
+    ) {
+      const band = travelBands.find((b) => b.bandId === flow.travelDistanceBandId);
+      if (band) {
+        const unit = flow.greenTravel ? band.greenEur : band.standardEur;
+        travelEur = (pax + accPax) * unit;
+      }
+    }
+
+    const individualSupportEur =
+      dailyRate <= 0
+        ? 0
+        : Math.round(
+            (pax * (days + travelDays) + accPax * (accDays + travelDays)) *
+              dailyRate
+          );
+
+    const courseFeesEur =
+      flow.activityType === "courses_training"
+        ? pax *
+          Math.min(
+            KA1_COURSE_FEE_MAX_PER_PAX_EUR,
+            courseDays * KA1_COURSE_FEE_DAILY_EUR
+          )
+        : 0;
+
+    const linguisticSupportEur =
+      Math.max(0, pax - olsAvail) * KA1_LINGUISTIC_SUPPORT_UNIT_EUR;
+
+    const preparatoryVisitsEur = prepPax * KA1_PREPARATORY_VISIT_UNIT_EUR;
+
+    const inclusionSupportOrgsEur =
+      fewerOpp * KA1_INCLUSION_SUPPORT_ORG_UNIT_EUR;
+
+    const inclusionSupportParticipantsEur = Math.max(
+      0,
+      Math.round(Number(flow.inclusionSupportParticipantsEur) || 0)
+    );
+
+    const flowExceptionalEur = (draft.exceptionalCosts || [])
+      .filter((c) => c.flowCode === flow.flowCode)
+      .reduce(
+        (sum, c) =>
+          sum +
+          Math.round(
+            Math.max(0, Number(c.eligibleCostsEur) || 0) *
+              ((c.supportRatePct || 80) / 100)
+          ),
+        0
+      );
+
+    const totalEur =
+      organisationalSupportEur +
+      travelEur +
+      individualSupportEur +
+      courseFeesEur +
+      linguisticSupportEur +
+      preparatoryVisitsEur +
+      inclusionSupportOrgsEur +
+      inclusionSupportParticipantsEur +
+      flowExceptionalEur;
+
+    return {
+      flowId: flow.id,
+      flowCode: flow.flowCode,
+      activityType: flow.activityType,
+      activityLabelEn:
+        actSpec.labelEnByAction[draft.actionCode] || actSpec.labelEnDefault,
+      activityLabelTr:
+        actSpec.labelTrByAction[draft.actionCode] || actSpec.labelTrDefault,
+      destinationCountryIso2: flow.destinationCountryIso2,
+      participantsCount: pax,
+      organisationalSupportEur,
+      travelEur,
+      individualSupportEur,
+      courseFeesEur,
+      linguisticSupportEur,
+      preparatoryVisitsEur,
+      inclusionSupportOrgsEur,
+      inclusionSupportParticipantsEur,
+      exceptionalCostsEur: flowExceptionalEur,
+      totalEur,
+    };
+  });
+
+  // Herhangi bir akışa bağlanmamış istisnai giderler (örn. mali teminat)
+  const unmatchedExceptionalEur = (draft.exceptionalCosts || [])
+    .filter((c) => !rows.some((r) => r.flowCode === c.flowCode))
+    .reduce(
+      (sum, c) =>
+        sum +
+        Math.round(
+          Math.max(0, Number(c.eligibleCostsEur) || 0) *
+            ((c.supportRatePct || 80) / 100)
+        ),
+      0
+    );
+
+  const organisationalSupportEur = rows.reduce((s, r) => s + r.organisationalSupportEur, 0);
+  const travelEur = rows.reduce((s, r) => s + r.travelEur, 0);
+  const individualSupportEur = rows.reduce((s, r) => s + r.individualSupportEur, 0);
+  const courseFeesEur = rows.reduce((s, r) => s + r.courseFeesEur, 0);
+  const linguisticSupportEur = rows.reduce((s, r) => s + r.linguisticSupportEur, 0);
+  const preparatoryVisitsEur = rows.reduce((s, r) => s + r.preparatoryVisitsEur, 0);
+  const inclusionSupportOrgsEur = rows.reduce((s, r) => s + r.inclusionSupportOrgsEur, 0);
+  const inclusionSupportParticipantsEur = rows.reduce(
+    (s, r) => s + r.inclusionSupportParticipantsEur,
+    0
+  );
+  const exceptionalCostsEur =
+    rows.reduce((s, r) => s + r.exceptionalCostsEur, 0) + unmatchedExceptionalEur;
+  const totalParticipantsCount = rows.reduce((s, r) => s + r.participantsCount, 0);
+  const totalEur =
+    organisationalSupportEur +
+    travelEur +
+    individualSupportEur +
+    courseFeesEur +
+    linguisticSupportEur +
+    preparatoryVisitsEur +
+    inclusionSupportOrgsEur +
+    inclusionSupportParticipantsEur +
+    exceptionalCostsEur;
+
+  return {
+    rows,
+    organisationalSupportEur,
+    travelEur,
+    individualSupportEur,
+    courseFeesEur,
+    linguisticSupportEur,
+    preparatoryVisitsEur,
+    inclusionSupportOrgsEur,
+    inclusionSupportParticipantsEur,
+    exceptionalCostsEur,
+    totalParticipantsCount,
+    totalEur,
+  };
+}
+
 export function calculateKa122EstimatedTotalEur(
   draft: ProjectPreparationDraft
 ): {
@@ -265,8 +834,27 @@ export function calculateKa122EstimatedTotalEur(
   inclusionEur: number;
   totalEur: number;
 } {
-  const targetCode =
-    draft.actionCode === "KA121-VET" ? "KA121-VET" : "KA122-SCH";
+  if (Array.isArray(draft.mobilityFlows) && draft.mobilityFlows.length > 0) {
+    const official = calculateKa1OfficialBudgetBreakdown(draft);
+    return {
+      travelEur: official.travelEur,
+      individualSupportEur: official.individualSupportEur,
+      orgSupportEur:
+        official.organisationalSupportEur +
+        official.preparatoryVisitsEur +
+        official.courseFeesEur,
+      linguisticEur: official.linguisticSupportEur,
+      inclusionEur:
+        official.inclusionSupportOrgsEur +
+        official.inclusionSupportParticipantsEur +
+        official.exceptionalCostsEur,
+      totalEur: official.totalEur,
+    };
+  }
+
+  const targetCode = isKa1MobilityAction(draft.actionCode)
+    ? draft.actionCode
+    : "KA122-SCH";
   const spec = getActionRuleSpec(targetCode, draft.callYear);
   const p = draft.ka122UnitParams;
   const totalPax = Math.max(0, p.learnerParticipants + p.staffParticipants);
@@ -289,7 +877,7 @@ export function calculateKa122EstimatedTotalEur(
     totalPax * effectiveDays * Math.max(40, p.estimatedDailySupportEur);
 
   const orgPerPax =
-    spec.unitCostReference?.organizationalSupportPerParticipantEur ?? 100;
+    spec.unitCostReference?.organizationalSupportPerParticipantEur ?? 350;
   const prepPerPax =
     spec.unitCostReference?.preparatoryVisitPerParticipantEur ?? 680;
   const orgSupportEur =
@@ -371,7 +959,38 @@ export function runConsistencyChecks(
     });
   }
 
+  // 2b. Resmî Context başlık karakter sınırı (250 karakter — webgate.ec.europa.eu)
+  if ((draft.title || "").length > 250 || (draft.titleEn || "").length > 250) {
+    results.push({
+      id: "context-title-length",
+      categoryTr: "Kaynak & Çağrı Sürüm Doğrulaması",
+      severity: "error",
+      titleTr: "Proje başlığı AB portal 250 karakter sınırını aşıyor",
+      detailTr: `TR Başlık: ${(draft.title || "").length}/250, EN Başlık: ${(draft.titleEn || "").length}/250. Resmi Webform en fazla 250 karakter kabul eder.`,
+    });
+  }
+
+  // 2c. Resmî Topic seçimi (en fazla 3 konu)
+  if (draft.selectedTopics.length === 0) {
+    results.push({
+      id: "topics-missing",
+      categoryTr: "Hedef, Faaliyet & Gösterge Uyumu",
+      severity: "warning",
+      titleTr: "Resmî proje konusu (Topics) seçilmedi",
+      detailTr: "AB Webformunda 'What topics are you going to work on in your project?' alanı için 1–3 konu seçilmesi zorunludur.",
+    });
+  } else if (draft.selectedTopics.length > 3) {
+    results.push({
+      id: "topics-overflow",
+      categoryTr: "Hedef, Faaliyet & Gösterge Uyumu",
+      severity: "error",
+      titleTr: "En fazla 3 resmî konu (Topic) seçilebilir",
+      detailTr: `Şu anda ${draft.selectedTopics.length} konu seçili. AB portalı en fazla 3 konuya izin verir.`,
+    });
+  }
+
   // 3. Ortaklık, OID ve Ülke uygunluğu kontrolü
+  const isKa1 = isKa1MobilityAction(draft.actionCode);
   const applicants = draft.partners.filter(
     (p) => p.role === "applicant_coordinator"
   );
@@ -392,10 +1011,12 @@ export function runConsistencyChecks(
   const missingRoles: string[] = [];
 
   for (const partner of draft.partners) {
+    // KA1 bireysel başvuruda sadece başvuru sahibi OID zorunludur
+    if (isKa1 && partner.role !== "applicant_coordinator") continue;
     if (!/^E\d{8}$/i.test(partner.oid.trim())) {
       missingOids.push(partner.orgName || "İsimsiz Kurum");
     }
-    if (!partner.assignedResponsibility || partner.assignedResponsibility.trim().length < 12) {
+    if (!isKa1 && (!partner.assignedResponsibility || partner.assignedResponsibility.trim().length < 12)) {
       missingRoles.push(partner.orgName || "İsimsiz Kurum");
     }
 
@@ -417,6 +1038,7 @@ export function runConsistencyChecks(
       invalidApplicantCountries.push(`${partner.orgName} (${partner.countryIso2})`);
     }
     if (
+      !isKa1 &&
       partner.role !== "applicant_coordinator" &&
       !elig.canBeFullPartner &&
       !elig.canBeConditionalHostOrPartner
@@ -445,10 +1067,20 @@ export function runConsistencyChecks(
     });
   }
 
-  if (draft.actionCode === "KA122-SCH" || draft.actionCode === "KA121-VET") {
-    const hostingPartners = draft.partners.filter(
-      (p) => p.role === "hosting_partner" || p.role === "full_partner"
+  if (isKa1) {
+    const extraNonApplicantRows = draft.partners.filter(
+      (p) => p.role !== "applicant_coordinator"
     );
+    if (extraNonApplicantRows.length > 0 && draft.ka1ProjectType === "individual_organisation") {
+      results.push({
+        id: "ka1-extra-partners-warning",
+        categoryTr: "Ülke & Ortaklık Uygunluğu",
+        severity: "warning",
+        titleTr: "KA1 Participating organisations alanında ek kurum satırı bulunuyor",
+        detailTr:
+          "Resmî AB Webformunda KA122 bireysel başvurularında yalnızca başvuru sahibi kurum OID'si yer alır; ev sahibi kurumlar bu bölüme eklenmez, hedef ülkeler Activities akışlarında belirtilir.",
+      });
+    }
     if (draft.actionCode === "KA121-VET" && !draft.accreditationCode?.trim()) {
       results.push({
         id: "ka121-accreditation-missing",
@@ -459,22 +1091,83 @@ export function runConsistencyChecks(
           "Akredite KA121-VET yıllık hibe talebinde onaylı KA120-VET akreditasyon numarası ve Erasmus Planı bağlantısı zorunludur.",
       });
     }
-    if (hostingPartners.length === 0) {
+    if (draft.mobilityFlows.length === 0) {
       results.push({
-        id: "ka1-hosting-missing",
-        categoryTr: "Ülke & Ortaklık Uygunluğu",
+        id: "ka1-flows-missing",
+        categoryTr: "Hedef, Faaliyet & Gösterge Uyumu",
         severity: "warning",
-        titleTr: "Yurt dışı ev sahibi (hosting) kurum henüz tanımlanmadı",
-        detailTr: `${draft.actionCode} başvurusunu tek kurum yapar; ancak öğrenme/staj hareketliliklerinin kalitesi için en az 1 yurt dışı ev sahibi kurum planlanması önerilir.`,
+        titleTr: "Henüz hareketlilik akışı (Mobility Flow) eklenmedi",
+        detailTr: `${draft.actionCode} 'Activities' bölümünde en az 1 akış (örn. JOBSH-01, COURS-01 veya GRP-01) ve hedef ülke tanımlanmalıdır.`,
       });
     } else {
+      const invalidDest = draft.mobilityFlows.filter((f) => {
+        const elig = evaluateCountryEligibility(
+          f.destinationCountryIso2,
+          draft.actionCode,
+          draft.callYear
+        );
+        return !elig || (!elig.canBeFullPartner && !elig.canBeConditionalHostOrPartner);
+      });
+      if (invalidDest.length > 0) {
+        results.push({
+          id: "ka1-invalid-dest",
+          categoryTr: "Ülke & Ortaklık Uygunluğu",
+          severity: "warning",
+          titleTr: "Bazı hareketlilik akışlarının hedef ülkesi doğrulama gerektiriyor",
+          detailTr: `${invalidDest.map((f) => `${f.flowCode} (${f.destinationCountryIso2})`).join(", ")} için Program Ülkesi uygunluğunu kontrol edin.`,
+        });
+      }
+      const prepExceeded = draft.mobilityFlows.filter(
+        (f) => f.preparatoryVisitParticipants > 3
+      );
+      if (prepExceeded.length > 0) {
+        results.push({
+          id: "ka1-prep-visit-limit",
+          categoryTr: "Bütçe & Hibe Yöntemi",
+          severity: "error",
+          titleTr: "Hazırlık ziyareti katılımcı sınırı (3 kişi) aşıldı",
+          detailTr: `${prepExceeded.map((f) => f.flowCode).join(", ")} akışında hazırlık ziyareti için en fazla 3 kişi girilebilir (680 €/kişi).`,
+        });
+      }
       results.push({
         id: "ka1-hosting-ok",
         categoryTr: "Ülke & Ortaklık Uygunluğu",
         severity: "ok",
-        titleTr: `Tek başvuru sahibi + ${hostingPartners.length} ev sahibi kurum yapısı doğru`,
-        detailTr: `${draft.actionCode} tekil başvuru mantığına uyumlu.`,
+        titleTr: `Tek başvuru sahibi + ${draft.mobilityFlows.length} hareketlilik akışı yapısı resmî şemaya uygun`,
+        detailTr: `${draft.actionCode} Participating organisations alanında yalnızca başvuru sahibi OID tutulur; hedef ülkeler akış bazlı izlenir.`,
       });
+    }
+
+    // Objective items kontrolü
+    if (draft.objectiveItems.length === 0) {
+      results.push({
+        id: "ka1-objectives-missing",
+        categoryTr: "Hedef, Faaliyet & Gösterge Uyumu",
+        severity: "warning",
+        titleTr: "Project objectives — List of objectives henüz boş",
+        detailTr: "Resmî Webformda en az 1 Objective (Title, Explanation, Measuring success) kartı doldurulmalıdır.",
+      });
+    } else {
+      const incompleteObjs = draft.objectiveItems.filter(
+        (o) => !o.title.trim() || !o.explanation.trim() || !o.measuringSuccess.trim()
+      );
+      if (incompleteObjs.length > 0) {
+        results.push({
+          id: "ka1-objectives-incomplete",
+          categoryTr: "Hedef, Faaliyet & Gösterge Uyumu",
+          severity: "warning",
+          titleTr: `${incompleteObjs.length} hedef kartında eksik alan var`,
+          detailTr: "Her Objective için Title, Explanation ve Measuring success alanları eksiksiz doldurulmalıdır.",
+        });
+      } else {
+        results.push({
+          id: "ka1-objectives-ok",
+          categoryTr: "Hedef, Faaliyet & Gösterge Uyumu",
+          severity: "ok",
+          titleTr: `${draft.objectiveItems.length} yapılandırılmış proje hedefi (Objective) eksiksiz`,
+          detailTr: "Title, Explanation ve Measuring success alanları tamamlandı.",
+        });
+      }
     }
   } else {
     // KA210 veya KA220
@@ -610,20 +1303,26 @@ export function runConsistencyChecks(
       }
     }
   } else {
-    // KA122-SCH / KA121-VET Unit Cost kontrolleri
-    const p = draft.ka122UnitParams;
-    const totalPax = p.learnerParticipants + p.staffParticipants;
-    if (draft.actionCode === "KA122-SCH" && totalPax > 30) {
+    // KA122-SCH / KA122-ADU / KA121-VET Unit Cost kontrolleri
+    const hasFlows = Array.isArray(draft.mobilityFlows) && draft.mobilityFlows.length > 0;
+    const totalPax = hasFlows
+      ? draft.mobilityFlows.reduce((sum, f) => sum + (Number(f.participantsCount) || 0), 0)
+      : draft.ka122UnitParams.learnerParticipants +
+        draft.ka122UnitParams.staffParticipants;
+    const isShortTermKa122 =
+      draft.actionCode === "KA122-SCH" || draft.actionCode === "KA122-ADU";
+
+    if (isShortTermKa122 && totalPax > 30) {
       results.push({
         id: "ka122-max-30-pax",
         categoryTr: "Bütçe & Hibe Yöntemi",
         severity: "warning",
-        titleTr: `KA122-SCH katılımcı üst sınırı (30 kişi) aşılıyor (${totalPax} kişi)`,
+        titleTr: `${draft.actionCode} katılımcı üst sınırı (30 kişi) aşılıyor (${totalPax} kişi)`,
         detailTr:
-          "Kısa dönemli KA122-SCH projelerinde en fazla 30 hareketlilik katılımcısı hibelendirilir (refakatçiler ve hazırlık ziyaretleri hariç kuralları rehberden kontrol edin).",
+          "Kısa dönemli KA122 projelerinde en fazla 30 hareketlilik katılımcısı hibelendirilir (refakatçiler ve hazırlık ziyaretleri hariç).",
       });
     }
-    if (p.jobShadowingSameMentorConcurrent > 2) {
+    if (!hasFlows && draft.ka122UnitParams.jobShadowingSameMentorConcurrent > 2) {
       results.push({
         id: "ka1-job-shadowing-2026",
         categoryTr: "Hedef, Faaliyet & Gösterge Uyumu",
@@ -633,12 +1332,15 @@ export function runConsistencyChecks(
           "2026 Program Rehberi kuralına göre aynı mentoru aynı anda en fazla 2 personel gözlemleyebilir.",
       });
     } else {
+      const breakdown = calculateKa1OfficialBudgetBreakdown(draft);
       results.push({
         id: "ka1-unitcost-ok",
         categoryTr: "Bütçe & Hibe Yöntemi",
         severity: "ok",
         titleTr: `${draft.actionCode} birim maliyet parametreleri rehber sınırlarıyla uyumlu`,
-        detailTr: `${totalPax} toplam katılımcı ve ${p.isGreenTravel ? "Yeşil Seyahat" : "Standart Seyahat"} katsayısı uygulandı.`,
+        detailTr: hasFlows
+          ? `${totalPax} toplam katılımcı, ${draft.mobilityFlows.length} hareketlilik akışı, hesaplanan tahmini toplam: ${breakdown.totalEur.toLocaleString("tr-TR")} EUR.`
+          : `${totalPax} toplam katılımcı ve ${draft.ka122UnitParams.isGreenTravel ? "Yeşil Seyahat" : "Standart Seyahat"} katsayısı uygulandı.`,
       });
     }
   }

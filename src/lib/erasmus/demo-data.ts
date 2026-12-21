@@ -458,6 +458,93 @@ export const INITIAL_PROJECT_DRAFT: ProjectPreparationDraft = {
   secondaryPriority: "Dijital Dönüşüm ve Yeşil Pedagoji (Sektörel)",
   targetAgeGroup: "15–18 Yaş (Lise Öğrencileri ve STEM Öğretmenleri)",
   durationMonths: 24,
+  ka1ProjectType: "individual_organisation",
+  applicantWebsite: "https://ataturkal-ankara.meb.k12.tr",
+  hasSupportingOrganisations: false,
+  supportingOrganisationsNote: "",
+  backgroundProfile: {
+    isPublicBody: true,
+    isNonProfit: true,
+    organisationType: "School/Institute/Educational centre – General education (secondary level)",
+    mainActivitiesAndProgrammes:
+      "Atatürk Anadolu Lisesi, 9–12. sınıf düzeyinde genel ortaöğretim, STEM laboratuvar çalışmaları ve eTwinning/iklim kulübü programları yürüten bir devlet lisesidir.",
+    learnerProfilesAndFewerOpportunities:
+      "15–18 yaş grubu 780 öğrenci öğrenim görmektedir. Kırsal mahallelerden taşımalı gelen ve sosyo-ekonomik dezavantajı bulunan öğrencilere cihaz ve etüt desteği sağlanmaktadır.",
+    yearsOfExperience: 32,
+    numberOfLearners: 780,
+    numberOfTeachingStaff: 62,
+    numberOfNonTeachingStaff: 8,
+    isNewcomer: false,
+    isLessExperienced: true,
+    isFirstTimeApplicant: false,
+    pastParticipationComments:
+      "Kurum daha önce ulusal eTwinning kalite etiketleri almış; uluslararası KA220-SCH konsorsiyum koordinasyonu için ilk başvurusunu hazırlamaktadır.",
+  },
+  objectiveItems: [
+    {
+      id: "obj-1",
+      title: "Dört ortak okulda uygulamalı sıfır atık ve enerji izleme laboratuvarı kurmak",
+      explanation:
+        "Ön ankette okulların %78'inde uygulamalı ölçüm istasyonunun eksik olduğu görülmüştür. Ortak protokol ile teorik iklim dersleri uygulamalı hâle getirilecektir.",
+      measuringSuccess:
+        "Proje 18. ayında 4 okulda aktif sensör istasyonu kurulmuş olması ve en az 120 öğrencinin düzenli veri girişi yapması.",
+    },
+    {
+      id: "obj-2",
+      title: "Açık lisanslı (CC BY-SA) iklim veri okuryazarlığı dijital modülleri üretmek",
+      explanation:
+        "Öğretmenlerin yeşil pedagoji materyal eksikliğini gidermek amacıyla TR, IT, ES, PL ve EN dillerinde 6 modüllük ders seti geliştirilecektir.",
+      measuringSuccess:
+        "ESEP ve Erasmus+ Results Platform'da 6 modülün yayınlanması ve en az 40 öğretmenden ön-son testte %25 yetkinlik artışı ölçülmesi.",
+    },
+  ],
+  selectedTopics: [
+    "Environment and climate change",
+    "Green skills",
+    "Digital skills and competences",
+  ],
+  mobilityFlows: [],
+  exceptionalCosts: [],
+  naRequestedFinancialGuarantee: false,
+  qualityStandardsReadConfirmed: true,
+  qualityStandardsEvaluationAgreed: true,
+  followUp: {
+    basicPrinciplesContribution:
+      "Kapsayıcılık, yeşil seyahat, kâğıtsız dijital paylaşım ve ESEP/eTwinning aktif katılımı tüm iş paketlerinde zorunlu kılınmıştır.",
+    projectTeamAndDivisionOfTasks:
+      "Kurum Müdürü (Yasal Temsilci ve Genel Gözetim), Erasmus+ Koordinatörü (Yönetim ve Kalite), Fen/Bilişim Zümre Başkanları (İçerik ve Pilotlama), Rehberlik Birimi (Kapsayıcılık ve Katılımcı Desteği).",
+    integrationIntoRegularWork:
+      "Kurulan sıfır atık istasyonları ve ders modülleri seçmeli iklim/STEM ders planlarına entegre edilecektir.",
+    shareWithinOrganisation:
+      "Öğretmenler kurulu sunumları, okul web sitesi ve dönem sonu sergi günü ile tüm zümrelere aktarılacaktır.",
+    shareWithOtherOrgsAndPublic:
+      "ESEP, Erasmus+ Project Results Platform ve ilçe millî eğitim çoğaltıcı çalıştaylarıyla kamuya açılacaktır.",
+    publiclyAcknowledgeEuFunding:
+      "Tüm dijital modül, sunum ve haber içeriklerinde resmî AB bayrağı ve 'Funded by the European Union' ibaresi yer alacaktır.",
+  },
+  summaryParts: {
+    backgroundTr:
+      "Dört ortak okulda iklim değişikliği konuları çoğunlukla teorik işlenmekte ve uygulamalı sıfır atık laboratuvarları eksik kalmaktadır.",
+    backgroundEn:
+      "Across the four partner schools, climate education remains largely theoretical with limited hands-on zero-waste laboratory infrastructure.",
+    objectivesTr:
+      "4 okulda sıfır atık ölçüm istasyonu kurmak, 6 modüllük açık lisanslı iklim veri okuryazarlığı seti geliştirmek ve 40 öğretmenin yeşil pedagoji yetkinliğini artırmak.",
+    objectivesEn:
+      "Establish zero-waste monitoring stations in 4 schools, co-design 6 open-licensed climate data modules, and upskill 40 teachers in green pedagogy.",
+    resultsTr:
+      "Çalışan 4 okul laboratuvarı, TR/IT/ES/PL/EN dillerinde açık eğitim kaynakları, 120 aktif öğrenci veri seti ve yerel çoğaltıcı çalıştaylar.",
+    resultsEn:
+      "Four operational school labs, multilingual OER modules, 120 active learner datasets, and local multiplier workshops across four countries.",
+  },
+  applicationConditions: {
+    euValuesAdherence: true,
+    euValuesEvaluationAgreed: true,
+    noEuSanctions: true,
+    noRussianOwnership: true,
+    originalContentAuthored: true,
+    noExternalPaidDrafting: true,
+    dataProtectionAcknowledged: true,
+  },
   summary:
     "Türkiye, İtalya, İspanya ve Polonya'dan 4 ortaöğretim kurumunun iş birliğiyle 15–18 yaş grubu öğrenciler için düşük maliyetli sıfır atık okul laboratuvarları kurulacak ve açık lisanslı (CC BY-SA) iklim okuryazarlığı dijital modülleri geliştirilecektir.",
   summaryEn:
@@ -509,10 +596,11 @@ export const INITIAL_PROJECT_DRAFT: ProjectPreparationDraft = {
     sharing_results_and_knowledge: true,
   },
   preSubmissionChecklist: {
-    eligibility_criteria_met: true,
-    all_mandatory_fields_completed: true,
-    no_double_eu_funding: true,
-    data_protection_notice_accepted: true,
+    fulfills_eligibility_criteria: true,
+    all_relevant_fields_completed: true,
+    correct_national_agency_chosen: true,
+    correct_field_chosen: true,
+    ors_documents_up_to_date: true,
   },
   annexChecklist: {
     declaration_on_honour: false,

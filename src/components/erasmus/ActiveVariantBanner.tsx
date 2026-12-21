@@ -18,8 +18,10 @@ import {
 import { ProjectPreparationDraft } from "@/lib/erasmus/consistency";
 
 const ACTION_OPTIONS: { code: ActionCode; labelTr: string }[] = [
+  { code: "KA122-ADU", labelTr: "KA122-ADU · Yetişkin Eğitimi Hareketliliği (KA1)" },
   { code: "KA122-SCH", labelTr: "KA122-SCH · Okul Hareketliliği (KA1)" },
   { code: "KA121-VET", labelTr: "KA121-VET · Akredite Mesleki (KA1)" },
+  { code: "KA210-ADU", labelTr: "KA210-ADU · Küçük Ölçekli Yetişkin Eğitimi (KA2)" },
   { code: "KA210-SCH", labelTr: "KA210-SCH · Küçük Ölçekli Okul (KA2)" },
   { code: "KA210-YOU", labelTr: "KA210-YOU · Küçük Ölçekli Gençlik (KA2)" },
   { code: "KA220-SCH", labelTr: "KA220-SCH · İş Birliği Ortaklıkları (KA2)" },

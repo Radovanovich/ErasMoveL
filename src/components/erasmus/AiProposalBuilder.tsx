@@ -136,6 +136,9 @@ export function AiProposalBuilder({
   }, [proposals, acceptedKeys, onDirtyStateChange]);
 
   const stepSpecs = getFormStepsForAction(draft.actionCode, draft.callYear);
+  const orderedSectionKeys = stepSpecs.map((s) => s.key);
+  const getSectionLabel = (key: FormSectionKey) =>
+    stepSpecs.find((s) => s.key === key)?.titleTr || SECTION_LABELS[key];
 
   const toggleSection = (key: FormSectionKey) => {
     setSelectedSections((prev) =>
@@ -278,7 +281,7 @@ export function AiProposalBuilder({
     });
   };
 
-  const proposalList = ALL_FORM_SECTION_KEYS.map((k) => proposals[k]).filter(
+  const proposalList = orderedSectionKeys.map((k) => proposals[k]).filter(
     Boolean
   ) as SectionProposal[];
 
@@ -339,20 +342,20 @@ export function AiProposalBuilder({
               type="button"
               onClick={() =>
                 setSelectedSections(
-                  selectedSections.length === ALL_FORM_SECTION_KEYS.length
+                  selectedSections.length === orderedSectionKeys.length
                     ? ["needs_target_groups", "summary_smart_objectives"]
-                    : ALL_FORM_SECTION_KEYS
+                    : orderedSectionKeys
                 )
               }
               className="text-label-sm text-light-primary hover:underline font-label"
             >
-              {selectedSections.length === ALL_FORM_SECTION_KEYS.length
+              {selectedSections.length === orderedSectionKeys.length
                 ? "Yalnızca Temel Bölümleri Seç"
                 : "Tüm 10 Bölümü Seç"}
             </button>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {ALL_FORM_SECTION_KEYS.map((key) => {
+            {orderedSectionKeys.map((key) => {
               const checked = selectedSections.includes(key);
               return (
                 <button
@@ -366,7 +369,7 @@ export function AiProposalBuilder({
                       : "bg-light-surface-container-low border-light-outline-variant text-light-on-surface-variant hover:border-light-primary"
                   }`}
                 >
-                  {SECTION_LABELS[key]}
+                  {getSectionLabel(key)}
                 </button>
               );
             })}
@@ -521,7 +524,7 @@ export function AiProposalBuilder({
                   <div className="flex flex-col gap-0.5">
                     <div className="flex items-center gap-2">
                       <h3 className="font-headline text-title-md text-light-on-surface">
-                        {SECTION_LABELS[prop.sectionKey]}
+                        {getSectionLabel(prop.sectionKey)}
                       </h3>
                       {accepted && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-green-100 text-green-900 font-mono text-[11px]">
@@ -546,7 +549,7 @@ export function AiProposalBuilder({
                           current: sectionExampleRefs.current[prop.sectionKey] ?? null,
                         })
                       }
-                      aria-label={`${SECTION_LABELS[prop.sectionKey]} için aşama açıklaması ve örnek senaryo panelini aç`}
+                      aria-label={`${getSectionLabel(prop.sectionKey)} için aşama açıklaması ve örnek senaryo panelini aç`}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-light-tertiary text-light-tertiary bg-light-surface-container-low hover:bg-light-tertiary hover:text-light-on-tertiary font-label text-label-sm"
                     >
                       <span

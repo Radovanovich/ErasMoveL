@@ -18,8 +18,20 @@ import {
   DraftWorkPackageEntry,
   ProjectPreparationDraft,
   calculateKa122EstimatedTotalEur,
+  calculateKa1OfficialBudgetBreakdown,
   runConsistencyChecks,
 } from "@/lib/erasmus/consistency";
+import {
+  Ka1ActivitiesView,
+  Ka1BackgroundView,
+  Ka1BudgetView,
+  Ka1FollowUpView,
+  Ka1ParticipatingOrgsView,
+  Ka1ProjectObjectivesView,
+  Ka1QualityStandardsView,
+  OfficialApplicationConditionsView,
+  OfficialProjectSummary3x2View,
+} from "./Ka1OfficialSectionViews";
 import {
   ACTION_ANNEX_ITEMS,
   ExampleTargetKey,
@@ -72,7 +84,9 @@ export function ManualFormEditor({
   const [newPartnerCountry, setNewPartnerCountry] = useState("IT");
   const [newPartnerCity, setNewPartnerCity] = useState("");
   const defaultNewPartnerRole: DraftPartnerEntry["role"] =
-    draft.actionCode === "KA122-SCH" || draft.actionCode === "KA121-VET"
+    draft.actionCode === "KA122-SCH" ||
+    draft.actionCode === "KA122-ADU" ||
+    draft.actionCode === "KA121-VET"
       ? "hosting_partner"
       : "full_partner";
   const [newPartnerResp, setNewPartnerResp] = useState("");
@@ -234,8 +248,61 @@ export function ManualFormEditor({
       content = JSON.stringify(
         {
           exportedAt: new Date().toISOString(),
+          schemaVersion: "euWebformSchemaV1",
+          sourceReference: "webgate.ec.europa.eu/app-forms (af-ui-forms v4.4.1-10)",
           notice:
-            "ErasMoveL Başvuru Hazırlık Taslağı — AB portalına otomatik gönderilmez; webgate.ec.europa.eu/erasmus-esc üzerinden kontrol edilerek aktarılmalıdır.",
+            "ErasMoveL Başvuru Hazırlık Taslağı — AB portalına otomatik gönderilmez; Faz 2 tarayıcı eklentisi veya manuel aktarım için yapılandırılmıştır.",
+          euWebformPayload: {
+            context: {
+              actionCode: draft.actionCode,
+              callYear: draft.callYear,
+              callRound: draft.callRound,
+              field: spec.sectorTr,
+              projectTitle: draft.title,
+              projectTitleEn: draft.titleEn,
+              acronym: isKa1 ? undefined : draft.acronym,
+              startDate: draft.startDate,
+              durationMonths: draft.durationMonths,
+              endDate: computedEndDate,
+              nationalAgencyCode: draft.nationalAgencyCode,
+              applicationLanguage: draft.applicationLanguage,
+              ka1ProjectType: isKa1 ? draft.ka1ProjectType : undefined,
+              selectedLumpSumEur: isKa1 ? undefined : draft.selectedLumpSumEur,
+            },
+            participatingOrganisations: {
+              organisations: isKa1
+                ? draft.partners.filter((p) => p.role === "applicant_coordinator")
+                : draft.partners,
+              hasSupportingOrganisations: isKa1
+                ? draft.hasSupportingOrganisations
+                : undefined,
+              supportingOrganisationsNote: isKa1
+                ? draft.supportingOrganisationsNote
+                : undefined,
+            },
+            background: draft.backgroundProfile,
+            projectObjectives: {
+              needsAndChallenges: draft.needsAnalysis,
+              objectivesList: draft.objectiveItems,
+              topics: draft.selectedTopics,
+            },
+            activities: isKa1 ? draft.mobilityFlows : draft.workPackages,
+            budget: isKa1
+              ? calculateKa1OfficialBudgetBreakdown(draft)
+              : {
+                  model: "lump_sum",
+                  selectedLumpSumEur: draft.selectedLumpSumEur,
+                  totalWpSharePct: totalWpShare,
+                },
+            qualityStandards: {
+              readConfirmed: draft.qualityStandardsReadConfirmed,
+              evaluationAgreed: draft.qualityStandardsEvaluationAgreed,
+            },
+            followUp: draft.followUp,
+            projectSummary: draft.summaryParts,
+            applicationConditions: draft.applicationConditions,
+            preSubmissionChecklist: draft.preSubmissionChecklist,
+          },
           draft,
           consistencyChecks: consistency,
         },
@@ -470,10 +537,14 @@ export function ManualFormEditor({
             </label>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <label className="flex flex-col gap-1.5">
+              <label
+                className={`flex flex-col gap-1.5 ${
+                  isKa1 ? "md:col-span-2" : ""
+                }`}
+              >
                 {renderFieldHeader(
-                  "Proje İngilizce Başlığı",
-                  "Project Title in English",
+                  "Project title in English *",
+                  "Proje İngilizce Başlığı (max 250)",
                   draft.actionCode !== "KA121-VET",
                   draft.titleEn,
                   8,
@@ -481,6 +552,7 @@ export function ManualFormEditor({
                 )}
                 <input
                   type="text"
+                  maxLength={250}
                   value={draft.titleEn}
                   onChange={(e) => onUpdateDraft({ titleEn: e.target.value })}
                   placeholder="English title for EU Portal..."
@@ -488,26 +560,64 @@ export function ManualFormEditor({
                 />
               </label>
 
-              <label className="flex flex-col gap-1.5">
-                {renderFieldHeader(
-                  "Proje Kısaltması (Acronym)",
-                  "Project Acronym",
-                  draft.actionCode === "KA220-SCH",
-                  draft.acronym,
-                  undefined,
-                  24
-                )}
-                <input
-                  type="text"
-                  value={draft.acronym}
-                  onChange={(e) =>
-                    onUpdateDraft({ acronym: e.target.value.toUpperCase() })
-                  }
-                  placeholder="Örn: GREENLAB"
-                  className={`${INPUT_CLASS} font-mono`}
-                />
-              </label>
+              {!isKa1 && (
+                <label className="flex flex-col gap-1.5">
+                  {renderFieldHeader(
+                    "Proje Kısaltması (Acronym)",
+                    "Project Acronym",
+                    draft.actionCode === "KA220-SCH",
+                    draft.acronym,
+                    undefined,
+                    24
+                  )}
+                  <input
+                    type="text"
+                    value={draft.acronym}
+                    onChange={(e) =>
+                      onUpdateDraft({ acronym: e.target.value.toUpperCase() })
+                    }
+                    placeholder="Örn: GREENLAB"
+                    className={`${INPUT_CLASS} font-mono`}
+                  />
+                </label>
+              )}
             </div>
+
+            {isKa1 && (
+              <div className="p-3.5 rounded-sm bg-light-surface-container-low/50 border border-light-outline-variant flex flex-col gap-2">
+                <span className="font-label text-label-sm text-light-on-surface">
+                  What type of project would you like to apply for? * (Başvuru Türü)
+                </span>
+                <div className="flex flex-wrap gap-5 text-body-sm">
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="ka1ProjectType"
+                      checked={draft.ka1ProjectType === "individual_organisation"}
+                      onChange={() =>
+                        onUpdateDraft({ ka1ProjectType: "individual_organisation" })
+                      }
+                    />
+                    <span>Application for an individual organisation</span>
+                  </label>
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="ka1ProjectType"
+                      checked={
+                        draft.ka1ProjectType === "mobility_consortium_coordinator"
+                      }
+                      onChange={() =>
+                        onUpdateDraft({
+                          ka1ProjectType: "mobility_consortium_coordinator",
+                        })
+                      }
+                    />
+                    <span>Application for a mobility consortium coordinator</span>
+                  </label>
+                </div>
+              </div>
+            )}
 
             {draft.actionCode === "KA121-VET" && (
               <label className="flex flex-col gap-1.5">
@@ -650,12 +760,15 @@ export function ManualFormEditor({
           </div>
         )}
 
-        {/* ADIM 2: İhtiyaç Analizi ve Hedef Gruplar */}
-        {currentStep.key === "needs_target_groups" && (
-          <div className="flex flex-col gap-4">
-            <label className="flex flex-col gap-1.5">
-              {renderFieldHeader(
-                "Kurum Profili, Geçmiş Deneyim ve Kilit Personel",
+        {/* ADIM 2 (KA1: Background / KA2: Needs & Target Groups) */}
+        {currentStep.key === "needs_target_groups" &&
+          (isKa1 ? (
+            <Ka1BackgroundView draft={draft} onUpdateDraft={onUpdateDraft} />
+          ) : (
+            <div className="flex flex-col gap-4">
+              <label className="flex flex-col gap-1.5">
+                {renderFieldHeader(
+                  "Kurum Profili, Geçmiş Deneyim ve Kilit Personel",
                 "Background — Organisation Profile & Key Staff",
                 true,
                 draft.applicantProfileAndExperience,
@@ -774,11 +887,14 @@ export function ManualFormEditor({
               />
             </label>
           </div>
-        )}
+          ))}
 
-        {/* ADIM 3: Uygunluk, Öncelikler ve Avrupa Katma Değeri */}
-        {currentStep.key === "relevance_eu_value" && (
-          <div className="flex flex-col gap-4">
+        {/* ADIM 3 (KA1: Project Objectives / KA2: Priorities & EU Added Value) */}
+        {currentStep.key === "relevance_eu_value" &&
+          (isKa1 ? (
+            <Ka1ProjectObjectivesView draft={draft} onUpdateDraft={onUpdateDraft} />
+          ) : (
+            <div className="flex flex-col gap-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <label className="flex flex-col gap-1.5">
                 <span className="font-label text-label-md text-light-on-surface">
@@ -863,21 +979,31 @@ export function ManualFormEditor({
               />
             </label>
           </div>
-        )}
+          ))}
 
-        {/* ADIM 4: Proje Özeti ve SMART Amaçlar */}
-        {currentStep.key === "summary_smart_objectives" && (
-          <div className="flex flex-col gap-4">
-            <label className="flex flex-col gap-1.5">
-              {renderFieldHeader(
-                "Kısa Proje Özeti (Başvuru Dili)",
-                "Project Summary",
-                true,
-                draft.summary,
-                80,
-                2000
-              )}
-              <textarea
+        {/* ADIM 9 (KA1 & KA2): Resmî 3×2 Project Summary */}
+        {currentStep.key === "summary_smart_objectives" &&
+          (isKa1 ? (
+            <OfficialProjectSummary3x2View
+              draft={draft}
+              onUpdateDraft={onUpdateDraft}
+            />
+          ) : (
+            <div className="flex flex-col gap-4">
+              <OfficialProjectSummary3x2View
+                draft={draft}
+                onUpdateDraft={onUpdateDraft}
+              />
+              <label className="flex flex-col gap-1.5">
+                {renderFieldHeader(
+                  "Kısa Proje Özeti (Başvuru Dili)",
+                  "Project Summary",
+                  true,
+                  draft.summary,
+                  80,
+                  2000
+                )}
+                <textarea
                 rows={4}
                 value={draft.summary}
                 onChange={(e) => onUpdateDraft({ summary: e.target.value })}
@@ -938,15 +1064,21 @@ export function ManualFormEditor({
               />
             </label>
           </div>
-        )}
+          ))}
 
-        {/* ADIM 5: Ortaklık ve Görev Dağılımı */}
-        {currentStep.key === "partnership_tasks" && (
-          <div className="flex flex-col gap-4">
-            <div className="p-3 rounded-sm bg-light-surface-container-low border border-light-outline-variant text-[12px]">
-              <strong>{draft.actionCode} Ortaklık Kuralı:</strong>{" "}
-              {spec.partnershipRule.ruleSummaryTr}
-            </div>
+        {/* ADIM 2 (KA1) / ADIM 2 (KA2): Participating Organisations */}
+        {currentStep.key === "partnership_tasks" &&
+          (isKa1 ? (
+            <Ka1ParticipatingOrgsView
+              draft={draft}
+              onUpdateDraft={onUpdateDraft}
+            />
+          ) : (
+            <div className="flex flex-col gap-4">
+              <div className="p-3 rounded-sm bg-light-surface-container-low border border-light-outline-variant text-[12px]">
+                <strong>{draft.actionCode} Ortaklık Kuralı:</strong>{" "}
+                {spec.partnershipRule.ruleSummaryTr}
+              </div>
 
             <div className="flex flex-col gap-2.5">
               {draft.partners.map((partner) => {
@@ -1133,11 +1265,14 @@ export function ManualFormEditor({
               />
             </label>
           </div>
-        )}
+          ))}
 
-        {/* ADIM 6: Faaliyetler / İş Paketleri */}
-        {currentStep.key === "activities_work_packages" && (
-          <div className="flex flex-col gap-4">
+        {/* ADIM 5 (KA1: Activities / KA2: Work Packages) */}
+        {currentStep.key === "activities_work_packages" &&
+          (isKa1 ? (
+            <Ka1ActivitiesView draft={draft} onUpdateDraft={onUpdateDraft} />
+          ) : (
+            <div className="flex flex-col gap-4">
             <label className="flex flex-col gap-1.5">
               {renderFieldHeader(
                 isKa1
@@ -1384,302 +1519,13 @@ export function ManualFormEditor({
               </button>
             </form>
           </div>
-        )}
+          ))}
 
-        {/* ADIM 7: Bütçe ve Hareketlilik (KA1 Birim Maliyet vs KA2 Götürü Hibe KESİN AYRIM) */}
+        {/* ADIM 6 (KA1: 7-Category Budget / KA2: Lump Sum) */}
         {currentStep.key === "budget_mobility" && (
           <div className="flex flex-col gap-4">
             {isKa1 ? (
-              <>
-                <div className="p-3.5 rounded-sm bg-light-surface-container-low border border-light-primary flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="font-mono text-[11px] font-bold text-light-primary uppercase">
-                      {draft.actionCode} · BİRİM MALİYET (UNIT COST) HESAPLAYICISI
-                    </span>
-                    <p className="text-[12px] text-light-on-surface-variant">
-                      {spec.unitCostReference?.noteTr}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[11px] text-light-on-surface-variant block">
-                      Tahminî Taslak Bütçe
-                    </span>
-                    <span className="font-mono text-title-lg font-bold text-light-primary tabular-nums">
-                      {ka1Budget.totalEur.toLocaleString("tr-TR")} EUR
-                    </span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm">
-                      EC Mesafe Bandı
-                    </span>
-                    <select
-                      value={draft.ka122UnitParams.travelDistanceBandId}
-                      onChange={(e) =>
-                        onUpdateDraft({
-                          ka122UnitParams: {
-                            ...draft.ka122UnitParams,
-                            travelDistanceBandId: e.target.value,
-                          },
-                        })
-                      }
-                      className={INPUT_CLASS}
-                    >
-                      {spec.unitCostReference?.travelBands.map((b) => (
-                        <option key={b.bandId} value={b.bandId}>
-                          {b.label} (Std: {b.standardEur}€ · Yeşil: {b.greenEur}€)
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm">
-                      Öğrenci / Öğrenici Sayısı
-                    </span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={draft.ka122UnitParams.learnerParticipants}
-                      onChange={(e) =>
-                        onUpdateDraft({
-                          ka122UnitParams: {
-                            ...draft.ka122UnitParams,
-                            learnerParticipants: Math.max(
-                              0,
-                              Number(e.target.value) || 0
-                            ),
-                          },
-                        })
-                      }
-                      className={`${INPUT_CLASS} font-mono`}
-                    />
-                  </label>
-
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm">
-                      Personel / Öğretmen Sayısı
-                    </span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={draft.ka122UnitParams.staffParticipants}
-                      onChange={(e) =>
-                        onUpdateDraft({
-                          ka122UnitParams: {
-                            ...draft.ka122UnitParams,
-                            staffParticipants: Math.max(
-                              0,
-                              Number(e.target.value) || 0
-                            ),
-                          },
-                        })
-                      }
-                      className={`${INPUT_CLASS} font-mono`}
-                    />
-                  </label>
-
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm">
-                      Ortalama Faaliyet Günü
-                    </span>
-                    <input
-                      type="number"
-                      min={2}
-                      value={draft.ka122UnitParams.avgDurationDays}
-                      onChange={(e) =>
-                        onUpdateDraft({
-                          ka122UnitParams: {
-                            ...draft.ka122UnitParams,
-                            avgDurationDays: Math.max(
-                              2,
-                              Number(e.target.value) || 2
-                            ),
-                          },
-                        })
-                      }
-                      className={`${INPUT_CLASS} font-mono`}
-                    />
-                  </label>
-
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm">
-                      Tahmini Günlük Bireysel Destek (€ — Doğrulama Gerekli)
-                    </span>
-                    <input
-                      type="number"
-                      min={40}
-                      value={draft.ka122UnitParams.estimatedDailySupportEur}
-                      onChange={(e) =>
-                        onUpdateDraft({
-                          ka122UnitParams: {
-                            ...draft.ka122UnitParams,
-                            estimatedDailySupportEur: Math.max(
-                              40,
-                              Number(e.target.value) || 40
-                            ),
-                          },
-                        })
-                      }
-                      className={`${INPUT_CLASS} font-mono`}
-                    />
-                  </label>
-
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm">
-                      Eşzamanlı Job Shadowing / Mentor (Azami 2)
-                    </span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={draft.ka122UnitParams.jobShadowingSameMentorConcurrent}
-                      onChange={(e) =>
-                        onUpdateDraft({
-                          ka122UnitParams: {
-                            ...draft.ka122UnitParams,
-                            jobShadowingSameMentorConcurrent: Math.max(
-                              0,
-                              Number(e.target.value) || 0
-                            ),
-                          },
-                        })
-                      }
-                      className={`${INPUT_CLASS} font-mono`}
-                    />
-                  </label>
-
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm">
-                      Dil Desteği Kişi (150€)
-                    </span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={draft.ka122UnitParams.linguisticSupportCount}
-                      onChange={(e) =>
-                        onUpdateDraft({
-                          ka122UnitParams: {
-                            ...draft.ka122UnitParams,
-                            linguisticSupportCount: Math.max(
-                              0,
-                              Number(e.target.value) || 0
-                            ),
-                          },
-                        })
-                      }
-                      className={`${INPUT_CLASS} font-mono`}
-                    />
-                  </label>
-
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm">
-                      Hazırlık Ziyareti Kişi (680€)
-                    </span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={draft.ka122UnitParams.preparatoryVisitParticipants}
-                      onChange={(e) =>
-                        onUpdateDraft({
-                          ka122UnitParams: {
-                            ...draft.ka122UnitParams,
-                            preparatoryVisitParticipants: Math.max(
-                              0,
-                              Number(e.target.value) || 0
-                            ),
-                          },
-                        })
-                      }
-                      className={`${INPUT_CLASS} font-mono`}
-                    />
-                  </label>
-
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm">
-                      Kapsayıcılık Kurumsal Destek (125€)
-                    </span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={draft.ka122UnitParams.inclusionParticipants}
-                      onChange={(e) =>
-                        onUpdateDraft({
-                          ka122UnitParams: {
-                            ...draft.ka122UnitParams,
-                            inclusionParticipants: Math.max(
-                              0,
-                              Number(e.target.value) || 0
-                            ),
-                          },
-                        })
-                      }
-                      className={`${INPUT_CLASS} font-mono`}
-                    />
-                  </label>
-                </div>
-
-                <label className="inline-flex items-center gap-2 text-body-sm cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={draft.ka122UnitParams.isGreenTravel}
-                    onChange={(e) =>
-                      onUpdateDraft({
-                        ka122UnitParams: {
-                          ...draft.ka122UnitParams,
-                          isGreenTravel: e.target.checked,
-                        },
-                      })
-                    }
-                    className="w-4 h-4 accent-light-primary"
-                  />
-                  <span>
-                    Yeşil Seyahat uygula (yüksek birim tutar + 2 ek seyahat günü)
-                  </span>
-                </label>
-
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 p-3 rounded-sm bg-light-surface-container-low border border-light-outline-variant font-mono text-[12px]">
-                  <div>
-                    <span className="text-light-on-surface-variant block">
-                      Seyahat
-                    </span>
-                    <strong>{ka1Budget.travelEur.toLocaleString("tr-TR")}€</strong>
-                  </div>
-                  <div>
-                    <span className="text-light-on-surface-variant block">
-                      Bireysel Destek
-                    </span>
-                    <strong>
-                      {ka1Budget.individualSupportEur.toLocaleString("tr-TR")}€
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-light-on-surface-variant block">
-                      Kurumsal/Hazırlık
-                    </span>
-                    <strong>
-                      {ka1Budget.orgSupportEur.toLocaleString("tr-TR")}€
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-light-on-surface-variant block">
-                      Dil Desteği
-                    </span>
-                    <strong>
-                      {ka1Budget.linguisticEur.toLocaleString("tr-TR")}€
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-light-on-surface-variant block">
-                      Kapsayıcılık
-                    </span>
-                    <strong>
-                      {ka1Budget.inclusionEur.toLocaleString("tr-TR")}€
-                    </strong>
-                  </div>
-                </div>
-              </>
+              <Ka1BudgetView draft={draft} onUpdateDraft={onUpdateDraft} />
             ) : (
               <>
                 <div className="p-3.5 rounded-sm bg-light-surface-container-low border border-light-secondary flex flex-wrap items-center justify-between gap-2">
@@ -1796,9 +1642,12 @@ export function ManualFormEditor({
           </div>
         )}
 
-        {/* ADIM 8: Etki, Değerlendirme ve Yaygınlaştırma */}
-        {currentStep.key === "impact_dissemination" && (
-          <div className="flex flex-col gap-4">
+        {/* ADIM 8 (KA1: Follow-up / KA2: Impact & Dissemination) */}
+        {currentStep.key === "impact_dissemination" &&
+          (isKa1 ? (
+            <Ka1FollowUpView draft={draft} onUpdateDraft={onUpdateDraft} />
+          ) : (
+            <div className="flex flex-col gap-4">
             <label className="flex flex-col gap-1.5">
               {renderFieldHeader(
                 "Değerlendirme Ölçütleri ve Öğrenme Çıktılarının Tanınması (Europass vb.)",
@@ -1856,11 +1705,17 @@ export function ManualFormEditor({
               />
             </label>
           </div>
-        )}
+          ))}
 
-        {/* ADIM 9: Risk, Güvenlik ve Kapsayıcılık */}
-        {currentStep.key === "risk_safety_inclusion" && (
-          <div className="flex flex-col gap-4">
+        {/* ADIM 7 (KA1: Quality Standards / KA2: Cooperation & Risk) */}
+        {currentStep.key === "risk_safety_inclusion" &&
+          (isKa1 ? (
+            <Ka1QualityStandardsView
+              draft={draft}
+              onUpdateDraft={onUpdateDraft}
+            />
+          ) : (
+            <div className="flex flex-col gap-4">
             <div className="p-3.5 rounded-sm bg-light-surface-container-low/70 border border-light-primary-container flex flex-col gap-2">
               <span className="font-label text-label-md text-light-primary">
                 AB Webform · Erasmus Kalite Standartları Taahhüdü (Erasmus Quality Standards)
@@ -1970,7 +1825,7 @@ export function ManualFormEditor({
               />
             </label>
           </div>
-        )}
+          ))}
 
         {/* ADIM 10: Kontrol, Birleştirme ve Başvuruya Hazırlık */}
         {currentStep.key === "checklist_consolidation" && (
@@ -2073,58 +1928,11 @@ export function ManualFormEditor({
               </div>
             </div>
 
-            {/* Resmî Gönderim Öncesi Kontrol Listesi (Webform: Checklist & Sharing) */}
-            <div className="flex flex-col gap-2">
-              <h3 className="font-headline text-title-md text-light-on-surface">
-                Resmî Webform Gönderim Öncesi Kontrol Listesi (Checklist &amp; Sharing)
-              </h3>
-              <div className="border border-light-outline-variant rounded-sm divide-y divide-light-outline-variant">
-                {[
-                  {
-                    id: "eligibility_criteria_met",
-                    label:
-                      "Başvuru, 2026 Erasmus+ Program Rehberi uygunluk (eligibility) kriterlerinin tamamını karşılıyor.",
-                  },
-                  {
-                    id: "all_mandatory_fields_completed",
-                    label:
-                      "Formdaki tüm zorunlu alanlar kontrol edildi ve [Kullanıcı Doğrulaması Gerekli] yer tutucuları gerçek verilerle güncellendi.",
-                  },
-                  {
-                    id: "no_double_eu_funding",
-                    label:
-                      "Aynı faaliyetler için başka bir Avrupa Birliği fonundan çifte finansman (double funding) alınmadığı teyit edildi.",
-                  },
-                  {
-                    id: "data_protection_notice_accepted",
-                    label:
-                      "AB Veri Koruma Bildirimi (GDPR / Specific Privacy Statement) ve ortak paylaşım (Sharing) yetkileri kontrol edildi.",
-                  },
-                ].map((chk) => (
-                  <label
-                    key={chk.id}
-                    className="p-3 flex items-start gap-2.5 cursor-pointer hover:bg-light-surface-container-low/50"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={Boolean(draft.preSubmissionChecklist?.[chk.id])}
-                      onChange={(e) =>
-                        onUpdateDraft({
-                          preSubmissionChecklist: {
-                            ...draft.preSubmissionChecklist,
-                            [chk.id]: e.target.checked,
-                          },
-                        })
-                      }
-                      className="w-4 h-4 mt-0.5 accent-light-primary"
-                    />
-                    <span className="text-body-sm text-light-on-surface">
-                      {chk.label}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </div>
+            {/* Resmî Application Conditions (7 Yasal Onay) & Pre-submission Checklist (5 Madde) */}
+            <OfficialApplicationConditionsView
+              draft={draft}
+              onUpdateDraft={onUpdateDraft}
+            />
 
             {/* Resmî Portalda Doğrulanması Gereken Noktalar */}
             <div className="p-3.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-2">

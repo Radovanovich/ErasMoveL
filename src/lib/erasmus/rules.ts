@@ -12,11 +12,231 @@
 
 export type ActionCode =
   | "KA122-SCH"
+  | "KA122-ADU"
   | "KA121-VET"
   | "KA210-SCH"
-  | "KA220-SCH"
-  | "KA210-YOU";
+  | "KA210-ADU"
+  | "KA210-YOU"
+  | "KA220-SCH";
 export type CallYear = 2026 | 2027;
+
+export function isKa1MobilityAction(actionCode: ActionCode): boolean {
+  return (
+    actionCode === "KA122-SCH" ||
+    actionCode === "KA122-ADU" ||
+    actionCode === "KA121-VET"
+  );
+}
+
+/**
+ * Resmî AB Erasmus+ Webform (af-ui-forms v4.4.1-10) Konu Başlıkları (Topics)
+ * "What topics are you going to work on in your project? * (up to three topics)"
+ */
+export interface ErasmusTopicOption {
+  id: string;
+  labelEn: string;
+  labelTr: string;
+}
+
+export const ERASMUS_PROJECT_TOPICS: ErasmusTopicOption[] = [
+  { id: "env_climate", labelEn: "Environment and climate change", labelTr: "Çevre ve iklim değişikliği" },
+  { id: "green_skills", labelEn: "Green skills", labelTr: "Yeşil beceriler" },
+  { id: "digital_skills", labelEn: "Digital skills and competences", labelTr: "Dijital beceriler ve yetkinlikler" },
+  { id: "digital_content", labelEn: "Digital content, technologies and pedagogies", labelTr: "Dijital içerik, teknolojiler ve pedagojiler" },
+  { id: "inclusion_equality", labelEn: "Inclusion, promoting equality and non-discrimination", labelTr: "Kapsayıcılık, eşitlik ve ayrımcılıkla mücadele" },
+  { id: "refugees_migrants", labelEn: "Reception and integration of refugees and migrants", labelTr: "Mülteci ve göçmenlerin kabulü ve entegrasyonu" },
+  { id: "basic_skills", labelEn: "Basic skills", labelTr: "Temel beceriler" },
+  { id: "key_competences", labelEn: "Key competences development", labelTr: "Anahtar yetkinliklerin geliştirilmesi" },
+  { id: "health_wellbeing", labelEn: "Health and wellbeing", labelTr: "Sağlık ve iyi oluş" },
+  { id: "foreign_languages", labelEn: "Foreign language teaching and learning", labelTr: "Yabancı dil öğretimi ve öğrenimi" },
+  { id: "democratic_participation", labelEn: "Democratic participation", labelTr: "Demokratik katılım" },
+  { id: "cultural_heritage", labelEn: "Cultural heritage", labelTr: "Kültürel miras" },
+  { id: "entrepreneurship", labelEn: "Entrepreneurial learning - entrepreneurship education", labelTr: "Girişimcilik eğitimi ve öğrenimi" },
+  { id: "community_development", labelEn: "Community development", labelTr: "Toplum kalkınması" },
+  { id: "media_literacy", labelEn: "Media literacy and tackling disinformation", labelTr: "Medya okuryazarlığı ve dezenformasyonla mücadele" },
+  { id: "new_curricula", labelEn: "Creating new, innovative or joint curricula or courses", labelTr: "Yeni, yenilikçi veya ortak müfredat/kurs geliştirme" },
+  { id: "active_ageing", labelEn: "Active ageing", labelTr: "Aktif yaşlanma" },
+  { id: "bridging_intercultural", labelEn: "Bridging intercultural, intergenerational and social divide", labelTr: "Kültürlerarası, kuşaklararası ve sosyal uçurumun kapatılması" },
+  { id: "recognition_validation", labelEn: "Recognition, transparency and certification", labelTr: "Tanınma, şeffaflık ve belgelendirme" },
+  { id: "rural_development", labelEn: "Rural development and urbanisation", labelTr: "Kırsal kalkınma ve kentleşme" },
+  { id: "gender_equality", labelEn: "Gender equality and equal opportunities", labelTr: "Toplumsal cinsiyet eşitliği ve fırsat eşitliği" },
+  { id: "early_school_leaving", labelEn: "Tackling early school leaving and failure in education", labelTr: "Okul terkini ve eğitimde başarısızlığı önleme" },
+  { id: "quality_assurance", labelEn: "Quality assurance systems and mechanisms", labelTr: "Kalite güvence sistemleri ve mekanizmaları" },
+  { id: "teaching_methods", labelEn: "New learning and teaching methods and approaches", labelTr: "Yeni öğrenme ve öğretme yöntemleri ve yaklaşımları" },
+];
+
+/**
+ * Resmî AB Erasmus+ KA1 Birim Maliyet Sabitleri (af-ui-forms 2027-ka1-r1 / KA122-ADU-204D7314 PDF p. 14–21)
+ */
+export const KA1_PREPARATORY_VISIT_UNIT_EUR = 680; // Azami 3 kişi / ziyaret
+export const KA1_LINGUISTIC_SUPPORT_UNIT_EUR = 150;
+export const KA1_INCLUSION_SUPPORT_ORG_UNIT_EUR = 125;
+export const KA1_COURSE_FEE_DAILY_EUR = 80;
+export const KA1_COURSE_FEE_MAX_PER_PAX_EUR = 800;
+
+export type Ka1ActivityTypeId =
+  | "job_shadowing"
+  | "courses_training"
+  | "teaching_assignments"
+  | "group_mobility_learners"
+  | "individual_mobility_learners"
+  | "invited_experts"
+  | "hosting_teachers_in_training";
+
+export interface Ka1ActivityTypeSpec {
+  id: Ka1ActivityTypeId;
+  codePrefix: string;
+  labelEnByAction: Partial<Record<ActionCode, string>>;
+  labelEnDefault: string;
+  labelTrByAction: Partial<Record<ActionCode, string>>;
+  labelTrDefault: string;
+  minDays: number;
+  maxDays: number;
+  orgSupportEurPerPax: number;
+  courseFeePerDayEur: number;
+  courseFeeMaxEur: number;
+  category: "staff" | "learner" | "incoming";
+  eligibleActions: ActionCode[];
+  ruleNoteTr: string;
+}
+
+export const KA1_ACTIVITY_TYPES: Ka1ActivityTypeSpec[] = [
+  {
+    id: "job_shadowing",
+    codePrefix: "JOBSH",
+    labelEnDefault: "Job-shadowing",
+    labelEnByAction: { "KA122-ADU": "Job-shadowing", "KA122-SCH": "Job-shadowing", "KA121-VET": "Job-shadowing" },
+    labelTrDefault: "İşbaşı Gözlem (Job-shadowing)",
+    labelTrByAction: {},
+    minDays: 2,
+    maxDays: 60,
+    orgSupportEurPerPax: 350,
+    courseFeePerDayEur: 0,
+    courseFeeMaxEur: 0,
+    category: "staff",
+    eligibleActions: ["KA122-ADU", "KA122-SCH", "KA121-VET"],
+    ruleNoteTr: "Kurumsal destek 350 €/katılımcı. Aynı ev sahibi kurumda aynı mentoru eşzamanlı en fazla 2 personel gözlemleyebilir.",
+  },
+  {
+    id: "courses_training",
+    codePrefix: "COURS",
+    labelEnDefault: "Courses and training",
+    labelEnByAction: {},
+    labelTrDefault: "Kurs ve Eğitim (Courses and training)",
+    labelTrByAction: {},
+    minDays: 2,
+    maxDays: 30,
+    orgSupportEurPerPax: 100,
+    courseFeePerDayEur: 80,
+    courseFeeMaxEur: 800,
+    category: "staff",
+    eligibleActions: ["KA122-ADU", "KA122-SCH", "KA121-VET"],
+    ruleNoteTr: "Kurumsal destek 100 €/katılımcı. Kurs ücreti desteği 80 €/gün (katılımcı başı azami 800 € / 10 gün).",
+  },
+  {
+    id: "teaching_assignments",
+    codePrefix: "TEACH",
+    labelEnDefault: "Teaching or training assignments",
+    labelEnByAction: {},
+    labelTrDefault: "Öğretim veya Eğitim Görevlendirmesi",
+    labelTrByAction: {},
+    minDays: 2,
+    maxDays: 365,
+    orgSupportEurPerPax: 350,
+    courseFeePerDayEur: 0,
+    courseFeeMaxEur: 0,
+    category: "staff",
+    eligibleActions: ["KA122-ADU", "KA122-SCH", "KA121-VET"],
+    ruleNoteTr: "Kurumsal destek 350 €/katılımcı. Ev sahibi kurumda yapılandırılmış öğretim veya eğitim görevi.",
+  },
+  {
+    id: "group_mobility_learners",
+    codePrefix: "GRP",
+    labelEnDefault: "Group mobility of learners",
+    labelEnByAction: {
+      "KA122-ADU": "Group mobility of adult learners",
+      "KA122-SCH": "Group mobility of school pupils",
+    },
+    labelTrDefault: "Öğrenici Grup Hareketliliği",
+    labelTrByAction: {
+      "KA122-ADU": "Yetişkin Öğrenicilerin Grup Hareketliliği",
+      "KA122-SCH": "Okul Öğrencilerinin Grup Hareketliliği",
+    },
+    minDays: 2,
+    maxDays: 30,
+    orgSupportEurPerPax: 100,
+    courseFeePerDayEur: 0,
+    courseFeeMaxEur: 0,
+    category: "learner",
+    eligibleActions: ["KA122-ADU", "KA122-SCH"],
+    ruleNoteTr: "Kurumsal destek 100 €/katılımcı. En az 2 öğrenici ve refakatçi personel ile grup programı.",
+  },
+  {
+    id: "individual_mobility_learners",
+    codePrefix: "IND",
+    labelEnDefault: "Individual learning mobility of learners",
+    labelEnByAction: {
+      "KA122-ADU": "Individual learning mobility of adult learners",
+      "KA122-SCH": "Short-term learning mobility of pupils",
+      "KA121-VET": "Short-term learning mobility of VET learners",
+    },
+    labelTrDefault: "Bireysel Öğrenici Hareketliliği",
+    labelTrByAction: {
+      "KA122-ADU": "Yetişkin Öğrenicilerin Bireysel Öğrenme Hareketliliği",
+      "KA122-SCH": "Öğrencilerin Kısa Dönemli Bireysel Öğrenme Hareketliliği",
+      "KA121-VET": "Mesleki Eğitim Öğrenicileri Staj / ErasmusPro Hareketliliği",
+    },
+    minDays: 10,
+    maxDays: 365,
+    orgSupportEurPerPax: 350,
+    courseFeePerDayEur: 0,
+    courseFeeMaxEur: 0,
+    category: "learner",
+    eligibleActions: ["KA122-ADU", "KA122-SCH", "KA121-VET"],
+    ruleNoteTr: "Kurumsal destek 350 €/katılımcı (daha az imkânlı katılımcılar için asgari 2 gün uygulanabilir).",
+  },
+  {
+    id: "invited_experts",
+    codePrefix: "EXP",
+    labelEnDefault: "Invited experts",
+    labelEnByAction: {},
+    labelTrDefault: "Davetli Uzmanlar (Invited experts)",
+    labelTrByAction: {},
+    minDays: 2,
+    maxDays: 60,
+    orgSupportEurPerPax: 100,
+    courseFeePerDayEur: 0,
+    courseFeeMaxEur: 0,
+    category: "incoming",
+    eligibleActions: ["KA122-ADU", "KA122-SCH", "KA121-VET"],
+    ruleNoteTr: "Kurumsal destek 100 €/uzman. Yurt dışından gelen eğitmen veya sektör uzmanları.",
+  },
+  {
+    id: "hosting_teachers_in_training",
+    codePrefix: "HOST",
+    labelEnDefault: "Hosting teachers and educators in training",
+    labelEnByAction: {},
+    labelTrDefault: "Eğitimdeki Öğretmen / Eğiticilere Ev Sahipliği",
+    labelTrByAction: {},
+    minDays: 10,
+    maxDays: 365,
+    orgSupportEurPerPax: 100,
+    courseFeePerDayEur: 0,
+    courseFeeMaxEur: 0,
+    category: "incoming",
+    eligibleActions: ["KA122-ADU", "KA122-SCH", "KA121-VET"],
+    ruleNoteTr: "Kurumsal destek 100 €/stajyer öğretmen. Ev sahibi kurumda uygulamalı eğitim.",
+  },
+];
+
+export function getKa1ActivityTypeSpec(
+  activityType: Ka1ActivityTypeId
+): Ka1ActivityTypeSpec {
+  return (
+    KA1_ACTIVITY_TYPES.find((t) => t.id === activityType) ||
+    KA1_ACTIVITY_TYPES[0]
+  );
+}
 
 export type CountryEligibilityCategory =
   | "eu_member_state" // AB Üyesi Ülkeler (27 ülke)
@@ -69,7 +289,11 @@ export interface ActionRuleSpec {
   code: ActionCode;
   callYear: CallYear;
   keyAction: "KA1" | "KA2";
-  sectorTr: "Okul Eğitimi (SCH)" | "Mesleki Eğitim (VET)" | "Gençlik (YOU)";
+  sectorTr:
+    | "Okul Eğitimi (SCH)"
+    | "Yetişkin Eğitimi (ADU)"
+    | "Mesleki Eğitim (VET)"
+    | "Gençlik (YOU)";
   titleTr: string;
   shortDescTr: string;
   budgetModel: "unit_cost" | "lump_sum";
@@ -345,7 +569,7 @@ export function evaluateCountryEligibility(
     };
   }
 
-  if (actionCode === "KA210-SCH" || actionCode === "KA210-YOU") {
+  if (actionCode === "KA210-SCH" || actionCode === "KA210-ADU" || actionCode === "KA210-YOU") {
     return {
       country,
       category: "third_country_non_associated_conditional",
@@ -358,7 +582,7 @@ export function evaluateCountryEligibility(
     };
   }
 
-  // KA122-SCH / KA121-VET (KA1 Hareketlilik)
+  // KA122-SCH / KA122-ADU / KA121-VET (KA1 Hareketlilik)
   return {
     country,
     category: "third_country_non_associated_conditional",
@@ -369,7 +593,7 @@ export function evaluateCountryEligibility(
     explanationTr:
       actionCode === "KA121-VET"
         ? `${country.nameTr}, KA121-VET kapsamında başvuru sahibi olamaz. Akredite kurumların uluslararası staj/giden hareketlilik koşulları için ${callYear} Program Rehberi KA121-VET kuralları resmî kaynakla doğrulanmalıdır.`
-        : `${country.nameTr}, KA122-SCH kapsamında başvuru sahibi olamaz. Giden hareketliliklerin (ev sahibi kurum) uygunluğu için ${callYear} Program Rehberi Bölge 13–14 kuralları resmî kaynakla doğrulanmalıdır.`,
+        : `${country.nameTr}, ${actionCode} kapsamında başvuru sahibi olamaz. Giden hareketliliklerin (ev sahibi kurum) uygunluğu için ${callYear} Program Rehberi Bölge 13–14 kuralları resmî kaynakla doğrulanmalıdır.`,
     verificationState: "needs_official_verification",
   };
 }
@@ -377,22 +601,24 @@ export function evaluateCountryEligibility(
 const KA122_UNIT_COST_2026: ActionRuleSpec["unitCostReference"] = {
   verificationState: "verified",
   noteTr:
-    "2026 Program Rehberi mesafe bantları doğrulanmıştır. Bireysel destek günlük oranları Ulusal Ajans aralığı içinde kalem bazında değiştiği için bütçe çıktısı tahminî çalışma taslağıdır; nihai başvuru sistemindeki (Erasmus+ Forms) otomatik hesaplayıcı esas alınmalıdır.",
+    "2026/2027 AB Webform (af-ui-forms v4.4.1-10) birim maliyet katsayıları esas alınmıştır: Kurumsal Destek işbaşı gözlem/öğretim/bireysel öğrenici için 350 €/katılımcı, kurs/grup/davetli uzman için 100 €/katılımcı; Hazırlık Ziyareti 680 €/kişi (azami 3 kişi); Dil Desteği 150 €/kişi (OLS hariç); Kapsayıcılık Kurumsal Desteği 125 €/kişi; Kurs Ücreti 80 €/gün (azami 800 €). Kesin sözleşme tutarlarını Ulusal Ajans canlı formundan doğrulayın.",
   travelBands: [
     { bandId: "10-99", label: "10 – 99 km", standardEur: 28, greenEur: 56 },
     { bandId: "100-499", label: "100 – 499 km", standardEur: 211, greenEur: 285 },
     { bandId: "500-1999", label: "500 – 1.999 km", standardEur: 309, greenEur: 417 },
     { bandId: "2000-2999", label: "2.000 – 2.999 km", standardEur: 395, greenEur: 535 },
     { bandId: "3000-3999", label: "3.000 – 3.999 km", standardEur: 580, greenEur: 785 },
+    { bandId: "4000-7999", label: "4.000 – 7.999 km", standardEur: 1188, greenEur: 1188 },
+    { bandId: "8000+", label: "8.000 km ve üzeri", standardEur: 1735, greenEur: 1735 },
   ],
   individualSupportDailyHintRange: {
     tier1Label: "Grup 1 (DK, FI, SE, IE, LU, NL, AT, BE, FR, DE, IT, NO, IS, LI)",
     tier2Label: "Grup 2 (ES, PT, GR, CY, MT, CZ, EE, LV, SK, SI)",
     tier3Label: "Grup 3 (TR, PL, RO, BG, HU, HR, LT, MK, RS)",
     disclaimerTr:
-      "Günlük bireysel destek tutarları personel ve öğrenci hareketliliğine ve 1–14. gün / 15+ gün kademesine göre Türkiye Ulusal Ajansı yıllık uygulama tablosunda belirlenir. Kesin tutarı başvuru formunda doğrulayın.",
+      "Günlük bireysel destek tutarları personel/öğrenici türüne ve 1–14. gün / 15+ gün kademesine göre Ulusal Ajans uygulama tablosunda belirlenir. Kesin tutarı başvuru formunda doğrulayın.",
   },
-  organizationalSupportPerParticipantEur: 100,
+  organizationalSupportPerParticipantEur: 350,
   preparatoryVisitPerParticipantEur: 680,
   linguisticSupportEur: 150,
   inclusionOrgSupportEur: 125,
@@ -535,6 +761,135 @@ export function getActionRuleSpec(
     };
   }
 
+  if (actionCode === "KA122-ADU") {
+    return {
+      code: "KA122-ADU",
+      callYear,
+      keyAction: "KA1",
+      sectorTr: "Yetişkin Eğitimi (ADU)",
+      titleTr:
+        "Yetişkin Eğitiminde Öğrenici ve Personel için Kısa Dönemli Hareketlilik Projeleri (KA122-ADU)",
+      shortDescTr:
+        "Halk eğitimi merkezleri ve yetişkin eğitimi kurumlarının 6–18 ay içinde en fazla 30 öğrenici ve personel hareketliliği gerçekleştirdiği resmî birim maliyetli (unit cost) proje türü.",
+      budgetModel: "unit_cost",
+      durationMonths: {
+        min: 6,
+        max: 18,
+        recommendedNoteTr:
+          "6 ile 18 ay arası seçilir (örn. 8, 12 veya 15 ay). Kısa dönemli KA122-ADU projelerinde en fazla 30 katılımcı hareketliliği desteklenir.",
+      },
+      partnershipRule: {
+        minOrganizations: 1,
+        minProgrammeCountries: 1,
+        isSingleApplicantWithHostingPartners: true,
+        ruleSummaryTr:
+          "Resmî AB Webformunda 'Participating organisations' bölümüne YALNIZCA başvuru sahibi kurum OID'si (ve varsa yalnızca idari destek veren 'supporting organisation') yazılır. Ev sahibi kurumlar OID olarak bu bölüme EKLENMEZ; hedef ülkeler 'Activities' akışlarında belirtilir.",
+        eligibleOrgTypesTr: [
+          "Halk Eğitimi Merkezleri (Adult education centres) ve yaygın eğitim kurumları",
+          "Yetişkin eğitimi sunan kamu kurumları, belediyeler, dernek/STK ve enstitüler",
+        ],
+      },
+      activitiesTr: [
+        {
+          id: "job-shadowing",
+          labelTr: "Personel İşbaşı Gözlem (Job-shadowing)",
+          durationDaysRange: "2 – 60 gün (seyahat hariç)",
+          ruleNoteTr: "Kurumsal destek 350 €/katılımcı. Aynı mentoru aynı anda en fazla 2 katılımcı gözlemleyebilir.",
+        },
+        {
+          id: "courses-training",
+          labelTr: "Personel Kurs ve Eğitim (Courses and training)",
+          durationDaysRange: "2 – 30 gün (kurs ücreti azami 10 gün / 800 €)",
+          ruleNoteTr: "Kurumsal destek 100 €/katılımcı, kurs ücreti 80 €/gün (azami 800 €).",
+        },
+        {
+          id: "group-adult",
+          labelTr: "Yetişkin Öğrenicilerin Grup Hareketliliği",
+          durationDaysRange: "2 – 30 gün",
+          ruleNoteTr: "Kurumsal destek 100 €/katılımcı. En az 2 yetişkin kursiyer ile grup öğrenme hareketliliği.",
+        },
+        {
+          id: "individual-adult",
+          labelTr: "Yetişkin Öğrenicilerin Bireysel Öğrenme Hareketliliği",
+          durationDaysRange: "10 – 365 gün (daha az imkânlılarda asgari 2 gün)",
+          ruleNoteTr: "Kurumsal destek 350 €/katılımcı.",
+        },
+        {
+          id: "teaching-assignments",
+          labelTr: "Öğretim veya Eğitim Görevlendirmesi",
+          durationDaysRange: "2 – 365 gün",
+          ruleNoteTr: "Kurumsal destek 350 €/katılımcı.",
+        },
+      ],
+      requiredApplicationSections: [
+        {
+          id: "background_needs",
+          titleTr: "Background — Kurum Profili, Programlar ve Geçmiş Katılım",
+          descriptionTr: "Kurumun kamu/kâr amacı gütmeyen statüsü, ana faaliyetleri, öğrenici profilleri, deneyim yılı, kursiyer/öğretmen/diğer personel sayıları.",
+          minCharsRecommended: 140,
+        },
+        {
+          id: "objectives",
+          titleTr: "Project Objectives — İhtiyaçlar, Hedef Listesi (Objective 1..N) ve Konular",
+          descriptionTr: "Somut ihtiyaç analizi, en az 1–3 ayrı Objective kartı (Title, Explanation, Measuring success) ve en fazla 3 resmî Topic seçimi.",
+          minCharsRecommended: 140,
+        },
+        {
+          id: "activities_participants",
+          titleTr: "Activities — Hareketlilik Akışları ve 5 Resmî Açıklama Sorusu",
+          descriptionTr: "JOBSH-01 / COURS-01 / GRP-01 akış tablosu ile içerik, öğrenme çıktıları, değerlendirme, hedef bağlantısı ve ev sahibi bulma yöntemi (EPALE).",
+          minCharsRecommended: 140,
+        },
+        {
+          id: "followup_impact",
+          titleTr: "Follow-up — Temel İlkeler, Ekip Görevleri, Entegrasyon ve Paylaşım",
+          descriptionTr: "Kapsayıcılık/yeşil/dijital ilkeler, kişisel isim yazmadan ekip rolleri, kurum içi entegrasyon ve AB fon görünürlüğü.",
+          minCharsRecommended: 120,
+        },
+      ],
+      awardCriteria: [
+        {
+          id: "relevance",
+          titleTr: "Projenin Uygunluğu (Relevance)",
+          titleEn: "Relevance of the project",
+          maxPoints: 30,
+          minPassPoints: 15,
+          checkPromptsTr: [
+            "Kurumun yetişkin öğrenicilere yönelik somut ihtiyaçları ve Avrupa bağlamı kanıtlı mı?",
+            "List of objectives altındaki her hedef ölçülebilir ve ihtiyaçlarla doğrudan eşleşiyor mu?",
+          ],
+        },
+        {
+          id: "design",
+          titleTr: "Proje Tasarım ve Uygulama Kalitesi",
+          titleEn: "Quality of project design and implementation",
+          maxPoints: 40,
+          minPassPoints: 20,
+          checkPromptsTr: [
+            "Hareketlilik akışları (süre, katılımcı, destinasyon, bütçe) hedeflere ulaşmaya elverişli mi?",
+            "Ev sahibi kurum arama süreci (EPALE vb.) ve kalite standartları net mi?",
+          ],
+        },
+        {
+          id: "followup",
+          titleTr: "Takip Eylemlerinin Kalitesi",
+          titleEn: "Quality of follow-up",
+          maxPoints: 30,
+          minPassPoints: 15,
+          checkPromptsTr: [
+            "Kazanımların olağan kurs/programlara entegrasyonu ve paylaşım kanalları somut mu?",
+          ],
+        },
+      ],
+      totalPassThreshold: 60,
+      unitCostReference: {
+        ...KA122_UNIT_COST_2026!,
+        verificationState: sourceMeta.verificationState,
+      },
+      sourceMeta,
+    };
+  }
+
   if (actionCode === "KA122-SCH") {
     return {
       code: "KA122-SCH",
@@ -658,16 +1013,23 @@ export function getActionRuleSpec(
     };
   }
 
-  if (actionCode === "KA210-SCH" || actionCode === "KA210-YOU") {
+  if (actionCode === "KA210-SCH" || actionCode === "KA210-ADU" || actionCode === "KA210-YOU") {
     const isYouth = actionCode === "KA210-YOU";
+    const isAdult = actionCode === "KA210-ADU";
     return {
       code: actionCode,
       callYear,
       keyAction: "KA2",
-      sectorTr: isYouth ? "Gençlik (YOU)" : "Okul Eğitimi (SCH)",
+      sectorTr: isYouth
+        ? "Gençlik (YOU)"
+        : isAdult
+          ? "Yetişkin Eğitimi (ADU)"
+          : "Okul Eğitimi (SCH)",
       titleTr: isYouth
         ? "Gençlik Alanında Küçük Ölçekli Ortaklıklar (KA210-YOU)"
-        : "Okul Eğitiminde Küçük Ölçekli Ortaklıklar (KA210-SCH)",
+        : isAdult
+          ? "Yetişkin Eğitiminde Küçük Ölçekli Ortaklıklar (KA210-ADU)"
+          : "Okul Eğitiminde Küçük Ölçekli Ortaklıklar (KA210-SCH)",
       shortDescTr:
         "Programa yeni katılan, yerel veya daha küçük kapasiteli kurumların sınır ötesi iş birliği kurmasını kolaylaştıran sabit götürü hibeli (30.000 € veya 60.000 €) ortaklık modeli.",
       budgetModel: "lump_sum",
@@ -688,10 +1050,15 @@ export function getActionRuleSpec(
               "Gençlik STK'ları, dernekler, belediye gençlik merkezleri",
               "Gençlik çalışması yürüten kamu/özel kurumlar ve kayıtlı olmayan gençlik grupları (rehber koşullarıyla)",
             ]
-          : [
-              "Okullar, eğitim müdürlükleri, öğretmen mesleki gelişim kurumları",
-              "Okul eğitimi alanında faaliyet gösteren STK'lar, kütüphaneler ve yerel eğitim paydaşları",
-            ],
+          : isAdult
+            ? [
+                "Halk eğitimi merkezleri, yetişkin eğitimi kurumları ve yaygın eğitim merkezleri",
+                "Belediyeler, STK'lar, kütüphaneler ve yaşam boyu öğrenme dernekleri",
+              ]
+            : [
+                "Okullar, eğitim müdürlükleri, öğretmen mesleki gelişim kurumları",
+                "Okul eğitimi alanında faaliyet gösteren STK'lar, kütüphaneler ve yerel eğitim paydaşları",
+              ],
       },
       activitiesTr: [
         {

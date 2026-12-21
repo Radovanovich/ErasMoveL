@@ -299,8 +299,10 @@ export default function InstitutionSetupPage() {
             <div className="flex flex-wrap gap-2">
               {(
                 [
+                  "KA122-ADU",
                   "KA122-SCH",
                   "KA121-VET",
+                  "KA210-ADU",
                   "KA210-SCH",
                   "KA220-SCH",
                   "KA210-YOU",

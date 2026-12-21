@@ -1136,19 +1136,164 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
   };
 
   const resetDraftToTemplate = (actionCode: ActionCode, callYear: CallYear) => {
+    if (actionCode === "KA122-ADU") {
+      updateDraft({
+        ...INITIAL_PROJECT_DRAFT,
+        actionCode: "KA122-ADU",
+        callYear,
+        acronym: "",
+        ka1ProjectType: "individual_organisation",
+        hasSupportingOrganisations: false,
+        supportingOrganisationsNote: "",
+        title:
+          "Yeşil Evlerde Bilinçli Yetişkinler: Sıfır Atık ve Elektronik Atık Ayrıştırma Eğitimi",
+        titleEn:
+          "Conscious Adults in Green Homes: Zero-Waste and E-Waste Sorting Education",
+        durationMonths: 12,
+        startDate: `${callYear}-06-01`,
+        priorityTheme: "Environment and climate change",
+        targetAgeGroup: "Yetişkin Kursiyerler ve Eğiticiler (ADU)",
+        selectedTopics: ["Environment and climate change", "Green skills"],
+        backgroundProfile: {
+          isPublicBody: true,
+          isNonProfit: true,
+          organisationType: "School/Institute/Educational centre – Adult education",
+          mainActivitiesAndProgrammes:
+            "Kurumumuz yetişkin bireylere yönelik mesleki, teknik, dijital okuryazarlık, yabancı dil, aile eğitimi ve çevre farkındalığı kursları düzenleyen bir yaygın eğitim / halk eğitimi merkezidir.",
+          learnerProfilesAndFewerOpportunities:
+            "18–65+ yaş aralığındaki yetişkin kursiyerlerin önemli bölümü kadınlar, ev hanımları, göçmenler ve sosyo-ekonomik açıdan daha az imkâna sahip bireylerden oluşmaktadır.",
+          yearsOfExperience: 25,
+          numberOfLearners: 4200,
+          numberOfTeachingStaff: 16,
+          numberOfNonTeachingStaff: 4,
+          isNewcomer: false,
+          isLessExperienced: true,
+          isFirstTimeApplicant: false,
+          pastParticipationComments:
+            "Kurumumuz yerel sıfır atık eğitimlerinde aktiftir; yetişkin eğitiminde uluslararası işbaşı gözlem ve kurs hareketliliği ile kapasitesini geliştirmeyi hedeflemektedir.",
+        },
+        needsAnalysis:
+          "İlçe genelinde yürütülen ihtiyaç analizi anketlerine göre yetişkin kursiyerlerimizin evsel ve elektronik atıkların ayrıştırılması ve döngüsel ekonomi uygulamalarında pratik bilgi eksikliği bulunmaktadır. Avrupa'daki başarılı yetişkin eğitimi modellerini yerinde gözlemlemek kurumumuzun eğitim kalitesini doğrudan artıracaktır.",
+        objectiveItems: [
+          {
+            id: "obj-1",
+            title:
+              "Yetişkin eğitmenlerinin evsel ve elektronik atık ayrıştırma pedagojisi yeterliliklerini geliştirmek",
+            explanation:
+              "Kurumumuzdaki uygulamalı çevre eğitimi materyali ve eğitmen deneyimi eksikliğini Belçika'daki iyi uygulama işbaşı gözlemiyle gidermek.",
+            measuringSuccess:
+              "Katılımcı eğitmenlerde ön-son testte en az %35 bilgi artışı ve kurum içinde 2 örnek yeşil dönüşüm atölyesi uygulanması.",
+          },
+          {
+            id: "obj-2",
+            title:
+              "Kursiyerler için erişilebilir ve uygulamalı yeşil beceri modülleri oluşturmak",
+            explanation:
+              "Daha az imkânlı yetişkin öğrenicilerin günlük yaşamda geri dönüşüm ve enerji tasarrufu alışkanlıklarını güçlendirmek.",
+            measuringSuccess:
+              "12 ay sonunda 1 açık lisanslı kurs modülü ve en az 80 yetişkin kursiyerin eğitim tamamlama sertifikası alması.",
+          },
+        ],
+        mobilityFlows: [
+          {
+            id: "flow-jobsh-01",
+            flowCode: "JOBSH-01",
+            activityType: "job_shadowing",
+            destinationCountryIso2: "BE",
+            participantsCount: 6,
+            durationDays: 5,
+            travelDays: 2,
+            accompanyingPersonsCount: 0,
+            accompanyingDurationDays: 0,
+            fewerOpportunitiesCount: 1,
+            blendedMobility: false,
+            greenTravel: true,
+            nonTeachingStaffCount: 1,
+            travelDistanceBandId: "2000-2999",
+            dailyIndividualRateEur: 144,
+            language: "English",
+            olsAvailableCount: 0,
+            preparatoryVisitParticipants: 2,
+            courseDaysPerParticipant: 0,
+            inclusionSupportParticipantsEur: 0,
+            inclusionSupportParticipantsNote: "",
+            exceptionalExpensiveTravel: false,
+            plannedContentAndProfiles:
+              "Halk eğitimi merkezi yöneticisi ve çevre/bilişim/yaygın eğitim eğitmenlerinden oluşan 6 personel, Belçika'daki bir yetişkin eğitimi merkezinde sıfır atık atölyeleri ve yetişkin öğrenici katılım yöntemlerini gözlemleyecektir.",
+            expectedLearningOutcomes:
+              "Katılımcılar evsel ve elektronik atık yönetimi pedagojisi, uygulamalı yetişkin eğitimi teknikleri ve kapsayıcı eğitim tasarımı konularında somut beceriler kazanacaktır.",
+            learningOutcomesEvaluation:
+              "Günlük gözlem günlükleri, ön-son yeterlilik anketi ve Europass Hareketlilik Belgesi ile değerlendirme yapılacaktır.",
+            linkedObjectiveIds: ["obj-1", "obj-2"],
+            hostingOrgSearchAndProfile:
+              "Ev sahibi kuruluşlar EPALE (Electronic Platform for Adult Learning in Europe) ortak arama modülü ve ulusal ajans ağları aracılığıyla yeşil beceriler alanında deneyimli yetişkin eğitimi kurumları arasından seçilecektir.",
+          },
+        ],
+        exceptionalCosts: [],
+        naRequestedFinancialGuarantee: false,
+        qualityStandardsReadConfirmed: true,
+        qualityStandardsEvaluationAgreed: true,
+        followUp: {
+          basicPrinciplesContribution:
+            "Daha az imkânlı yetişkin kursiyerlerin sürece dahil edilmesi, yeşil seyahat tercihi, kâğıtsız dijital materyaller ve EPALE aktif katılımı ile Erasmus+ temel ilkeleri uygulanacaktır.",
+          projectTeamAndDivisionOfTasks:
+            "Kurum Müdürü (Yasal temsilci ve genel gözetim), Müdür Yardımcısı (seçim süreci, sözleşme ve bütçe yönetimi), Yetişkin Eğitimi ve Çevre Öğretmenleri (hazırlık, öğrenme çıktısı takibi ve modül geliştirme). Kişisel isim kullanılmamıştır.",
+          integrationIntoRegularWork:
+            "Hazırlanan sıfır atık ve yeşil beceri modülleri kurumumuzun yıllık kurs planlarına ve hayat boyu öğrenme kataloğuna kalıcı olarak eklenecektir.",
+          shareWithinOrganisation:
+            "Dönem içi öğretmen kurulları, uygulama örnekleri sunumu ve kurum içi dijital arşiv ile tüm eğitmenlere aktarılacaktır.",
+          shareWithOtherOrgsAndPublic:
+            "EPALE platformu, Erasmus+ Project Results Platform, yerel belediye iş birlikleri ve açık erişimli dijital rehber aracılığıyla paylaşılacaktır.",
+          publiclyAcknowledgeEuFunding:
+            "Tüm eğitim materyalleri, afiş, web haberi ve sunumlarda resmî AB bayrağı ve 'Avrupa Birliği tarafından finanse edilmiştir / Funded by the European Union' ibaresi kullanılacaktır.",
+        },
+        summaryParts: {
+          backgroundTr:
+            "Kurumumuz yetişkin öğrenicilere geniş yelpazede kurslar sunmaktadır; ancak evsel ve elektronik atık ayrıştırma konularında uygulamalı Avrupa iyi uygulamalarına ihtiyaç duyulmaktadır.",
+          backgroundEn:
+            "Our adult education centre offers wide-ranging lifelong learning courses, yet practical European best practices in household and e-waste sorting are needed.",
+          objectivesTr:
+            "6 yetişkin eğiticisinin işbaşı gözlem yoluyla yeşil pedagoji yetkinliğini geliştirmek ve yetişkin kursiyerler için uygulamalı sıfır atık eğitim modülü hazırlamak.",
+          objectivesEn:
+            "Enhance green pedagogy competences of 6 adult educators via job shadowing and develop an applied zero-waste module for adult learners.",
+          resultsTr:
+            "Güncellenmiş kurs müfredatı, açık erişimli eğitim rehberi, Europass belgeleri ve en az 80 yetişkin kursiyere ulaşan yerel uygulama atölyeleri.",
+          resultsEn:
+            "Updated course curriculum, open-access training guide, Europass Mobility documents, and local workshops reaching at least 80 adult learners.",
+        },
+        partners: [
+          {
+            id: "p-tr",
+            orgName: profile.institutionName,
+            oid: profile.oid,
+            countryIso2: profile.countryIso2,
+            city: profile.city,
+            role: "applicant_coordinator",
+            assignedResponsibility:
+              "Başvuru sahibi kurum (KA122-ADU): Resmî webformda Participating organisations bölümünde yalnızca başvuru sahibi OID yer alır.",
+          },
+        ],
+        workPackages: [],
+      });
+      return;
+    }
+
     if (actionCode === "KA121-VET") {
       updateDraft({
         ...INITIAL_PROJECT_DRAFT,
         actionCode: "KA121-VET",
         callYear,
+        acronym: "",
+        ka1ProjectType: "individual_organisation",
+        hasSupportingOrganisations: false,
         accreditationCode: "[Kullanıcı Doğrulaması Gerekli: KA120-VET Akreditasyon Numaranız]",
         title:
           "EuroSkills VET: Yeşil Enerji ve Dijital Üretim Akredite Staj Programı",
         titleEn:
           "EuroSkills VET: Accredited Learner & Staff Mobility in Green Energy",
-        acronym: "EUROSKILLSVET",
         durationMonths: 15,
         targetAgeGroup: "16–19 Yaş Meslek Lisesi Öğrenicileri ve Alan Öğretmenleri",
+        selectedTopics: ["Green skills", "Digital skills and competences"],
         summary: `${profile.institutionName} (${profile.countryIso2}) akredite KA120-VET Erasmus Planı doğrultusunda mesleki eğitim öğrencilerinin Avrupa işletmelerinde kısa dönem ve ErasmusPro stajları ile teknik öğretmenlerin işbaşı gözlem faaliyetlerini içeren 15 aylık birim maliyetli hareketlilik projesi.`,
         summaryEn:
           "Annual accredited VET mobility grant request implementing short-term and ErasmusPro work-based placements alongside VET staff job shadowing aligned with the approved Erasmus Plan.",
@@ -1157,7 +1302,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         objectives:
           "Onaylı Erasmus Planı hedefleri doğrultusunda 15 ayda en az 20 VET öğrencisinin işletme staj yeterliliklerini ve 6 alan öğretmeninin güncel sektör pedagojisi becerilerini belgelendirmek.",
         budgetJustification:
-          "KA121-VET (2026) birim maliyet kurallarına uygun olarak mesafe bantları, yeşil seyahat, öğrenici/ErasmusPro/personel günlük bireysel destekleri ve kurumsal destek kalemleri planlanmıştır; kesin günlük oranlar Ulusal Ajans sözleşmesiyle doğrulanır.",
+          "KA121-VET birim maliyet kurallarına uygun olarak mesafe bantları, yeşil seyahat, öğrenici/ErasmusPro/personel günlük bireysel destekleri ve kurumsal destek (350 €/kişi) kalemleri planlanmıştır.",
         partners: [
           {
             id: "p-tr",
@@ -1169,41 +1314,76 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
             assignedResponsibility:
               "Akredite başvuru sahibi kurum: Yıllık Erasmus Planı uygulaması, öğrenme anlaşmaları, iş sağlığı-güvenliği ve Europass belgelendirme.",
           },
+        ],
+        mobilityFlows: [
           {
-            id: "p-de-host",
-            orgName: "[Kullanıcı Doğrulaması Gerekli: Ev Sahibi Mesleki Kurum / İşletme (DE)]",
-            oid: "E10092741",
-            countryIso2: "DE",
-            city: "Köln",
-            role: "hosting_partner",
-            assignedResponsibility:
-              "Ev sahibi mesleki eğitim merkezi / işletme: Atölye staj mentorluğu ve işbaşı gözlem ev sahipliği.",
+            id: "flow-vet-ind",
+            flowCode: "IND-01",
+            activityType: "individual_mobility_learners",
+            destinationCountryIso2: "DE",
+            participantsCount: 16,
+            durationDays: 21,
+            travelDays: 2,
+            accompanyingPersonsCount: 2,
+            accompanyingDurationDays: 21,
+            fewerOpportunitiesCount: 4,
+            blendedMobility: false,
+            greenTravel: false,
+            nonTeachingStaffCount: 0,
+            travelDistanceBandId: "2000-2999",
+            dailyIndividualRateEur: 90,
+            language: "English",
+            olsAvailableCount: 12,
+            preparatoryVisitParticipants: 2,
+            courseDaysPerParticipant: 0,
+            inclusionSupportParticipantsEur: 0,
+            inclusionSupportParticipantsNote: "",
+            exceptionalExpensiveTravel: false,
+            plannedContentAndProfiles:
+              "11. ve 12. sınıf yenilenebilir enerji ve otomasyon alanı öğrencileri Almanya'daki partner işletmelerde 21 günlük uygulamalı staj gerçekleştirecektir.",
+            expectedLearningOutcomes:
+              "Güneş/rüzgâr enerji bakım prosedürleri, iş güvenliği standartları ve dijital ölçüm becerileri.",
+            learningOutcomesEvaluation:
+              "İş yeri mentor rubriği, uygulama sınavı ve Europass Hareketlilik Belgesi.",
+            linkedObjectiveIds: ["obj-1"],
+            hostingOrgSearchAndProfile:
+              "Mevcut akredite sektör ortakları ve mesleki eğitim ağları üzerinden doğrulanmış işletmeler.",
+          },
+          {
+            id: "flow-vet-jobsh",
+            flowCode: "JOBSH-01",
+            activityType: "job_shadowing",
+            destinationCountryIso2: "DE",
+            participantsCount: 4,
+            durationDays: 5,
+            travelDays: 2,
+            accompanyingPersonsCount: 0,
+            accompanyingDurationDays: 0,
+            fewerOpportunitiesCount: 0,
+            blendedMobility: false,
+            greenTravel: true,
+            nonTeachingStaffCount: 0,
+            travelDistanceBandId: "2000-2999",
+            dailyIndividualRateEur: 144,
+            language: "English",
+            olsAvailableCount: 0,
+            preparatoryVisitParticipants: 0,
+            courseDaysPerParticipant: 0,
+            inclusionSupportParticipantsEur: 0,
+            inclusionSupportParticipantsNote: "",
+            exceptionalExpensiveTravel: false,
+            plannedContentAndProfiles:
+              "Teknik alan öğretmenleri ikili mesleki eğitim ve modern atölye değerlendirme yöntemlerini gözlemleyecektir.",
+            expectedLearningOutcomes:
+              "Uygulamalı atölye yönetimi ve dijital ölçme-değerlendirme yeterliliği.",
+            learningOutcomesEvaluation:
+              "Gözlem raporu ve okul içi atölye güncelleme çıktıları.",
+            linkedObjectiveIds: ["obj-2"],
+            hostingOrgSearchAndProfile:
+              "Mesleki eğitim ağları ve önceki akreditasyon iş birlikleri.",
           },
         ],
-        workPackages: [
-          {
-            id: "fa-1",
-            code: "FA1",
-            title: "VET Öğrenici Kısa Dönem & ErasmusPro Staj Hareketliliği",
-            leadCountryIso2: "DE",
-            startMonth: 3,
-            endMonth: 12,
-            indicators:
-              "20 VET öğrencisi için Europass Hareketlilik Belgesi ve öğrenme çıktısı değerlendirmesi.",
-            allocatedSharePercent: 70,
-          },
-          {
-            id: "fa-2",
-            code: "FA2",
-            title: "Mesleki Alan Öğretmenleri İşbaşı Gözlem & Kurumsal Aktarım",
-            leadCountryIso2: profile.countryIso2,
-            startMonth: 4,
-            endMonth: 15,
-            indicators:
-              "6 personel hareketliliği (mentor başına azami 2 eşzamanlı gözlem) ve atölye modül güncellemesi.",
-            allocatedSharePercent: 30,
-          },
-        ],
+        workPackages: [],
       });
       return;
     }
@@ -1213,11 +1393,17 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         ...INITIAL_PROJECT_DRAFT,
         actionCode: "KA122-SCH",
         callYear,
+        acronym: "",
+        ka1ProjectType: "individual_organisation",
+        hasSupportingOrganisations: false,
         title:
           "Yeşil ve Dijital Sınıflar: Öğrenci ve Öğretmen Kısa Dönemli Hareketliliği",
+        titleEn:
+          "Green and Digital Classrooms: Short-Term Pupil and Staff Mobility",
         durationMonths: 12,
+        selectedTopics: ["Environment and climate change", "Digital skills and competences"],
         summary:
-          "Atatürk Anadolu Lisesi öğrenci ve öğretmenlerinin Bologna ve Barcelona'daki ev sahibi okullarda yeşil STEM uygulamaları ve işbaşı gözlem (job shadowing) yürüteceği 12 aylık kısa dönemli öğrenme hareketliliği projesi.",
+          "Öğrenci ve öğretmenlerin Avrupa'daki ev sahibi okullarda yeşil STEM uygulamaları ve işbaşı gözlem (job shadowing) yürüteceği 12 aylık kısa dönemli öğrenme hareketliliği projesi.",
         partners: [
           {
             id: "p-tr",
@@ -1227,79 +1413,102 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
             city: profile.city,
             role: "applicant_coordinator",
             assignedResponsibility:
-              "Başvuru sahibi kurum: Katılımcı seçimi, pedagojik/dilsel hazırlık, hareketlilik sözleşmeleri ve okul içi yaygınlaştırma.",
-          },
-          {
-            id: "p-it-host",
-            orgName: "Liceo Scientifico Galileo Galilei",
-            oid: "E10184320",
-            countryIso2: "IT",
-            city: "Bologna",
-            role: "hosting_partner",
-            assignedResponsibility:
-              "Ev sahibi kurum 1: 12 öğrenci grup hareketliliği ve laboratuvar atölye programı.",
-          },
-          {
-            id: "p-es-host",
-            orgName: "IES Joan Miró",
-            oid: "E10248912",
-            countryIso2: "ES",
-            city: "Barcelona",
-            role: "hosting_partner",
-            assignedResponsibility:
-              "Ev sahibi kurum 2: Fen ve bilişim öğretmenleri için 5 günlük işbaşı gözlem (mentor başına en fazla 2 katılımcı).",
+              "Başvuru sahibi kurum: Katılımcı seçimi, hazırlık, sözleşmeler ve okul içi yaygınlaştırma.",
           },
         ],
-        workPackages: [
+        mobilityFlows: [
           {
-            id: "fa-1",
-            code: "FA1",
-            title: "Katılımcı Seçimi, Hazırlık ve Öğrenme Anlaşmaları",
-            leadCountryIso2: "TR",
-            startMonth: 1,
-            endMonth: 3,
-            indicators:
-              "Şeffaf seçim tutanağı, OLS dil hazırlığı, %100 veli ve katılımcı bilgilendirmesi.",
-            allocatedSharePercent: 20,
+            id: "flow-sch-grp",
+            flowCode: "GRP-01",
+            activityType: "group_mobility_learners",
+            destinationCountryIso2: "IT",
+            participantsCount: 14,
+            durationDays: 5,
+            travelDays: 2,
+            accompanyingPersonsCount: 2,
+            accompanyingDurationDays: 5,
+            fewerOpportunitiesCount: 3,
+            blendedMobility: false,
+            greenTravel: true,
+            nonTeachingStaffCount: 0,
+            travelDistanceBandId: "500-1999",
+            dailyIndividualRateEur: 74,
+            language: "English",
+            olsAvailableCount: 14,
+            preparatoryVisitParticipants: 1,
+            courseDaysPerParticipant: 0,
+            inclusionSupportParticipantsEur: 0,
+            inclusionSupportParticipantsNote: "",
+            exceptionalExpensiveTravel: false,
+            plannedContentAndProfiles:
+              "9–11. sınıf öğrencilerinden 14 öğrenci ve 2 refakatçi öğretmen İtalya'daki ev sahibi okulda sıfır atık STEM atölyelerine katılacaktır.",
+            expectedLearningOutcomes:
+              "İklim veri okuryazarlığı, İngilizce akran iletişimi ve takım çalışması.",
+            learningOutcomesEvaluation:
+              "Ön-son anket, öğrenci portfolyosu ve Europass belgesi.",
+            linkedObjectiveIds: ["obj-1"],
+            hostingOrgSearchAndProfile:
+              "European School Education Platform (ESEP / eTwinning) ortak arama ağı üzerinden belirlenecektir.",
           },
           {
-            id: "fa-2",
-            code: "FA2",
-            title: "Öğrenci Grup Hareketliliği ve Öğretmen İşbaşı Gözlemi",
-            leadCountryIso2: "IT",
-            startMonth: 4,
-            endMonth: 9,
-            indicators:
-              "18 öğrenci + 6 personel hareketliliği, Europass Hareketlilik belgeleri.",
-            allocatedSharePercent: 60,
-          },
-          {
-            id: "fa-3",
-            code: "FA3",
-            title: "Öğrenme Çıktılarının Kuruma Aktarımı ve Yerel Paylaşım",
-            leadCountryIso2: "TR",
-            startMonth: 9,
-            endMonth: 12,
-            indicators:
-              "Okul içi örnek ders uygulamaları, ilçe zümre paylaşım toplantısı.",
-            allocatedSharePercent: 20,
+            id: "flow-sch-jobsh",
+            flowCode: "JOBSH-01",
+            activityType: "job_shadowing",
+            destinationCountryIso2: "ES",
+            participantsCount: 4,
+            durationDays: 5,
+            travelDays: 2,
+            accompanyingPersonsCount: 0,
+            accompanyingDurationDays: 0,
+            fewerOpportunitiesCount: 0,
+            blendedMobility: false,
+            greenTravel: false,
+            nonTeachingStaffCount: 0,
+            travelDistanceBandId: "2000-2999",
+            dailyIndividualRateEur: 128,
+            language: "English",
+            olsAvailableCount: 0,
+            preparatoryVisitParticipants: 0,
+            courseDaysPerParticipant: 0,
+            inclusionSupportParticipantsEur: 0,
+            inclusionSupportParticipantsNote: "",
+            exceptionalExpensiveTravel: false,
+            plannedContentAndProfiles:
+              "Fen ve bilişim branşlarından 4 öğretmen İspanya'daki ev sahibi okulda dijital ölçme ve yeşil sınıf uygulamalarını gözlemleyecektir.",
+            expectedLearningOutcomes:
+              "Dijital ders tasarımı, proje tabanlı öğrenme ve kapsayıcı sınıf yönetimi.",
+            learningOutcomesEvaluation:
+              "Gözlem günlükleri, örnek ders planı ve okul içi zümre paylaşım tutanağı.",
+            linkedObjectiveIds: ["obj-2"],
+            hostingOrgSearchAndProfile:
+              "ESEP üzerinden akredite veya deneyimli Avrupa okulları.",
           },
         ],
+        workPackages: [],
       });
       return;
     }
 
-    if (actionCode === "KA210-SCH" || actionCode === "KA210-YOU") {
+    if (
+      actionCode === "KA210-SCH" ||
+      actionCode === "KA210-ADU" ||
+      actionCode === "KA210-YOU"
+    ) {
       const isYouth = actionCode === "KA210-YOU";
+      const isAdult = actionCode === "KA210-ADU";
       updateDraft({
         ...INITIAL_PROJECT_DRAFT,
         actionCode,
         callYear,
+        acronym: isYouth ? "YOUTHVOICE" : isAdult ? "GREENADULT" : "ECOBRIDGE",
         title: isYouth
           ? "Inclusive Youth Voices: Kapsayıcı Yerel Gençlik Katılımı"
-          : "EcoBridge Schools: İlk Adım İklim ve Dijital Akran Ortaklığı",
+          : isAdult
+            ? "GreenAdult Bridge: Yetişkin Eğitiminde Dijital ve Yeşil Akran Ortaklığı"
+            : "EcoBridge Schools: İlk Adım İklim ve Dijital Akran Ortaklığı",
         durationMonths: 15,
         selectedLumpSumEur: 60000,
+        mobilityFlows: [],
         partners: [
           {
             id: "p-tr",
@@ -1315,10 +1524,12 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
             id: "p-fi",
             orgName: isYouth
               ? "Kallio Nuorisoverkosto & Lukio"
-              : "Zespół Szkół Ekologicznych",
-            oid: isYouth ? "E10155290" : "E10277418",
-            countryIso2: isYouth ? "FI" : "PL",
-            city: isYouth ? "Helsinki" : "Kraków",
+              : isAdult
+                ? "Helsinki Adult Learning Centre (Örnek)"
+                : "Zespół Szkół Ekologicznych",
+            oid: isYouth ? "E10155290" : isAdult ? "E10184329" : "E10277418",
+            countryIso2: isYouth || isAdult ? "FI" : "PL",
+            city: isYouth || isAdult ? "Helsinki" : "Kraków",
             role: "full_partner",
             assignedResponsibility:
               "Tam ortak: Kapsayıcı akran öğrenmesi modülü, ortak çalışma ziyareti ev sahipliği ve yaygınlaştırma.",
@@ -1340,7 +1551,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
             id: "act-2",
             code: "A2",
             title: "Ortak Uygulama Atölyeleri ve İyi Uygulama Değişimi",
-            leadCountryIso2: isYouth ? "FI" : "PL",
+            leadCountryIso2: isYouth || isAdult ? "FI" : "PL",
             startMonth: 3,
             endMonth: 12,
             indicators:

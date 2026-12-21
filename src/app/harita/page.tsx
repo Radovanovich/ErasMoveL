@@ -533,8 +533,10 @@ function FullMapPageContent() {
                 onChange={(e) => setSelectedAction(e.target.value as ActionCode)}
                 className="px-2.5 py-1 rounded-sm border border-light-primary bg-light-surface-container-low font-mono text-mono-sm text-light-primary font-bold"
               >
+                <option value="KA122-ADU">KA122-ADU (Yetişkin Eğitimi Hareketliliği)</option>
                 <option value="KA122-SCH">KA122-SCH (Kısa Dönemli Hareketlilik)</option>
                 <option value="KA121-VET">KA121-VET (Akredite Mesleki Eğitim)</option>
+                <option value="KA210-ADU">KA210-ADU (Küçük Ölçekli Ortaklık · Yetişkin)</option>
                 <option value="KA210-SCH">KA210-SCH (Küçük Ölçekli Ortaklık · Okul)</option>
                 <option value="KA220-SCH">KA220-SCH (İş Birliği Ortaklıkları · Okul)</option>
                 <option value="KA210-YOU">KA210-YOU (Küçük Ölçekli Ortaklık · Gençlik)</option>
@@ -921,8 +923,10 @@ function FullMapPageContent() {
                     onChange={(e) => setNewAction(e.target.value as ActionCode)}
                     className="px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low text-body-sm"
                   >
+                    <option value="KA122-ADU">KA122-ADU</option>
                     <option value="KA122-SCH">KA122-SCH</option>
                     <option value="KA121-VET">KA121-VET</option>
+                    <option value="KA210-ADU">KA210-ADU</option>
                     <option value="KA210-SCH">KA210-SCH</option>
                     <option value="KA220-SCH">KA220-SCH</option>
                     <option value="KA210-YOU">KA210-YOU</option>
@@ -1099,8 +1103,10 @@ function FullMapPageContent() {
               className="px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low text-body-sm"
             >
               <option value="all">Tüm Eylem Türleri</option>
+              <option value="KA122-ADU">KA122-ADU</option>
               <option value="KA122-SCH">KA122-SCH</option>
               <option value="KA121-VET">KA121-VET</option>
+              <option value="KA210-ADU">KA210-ADU</option>
               <option value="KA210-SCH">KA210-SCH</option>
               <option value="KA220-SCH">KA220-SCH</option>
               <option value="KA210-YOU">KA210-YOU</option>

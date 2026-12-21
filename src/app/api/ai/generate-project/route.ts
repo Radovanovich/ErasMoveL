@@ -6,12 +6,21 @@ import {
   ActionCode,
   CallYear,
   getActionRuleSpec,
+  isKa1MobilityAction,
 } from "@/lib/erasmus/rules";
 import {
   calculateKa122EstimatedTotalEur,
+  calculateKa1OfficialBudgetBreakdown,
   DEFAULT_QUALITY_STANDARDS_CHECKLIST,
   DraftPartnerEntry,
   DraftWorkPackageEntry,
+  normalizeProjectDraft,
+  OfficialApplicationConditions,
+  OfficialBackgroundProfile,
+  OfficialFollowUpAnswers,
+  OfficialMobilityFlow,
+  OfficialObjectiveItem,
+  OfficialSummaryParts,
   ProjectPreparationDraft,
 } from "@/lib/erasmus/consistency";
 import {
@@ -21,8 +30,10 @@ import {
 
 const VALID_ACTIONS: ActionCode[] = [
   "KA122-SCH",
+  "KA122-ADU",
   "KA121-VET",
   "KA210-SCH",
+  "KA210-ADU",
   "KA210-YOU",
   "KA220-SCH",
 ];
@@ -749,8 +760,9 @@ KESİN İLKELER:
       : "KA122-SCH";
     const callYear: CallYear = legacy.callYear === 2027 ? 2027 : 2026;
     const spec = getActionRuleSpec(actionCode, 2026);
-    const isKa1 = spec.keyAction === "KA1";
+    const isKa1 = isKa1MobilityAction(actionCode);
     const isVet = actionCode === "KA121-VET";
+    const isAdult = actionCode === "KA122-ADU" || actionCode === "KA210-ADU";
     const isKa220 = actionCode === "KA220-SCH";
 
     const ideaText = (legacy.ideaPrompt || "").trim();
@@ -1184,20 +1196,249 @@ KESİN İLKELER:
       inclusionParticipants: inclusionCount,
     };
 
+    const officialTopics = (() => {
+      const lowerTheme = theme.toLowerCase();
+      if (lowerTheme.includes("yeşil") || lowerTheme.includes("iklim") || lowerTheme.includes("atık") || lowerTheme.includes("green")) {
+        return ["Environment and climate change", "Green skills"];
+      }
+      if (lowerTheme.includes("dijital") || lowerTheme.includes("yapay") || lowerTheme.includes("digital") || lowerTheme.includes("yz")) {
+        return ["Digital skills and competences", "Digital content, technologies and pedagogies"];
+      }
+      if (lowerTheme.includes("kapsay") || lowerTheme.includes("eşit") || lowerTheme.includes("inclusion")) {
+        return ["Inclusion, promoting equality and non-discrimination", "Basic skills"];
+      }
+      if (lowerTheme.includes("demokrat") || lowerTheme.includes("vatandaş")) {
+        return ["Democratic participation", "Media literacy and tackling disinformation"];
+      }
+      return isAdult
+        ? ["Environment and climate change", "Green skills", "Basic skills"]
+        : ["Digital skills and competences", "Environment and climate change"];
+    })();
+
+    const officialBg: OfficialBackgroundProfile = {
+      isPublicBody: true,
+      isNonProfit: true,
+      organisationType: isAdult
+        ? "School/Institute/Educational centre – Adult education"
+        : isVet
+          ? "School/Institute/Educational centre – Vocational Training (secondary level)"
+          : "School/Institute/Educational centre – General education (secondary level)",
+      mainActivitiesAndProgrammes: isAdult
+        ? `${orgName} (${orgCity}/${countryIso2}), yetişkin bireylere yönelik mesleki, teknik, yabancı dil, dijital okuryazarlık, aile eğitimi ve sürdürülebilir yaşam kursları sunan bir yaygın eğitim / halk eğitimi merkezidir.`
+        : `${orgName} (${orgCity}/${countryIso2}), ${spec.sectorTr} alanında ${ageGroup} kademesinde örgün eğitim, laboratuvar uygulamaları ve dijital/yeşil yetkinlik kulüp çalışmaları yürüten bir eğitim kurumudur.`,
+      learnerProfilesAndFewerOpportunities: isAdult
+        ? `18–65+ yaş aralığındaki yetişkin kursiyerlerimizin önemli bir bölümünü kadınlar, ev hanımları, göçmenler ve sosyo-ekonomik açıdan daha az imkâna sahip bireyler oluşturmaktadır. Erişilebilir kurs saatleri, ücretsiz materyaller ve bireysel rehberlikle eşit katılım sağlanmaktadır.`
+        : `${ageGroup} grubundaki öğrenicilerimiz arasında kırsal ulaşım kısıtı, ekonomik dezavantaj veya ek eğitsel destek gereksinimi olan bireyler yer almaktadır; cihaz ödünçleme ve mentorluk desteğiyle kapsayıcı katılım sağlanmaktadır.`,
+      yearsOfExperience: isAdult ? 28 : 22,
+      numberOfLearners: isAdult ? 4200 : 780,
+      numberOfTeachingStaff: isAdult ? 16 : 54,
+      numberOfNonTeachingStaff: isAdult ? 4 : 8,
+      isNewcomer: false,
+      isLessExperienced: true,
+      isFirstTimeApplicant: false,
+      pastParticipationComments: `${orgName}, yerel ve ulusal eğitim ağlarında aktif olup ${actionCode} kapsamında uluslararası iyi uygulama transferiyle kurumsal kapasitesini güçlendirmeyi hedeflemektedir.`,
+    };
+
+    const officialObjectives: OfficialObjectiveItem[] = [
+      {
+        id: "obj-1",
+        title: isAdult
+          ? "Yetişkin eğitmenlerinin uygulamalı yeşil/dijital pedagoji yetkinliklerini güçlendirmek"
+          : `${ageGroup} hedef grubunda "${theme}" uygulamalı yeterliliklerini ölçülebilir biçimde artırmak`,
+        explanation: `Kurum içi ihtiyaç analizinde tespit edilen uygulamalı materyal ve yöntem eksikliğini, Avrupa'daki doğrulanmış iyi uygulamaları yerinde gözlemleyerek (${selectedForeign[0] || "AB"} akışı) gidermek.`,
+        measuringSuccess:
+          "Katılımcıların ön-son rubrik değerlendirmesinde en az %35 yetkinlik artışı ve hareketlilik sonrası 2 ay içinde kurum içi örnek atölye uygulanması.",
+      },
+      {
+        id: "obj-2",
+        title: isAdult
+          ? "Daha az imkânlı yetişkin kursiyerlere yönelik erişilebilir ve uygulamalı yeni kurs modülü oluşturmak"
+          : "Çok dilli ve açık lisanslı (CC BY-SA 4.0) eğitim araç setini ders planlarına entegre etmek",
+        explanation:
+          "Kurumsal öğrenme kalitesini kalıcı hâle getirmek için hareketlilik kazanımlarını tüm eğitmen ve öğrenicilerin erişebileceği yapılandırılmış içeriklere dönüştürmek.",
+        measuringSuccess:
+          "En az 1 modüler eğitim rehberinin yayımlanması ve proje bitimine kadar en az 80 öğrenicinin bu modülden sertifikalı yararlanması.",
+      },
+      {
+        id: "obj-3",
+        title:
+          "Kurumsal kalite standartlarını ve Avrupa ortaklık ağındaki (EPALE / ESEP) aktif görünürlüğü artırmak",
+        explanation:
+          "Şeffaf katılımcı seçimi, Europass belgelendirme ve dijital paylaşım süreçlerini kurumun düzenli çalışma kültürüne yerleştirmek.",
+        measuringSuccess:
+          "%100 Europass belgelendirme oranı, en az 2 dış kurumla paylaşım etkinliği ve Erasmus+ Results Platform'da açık çıktı yayını.",
+      },
+    ];
+
+    const hostPlatform = isAdult ? "EPALE (Electronic Platform for Adult Learning in Europe)" : "European School Education Platform (ESEP / eTwinning)";
+    const destPrimary = selectedForeign[0] || "BE";
+    const destSecondary = selectedForeign[1] || "ES";
+
+    const ka1Flows: OfficialMobilityFlow[] = isKa1
+      ? [
+          {
+            id: "flow-jobsh-01",
+            flowCode: "JOBSH-01",
+            activityType: "job_shadowing",
+            destinationCountryIso2: destPrimary,
+            participantsCount: Math.max(4, Math.min(8, staffCount || 6)),
+            durationDays: 5,
+            travelDays: 2,
+            accompanyingPersonsCount: 0,
+            accompanyingDurationDays: 0,
+            fewerOpportunitiesCount: 1,
+            blendedMobility: false,
+            greenTravel: true,
+            nonTeachingStaffCount: 1,
+            travelDistanceBandId: "2000-2999",
+            dailyIndividualRateEur: 144,
+            language: "English",
+            olsAvailableCount: 0,
+            preparatoryVisitParticipants: 2,
+            courseDaysPerParticipant: 0,
+            inclusionSupportParticipantsEur: 0,
+            inclusionSupportParticipantsNote: "",
+            exceptionalExpensiveTravel: false,
+            plannedContentAndProfiles: `${orgName} bünyesindeki eğitim yöneticisi, alan eğitmenleri ve idari personelden oluşan katılımcılar ${destPrimary} ülkesindeki ev sahibi eğitim kurumunda 5 gün boyunca sınıf/atölye gözlemi, iyi uygulama incelemesi ve kapsayıcı öğretim tasarımı çalışması yürütecektir. 2026 kuralına uygun olarak aynı mentoru aynı anda en fazla 2 katılımcı gözlemleyecektir.`,
+            expectedLearningOutcomes: `Katılımcılar "${theme}" alanında Avrupa ölçeğinde etkili pedagojik araçlar, uygulamalı atölye yönetimi, dijital ölçme-değerlendirme ve daha az imkânlı öğrenicilere yönelik erişilebilir materyal geliştirme yetkinlikleri kazanacaktır.`,
+            learningOutcomesEvaluation:
+              "Günlük yapılandırılmış gözlem formları, hareketlilik öncesi-sonrası yeterlilik öz değerlendirme anketi, kurum içi paylaşım sunumu ve Europass Hareketlilik Belgesi ile değerlendirilecektir.",
+            linkedObjectiveIds: ["obj-1", "obj-3"],
+            hostingOrgSearchAndProfile: `Ev sahibi kurumlar ${hostPlatform}, Ulusal Ajans ağları ve önceki Avrupa eğitim bağlantıları aracılığıyla "${theme}" konusunda kanıtlı deneyimi olan, şeffaf kalite güvencesi sunan kurumlar arasından seçilecektir.`,
+          },
+          isAdult
+            ? {
+                id: "flow-cours-01",
+                flowCode: "COURS-01",
+                activityType: "courses_training",
+                destinationCountryIso2: destSecondary,
+                participantsCount: 4,
+                durationDays: 5,
+                travelDays: 2,
+                accompanyingPersonsCount: 0,
+                accompanyingDurationDays: 0,
+                fewerOpportunitiesCount: 1,
+                blendedMobility: false,
+                greenTravel: false,
+                nonTeachingStaffCount: 0,
+                travelDistanceBandId: "2000-2999",
+                dailyIndividualRateEur: 128,
+                language: "English",
+                olsAvailableCount: 0,
+                preparatoryVisitParticipants: 0,
+                courseDaysPerParticipant: 5,
+                inclusionSupportParticipantsEur: 0,
+                inclusionSupportParticipantsNote: "",
+                exceptionalExpensiveTravel: false,
+                plannedContentAndProfiles: `4 yetişkin eğitmeni, ${destSecondary} ülkesinde Erasmus+ Kalite Standartlarına uygun 5 günlük yapılandırılmış kursa katılarak "${theme}" ve dijital içerik geliştirme teknikleri üzerine uygulamalı eğitim alacaktır.`,
+                expectedLearningOutcomes:
+                  "Yetişkin öğrenicilere uygun modüler kurs tasarımı, dijital etkileşimli araç kullanımı ve değerlendirme rubriği hazırlama becerisi.",
+                learningOutcomesEvaluation:
+                  "Kurs tamamlama sertifikası, Europass belgesi ve kurum içinde uygulanan 2 pilot atölye değerlendirme raporu.",
+                linkedObjectiveIds: ["obj-1", "obj-2"],
+                hostingOrgSearchAndProfile: `Kurs sağlayıcıları ${hostPlatform} kurs kataloğunda yer alan, pasif konferans olmayan ve uygulamalı çıktı üreten onaylı eğitim merkezleri arasından seçilecektir.`,
+              }
+            : {
+                id: "flow-grp-01",
+                flowCode: isVet ? "IND-01" : "GRP-01",
+                activityType: isVet ? "individual_mobility_learners" : "group_mobility_learners",
+                destinationCountryIso2: destSecondary,
+                participantsCount: isVet ? 12 : 10,
+                durationDays: isVet ? 21 : 5,
+                travelDays: 2,
+                accompanyingPersonsCount: 2,
+                accompanyingDurationDays: isVet ? 21 : 5,
+                fewerOpportunitiesCount: Math.max(2, inclusionCount),
+                blendedMobility: false,
+                greenTravel: true,
+                nonTeachingStaffCount: 0,
+                travelDistanceBandId: "500-1999",
+                dailyIndividualRateEur: isVet ? 90 : 74,
+                language: "English",
+                olsAvailableCount: isVet ? 12 : 10,
+                preparatoryVisitParticipants: 1,
+                courseDaysPerParticipant: 0,
+                inclusionSupportParticipantsEur: 0,
+                inclusionSupportParticipantsNote: "",
+                exceptionalExpensiveTravel: false,
+                plannedContentAndProfiles: `${ageGroup} hedef grubundaki öğrenciler/öğreniciler (refakatçi öğretmenler eşliğinde) ${destSecondary} ülkesindeki ev sahibi kurumda uygulamalı "${theme}" atölye ve akran öğrenmesi/staj programına katılacaktır.`,
+                expectedLearningOutcomes:
+                  "Uygulamalı mesleki/akademik beceriler, yabancı dilde özgüven, kültürlerarası iş birliği ve çevre/dijital sorumluluk bilinci.",
+                learningOutcomesEvaluation:
+                  "Ön-son yeterlilik testi, öğrenici portfolyosu/gözlem rubriği ve Europass Hareketlilik Belgesi.",
+                linkedObjectiveIds: ["obj-2", "obj-3"],
+                hostingOrgSearchAndProfile: `Ev sahibi kurumlar ${hostPlatform} ortak arama modülü ve bölgesel eğitim iş birlikleri üzerinden kalite ve güvenlik ölçütlerine göre belirlenecektir.`,
+              },
+        ]
+      : [];
+
+    const officialFollowUp: OfficialFollowUpAnswers = {
+      basicPrinciplesContribution:
+        `Tüm hareketlilik ve iş paketlerinde daha az imkânlı katılımcılar için erişilebilir seçim kontenjanı (%20+), düşük emisyonlu yeşil seyahat önceliği, kâğıtsız dijital materyal paylaşımı ve ${hostPlatform} ağında aktif iş birliği uygulanacaktır.`,
+      projectTeamAndDivisionOfTasks:
+        "Kurum Müdürü (Yasal Temsilci — genel gözetim, sözleşme ve kalite standartları onayı); Müdür Yardımcısı / Proje Koordinatörü (katılımcı seçimi, bütçe izleme, risk yönetimi ve raporlama); Alan Eğitmenleri / Öğretmenler (pedagojik hazırlık, öğrenme programının tanımlanması, hareketlilik desteği ve Europass tanınma süreci); Rehberlik / Kapsayıcılık Sorumlusu (dezavantajlı katılımcı desteği ve veri gizliliği). Resmî Webform kuralına uygun olarak kişisel isim yazılmamıştır.",
+      integrationIntoRegularWork:
+        `Proje sonucunda geliştirilen "${theme}" uygulama modülleri ve ölçme rubrikleri kurumun yıllık eğitim/kurs planlarına, zümre çalışma takvimine ve yeni eğitmen oryantasyon programına resmî kurul kararıyla kalıcı olarak eklenecektir.`,
+      shareWithinOrganisation:
+        "Dönem içi öğretmen/eğitmen kurulları, uygulamalı zümre atölyeleri, kurum web sayfası ve ortak dijital arşiv üzerinden tüm personele aktarılacaktır.",
+      shareWithOtherOrgsAndPublic:
+        `${hostPlatform}, Erasmus+ Project Results Platform, yerel/ilçe eğitim toplantıları ve açık erişimli dijital rehber aracılığıyla diğer kurumlar ve kamuoyuyla paylaşılacaktır.`,
+      publiclyAcknowledgeEuFunding:
+        "Tüm sunum, dijital modül, basın bülteni, afiş ve sosyal medya duyurularında resmî AB bayrağı ve 'Avrupa Birliği tarafından finanse edilmiştir / Funded by the European Union' ibaresi yer alacaktır.",
+    };
+
+    const officialSummaryParts: OfficialSummaryParts = {
+      backgroundTr: `${orgName} (${orgCity}/${countryIso2}), ${spec.sectorTr} alanında ${theme} odaklı uygulamalı Avrupa iyi uygulamalarına ihtiyaç duymaktadır.`,
+      backgroundEn: `${orgName} (${orgCity}/${countryIso2}) requires practical European best practices focused on ${theme} within ${spec.sectorTr}.`,
+      objectivesTr: `${durationMonths} ay içinde eğitmen ve öğrenicilerin "${theme}" yetkinliklerini geliştirmek, açık erişimli eğitim modülleri üretmek ve kapsayıcı katılımı (%20+) güvence altına almak.`,
+      objectivesEn: `Strengthen "${theme}" competences among educators and learners over ${durationMonths} months, co-develop open educational modules, and ensure inclusive participation (20%+).`,
+      resultsTr: `Güncellenmiş eğitim modülleri, Europass Hareketlilik Belgeleri, ön-son testte %35+ gelişim ve ${hostPlatform} ile Erasmus+ Results Platform'da açık çıktı yayını.`,
+      resultsEn: `Updated learning modules, Europass Mobility certificates, 35%+ pre/post competence gain, and open dissemination via ${hostPlatform} and the Erasmus+ Project Results Platform.`,
+    };
+
+    const officialAppConditions: OfficialApplicationConditions = {
+      euValuesAdherence: true,
+      euValuesEvaluationAgreed: true,
+      noEuSanctions: true,
+      noRussianOwnership: true,
+      originalContentAuthored: true,
+      noExternalPaidDrafting: true,
+      dataProtectionAcknowledged: true,
+    };
+
     const tempDraftForCalc = {
       actionCode,
       callYear: 2026 as CallYear,
+      mobilityFlows: ka1Flows,
+      exceptionalCosts: [],
       ka122UnitParams: initialKa122Params,
-    } as ProjectPreparationDraft;
+    } as unknown as ProjectPreparationDraft;
     const ka1Calc = calculateKa122EstimatedTotalEur(tempDraftForCalc);
+    const ka1OfficialBudget = isKa1
+      ? calculateKa1OfficialBudgetBreakdown(tempDraftForCalc)
+      : null;
+
+    // KA1 resmî kural: Participating organisations bölümünde YALNIZCA başvuru sahibi kurum OID yer alır!
+    const officialPartners: DraftPartnerEntry[] = isKa1
+      ? [partners[0]]
+      : partners;
+
+    const computedTitleTr = (
+      ideaText
+        ? `${ideaText.slice(0, 120)}${ideaText.length > 120 ? "..." : ""} (${actionCode})`
+        : `${chosenScenario.tag}: ${theme} Odağında ${ageGroup} İçin Avrupa Uygulama Projesi`
+    ).slice(0, 245);
+    const computedTitleEn = (
+      `${chosenScenario.tag}: ${chosenScenario.enFocus} (${actionCode})`
+    ).slice(0, 245);
 
     const baseDraft: ProjectPreparationDraft = {
       id: `ai-full-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      title: ideaText
-        ? `${ideaText.slice(0, 72)}${ideaText.length > 72 ? "..." : ""} (${actionCode})`
-        : `${chosenScenario.tag}: ${theme} Odağında ${ageGroup} İçin Avrupa İnovasyon ve Uygulama Projesi`,
-      titleEn: `${chosenScenario.tag}: ${chosenScenario.enFocus} (${actionCode})`,
-      acronym: `${chosenScenario.tag.slice(0, 7).toUpperCase()}${String(callYear).slice(-2)}`,
+      title: computedTitleTr,
+      titleEn: computedTitleEn,
+      acronym: isKa1 && !isVet
+        ? ""
+        : `${chosenScenario.tag.slice(0, 7).toUpperCase()}${String(callYear).slice(-2)}`,
       actionCode,
       callYear,
       callRound: "R1",
@@ -1211,7 +1452,22 @@ KESİN İLKELER:
       secondaryPriority: chosenScenario.secondary,
       targetAgeGroup: ageGroup,
       durationMonths,
-      applicantProfileAndExperience: `${orgName} (OID: ${orgOid}, ${orgCity}/${countryIso2}), ${spec.sectorTr} alanında faaliyet gösteren ve ${ageGroup} kademesinde disiplinlerarası eğitim, dijital dönüşüm ve kapsayıcı öğrenci destek çalışmaları yürüten başvuru sahibi kurumdur. Proje yürütme ekibi; yasal temsilci, deneyimli Erasmus+ koordinatörü, 3 alan zümre öğretmeni/uzmanı, rehberlik-kapsayıcılık sorumlusu ve ölçme-değerlendirme sorumlusundan oluşmakta olup görev ayrılığı ve yedekleme matrisi tanımlanmıştır.`,
+      ka1ProjectType: "individual_organisation",
+      applicantWebsite: "",
+      hasSupportingOrganisations: false,
+      supportingOrganisationsNote: "",
+      backgroundProfile: officialBg,
+      objectiveItems: officialObjectives,
+      selectedTopics: officialTopics.slice(0, 3),
+      mobilityFlows: ka1Flows,
+      exceptionalCosts: [],
+      naRequestedFinancialGuarantee: false,
+      qualityStandardsReadConfirmed: true,
+      qualityStandardsEvaluationAgreed: true,
+      followUp: officialFollowUp,
+      summaryParts: officialSummaryParts,
+      applicationConditions: officialAppConditions,
+      applicantProfileAndExperience: `${orgName} (OID: ${orgOid}, ${orgCity}/${countryIso2}), ${spec.sectorTr} alanında faaliyet gösteren ve ${ageGroup} kademesinde disiplinlerarası eğitim, dijital dönüşüm ve kapsayıcı öğrenci destek çalışmaları yürüten başvuru sahibi kurumdur.`,
       needsAnalysis: `Kurumumuzda yürütülen öz değerlendirme, sınıf/atölye gözlemleri ve paydaş çalıştayları sonucunda "${cleanIdea}" alanında üç temel yapısal ihtiyaç saptanmıştır:\n1) Öğrenicilerin ${theme} becerilerinin kuramsal anlatımla sınırlı kalması ve gerçek veri/uygulama temelli laboratuvar senaryolarına erişimin yetersiz olması,\n2) Eğitimcilerin Avrupa ölçeğinde doğrulanmış yenilikçi öğretim modüllerini ve biçimlendirici rubrikleri ders içi uygulamalara aktarma gereksinimi,\n3) Sosyo-ekonomik veya dilsel dezavantaj yaşayan öğrenicilerin uluslararası akran üretimi süreçlerine eşit katılımını sağlayacak kapsayıcı araçlara duyulan ihtiyaç.`,
       evidenceBaseline: `Kurum içi öz değerlendirme anketi (${callYear - 1} Güz dönemi, n=140 öğrenici ve n=24 eğitimci) ile zümre kalite raporlarına göre; hedef grupta uygulamalı ${theme} etkinliklerine düzenli katılım oranı başlangıçta (baseline) %28, öğretmenlerin yenilikçi dijital/yeşil rubrik kullanım oranı %33 düzeyindedir.`,
       participantProfile: isKa1
@@ -1305,34 +1561,36 @@ KESİN İLKELER:
         "Uygun mesafelerde düşük karbonlu Yeşil Seyahat (tren/otobüs/paylaşımlı ulaşım) tercih edilir; uluslararası yönetim toplantılarının en az %60'ı çevrimiçi yürütülür; tek kullanımlık basılı materyal yerine kâğıtsız, düşük bant genişliği dostu ve erişilebilir dijital çalışma araçları kullanılır.",
       qualityStandardsChecklist: { ...DEFAULT_QUALITY_STANDARDS_CHECKLIST },
       preSubmissionChecklist: {
-        oid_verified: true,
-        declaration_on_honour_ready: true,
-        mandates_or_host_letters_ready: true,
-        budget_and_duration_checked: true,
-        english_summary_checked: true,
-        no_unverified_placeholders_left: true,
+        fulfills_eligibility_criteria: true,
+        all_relevant_fields_completed: true,
+        correct_national_agency_chosen: true,
+        correct_field_chosen: true,
+        ors_documents_up_to_date: true,
       },
       annexChecklist: {
         declaration_on_honour: true,
-        mandates: !isKa1,
+        partner_mandates: !isKa1,
+        oid_registration_verified: true,
         timetable_annex: true,
         erasmus_plan_or_quality_standards: true,
       },
       selectedLumpSumEur,
       ka122UnitParams: initialKa122Params,
-      partners,
-      workPackages,
+      partners: officialPartners,
+      workPackages: isKa1 ? [] : workPackages,
       updatedAt: new Date().toISOString(),
     };
 
     const assumptions: string[] = [
       `Aktif form varyantı: ${actionCode} (${spec.titleTr}) · Süre: ${durationMonths} Ay · ${
-        isKa1
-          ? `KA1 Birim Maliyet Modeli (Tahmini Toplam: ${ka1Calc.totalEur.toLocaleString("tr-TR")} EUR)`
+        isKa1 && ka1OfficialBudget
+          ? `KA1 Birim Maliyet Modeli (Org: ${ka1OfficialBudget.organisationalSupportEur}€, Seyahat: ${ka1OfficialBudget.travelEur}€, Bireysel: ${ka1OfficialBudget.individualSupportEur}€, Kurs: ${ka1OfficialBudget.courseFeesEur}€, Dil: ${ka1OfficialBudget.linguisticSupportEur}€, Hazırlık: ${ka1OfficialBudget.preparatoryVisitsEur}€, Kapsayıcılık: ${ka1OfficialBudget.inclusionSupportOrgsEur}€ — Toplam: ${ka1OfficialBudget.totalEur.toLocaleString("tr-TR")} EUR)`
           : `KA2 Sabit Götürü Hibe Modeli (${selectedLumpSumEur.toLocaleString("tr-TR")} EUR Lump Sum)`
       }.`,
-      `Konsorsiyum / Ev Sahibi Ülkeler: ${[countryIso2, ...selectedForeign].join(" · ")} (${partners.length} kurum) — tüm 10 resmî AB Webform başvuru adımı uçtan uca eksiksiz üretildi.`,
-      "Üretilen tüm bölümler, iş paketleri, ortak görevleri ve bütçe kalemleri otomatik olarak çalışma alanınıza kaydedildi; isterseniz Geliştirme Alanı'nda adım adım düzenleyebilirsiniz.",
+      isKa1
+        ? `Resmî AB Webform (af-ui-forms v4.4.1-10) kuralı uygulandı: Participating organisations bölümünde YALNIZCA başvuru sahibi OID (${orgOid}) yer alır; hedef ülkeler Activities akışlarına (${ka1Flows.map((f) => `${f.flowCode}→${f.destinationCountryIso2}`).join(", ")}) işlendi.`
+        : `Konsorsiyum Ülkeleri: ${[countryIso2, ...selectedForeign].join(" · ")} (${officialPartners.length} kurum) — tüm 10 resmî AB Webform başvuru adımı eksiksiz üretildi.`,
+      "Üretilen tüm bölümler, hedefler, akışlar/iş paketleri ve yasal onay taslakları çalışma alanınıza kaydedildi; Geliştirme Alanı'nda alan alan düzenlenebilir.",
     ];
     if (callYear !== 2026) {
       assumptions.unshift(
@@ -1530,8 +1788,14 @@ PROJE PARAMETRELERİ:
               (baseDraft as unknown as Record<string, unknown>)[k] = val.trim();
             }
           }
+          if (isKa1 && !isVet) {
+            baseDraft.acronym = "";
+          }
+          if (isKa1 && typeof parsed.needsAnalysis === "string" && parsed.needsAnalysis.trim().length > 60) {
+            baseDraft.summaryParts.backgroundTr = parsed.needsAnalysis.trim().slice(0, 420);
+          }
 
-          if (Array.isArray(parsed.partners) && parsed.partners.length >= partners.length) {
+          if (!isKa1 && Array.isArray(parsed.partners) && parsed.partners.length >= partners.length) {
             baseDraft.partners = partners.map((origPartner, idx) => {
               const candidate =
                 (parsed.partners as Array<Record<string, unknown>>).find(
@@ -1565,7 +1829,7 @@ PROJE PARAMETRELERİ:
             });
           }
 
-          if (Array.isArray(parsed.workPackages) && parsed.workPackages.length >= 2) {
+          if (!isKa1 && Array.isArray(parsed.workPackages) && parsed.workPackages.length >= 2) {
             const validCountries = new Set(baseDraft.partners.map((p) => p.countryIso2));
             const rawWps = (parsed.workPackages as Array<Record<string, unknown>>).slice(0, 6);
             const mappedWps: DraftWorkPackageEntry[] = rawWps.map((wp, idx) => {
@@ -1666,14 +1930,24 @@ PROJE PARAMETRELERİ:
       }
     }
 
+    const finalDraft = normalizeProjectDraft(
+      {
+        ...baseDraft,
+        title: (baseDraft.title || "").slice(0, 245),
+        titleEn: (baseDraft.titleEn || "").slice(0, 245),
+        partners: isKa1 ? [baseDraft.partners[0]] : baseDraft.partners,
+      },
+      baseDraft
+    );
+
     return NextResponse.json({
       mode: generationMode,
       sourceVersion: spec.sourceMeta.versionLabel,
-      title: baseDraft.title,
-      summary: baseDraft.summary,
-      objectives: baseDraft.objectives,
+      title: finalDraft.title,
+      summary: finalDraft.summary,
+      objectives: finalDraft.objectives,
       assumptions,
-      fullDraft: baseDraft,
+      fullDraft: finalDraft,
     });
   } catch (err) {
     return NextResponse.json(
