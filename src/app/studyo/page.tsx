@@ -24,6 +24,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { MiniEuropeMapCard } from "@/components/map/MiniEuropeMapCard";
 import { StepExampleDrawer } from "@/components/erasmus/StepExampleDrawer";
+import { ProjectShareModal } from "@/components/collaboration/ProjectShareModal";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
 import {
   calculateKa122EstimatedTotalEur,
@@ -699,6 +700,7 @@ export default function ProjectStudioPage() {
 
   const previewDraft = generatedFullProject?.fullDraft ?? null;
   const [extBridgeStatus, setExtBridgeStatus] = useState<string | null>(null);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
   const [regeneratingSectionKey, setRegeneratingSectionKey] =
     useState<FormSectionKey | null>(null);
 
@@ -2539,6 +2541,16 @@ export default function ProjectStudioPage() {
                 {previewDraft && (
                   <button
                     type="button"
+                    onClick={() => setShareModalOpen(true)}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-sm border border-light-primary text-light-primary bg-white hover:bg-light-primary/5 font-label text-label-md"
+                  >
+                    <UserPlus className="w-4 h-4" aria-hidden="true" />
+                    <span>Projeye Dahil Et</span>
+                  </button>
+                )}
+                {previewDraft && (
+                  <button
+                    type="button"
                     onClick={async () => {
                       const env = buildEuWebformExportEnvelope(previewDraft);
                       const res = await sendEnvelopeToEuExtension(env);
@@ -2825,6 +2837,15 @@ export default function ProjectStudioPage() {
         triggerRef={exampleTriggerRef}
         onClose={() => setExampleDrawerKey(null)}
       />
+
+      {previewDraft && (
+        <ProjectShareModal
+          open={shareModalOpen}
+          onClose={() => setShareModalOpen(false)}
+          draft={previewDraft}
+          ownerName={profile.institutionName || "Proje Sahibi"}
+        />
+      )}
     </AppShell>
   );
 }

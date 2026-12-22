@@ -18,9 +18,11 @@ import {
   ThumbsDown,
   ThumbsUp,
   TrendingUp,
+  UserPlus,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { ActiveVariantBanner } from "@/components/erasmus/ActiveVariantBanner";
+import { ProjectShareModal } from "@/components/collaboration/ProjectShareModal";
 import { ManualFormEditor } from "@/components/erasmus/ManualFormEditor";
 import { AiProposalBuilder } from "@/components/erasmus/AiProposalBuilder";
 import { StepExampleDrawer } from "@/components/erasmus/StepExampleDrawer";
@@ -104,6 +106,7 @@ export default function CoDevelopmentPage() {
   const [reviewResult, setReviewResult] = useState<ProjectReviewResult | null>(
     null
   );
+  const [shareModalOpen, setShareModalOpen] = useState(false);
 
   // URL sorgu parametrelerini ve hash (#projelerim) yönlendirmesini oku
   useEffect(() => {
@@ -338,6 +341,14 @@ export default function CoDevelopmentPage() {
               className="px-3 py-1.5 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-sm text-center"
             >
               Projeyi Taslak Olarak Kaydet
+            </button>
+            <button
+              type="button"
+              onClick={() => setShareModalOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-primary text-light-primary bg-white hover:bg-light-primary/5 font-label text-label-sm"
+            >
+              <UserPlus className="w-4 h-4" aria-hidden="true" />
+              <span>Projeye Dahil Et</span>
             </button>
             <button
               type="button"
@@ -990,6 +1001,12 @@ export default function CoDevelopmentPage() {
         callYear={draft.callYear}
         triggerRef={exampleState.triggerRef}
         onClose={handleCloseExample}
+      />
+
+      <ProjectShareModal
+        open={shareModalOpen}
+        onClose={() => setShareModalOpen(false)}
+        draft={draft}
       />
     </AppShell>
   );

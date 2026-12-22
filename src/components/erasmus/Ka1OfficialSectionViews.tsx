@@ -211,6 +211,19 @@ export function Ka1ParticipatingOrgsView({ draft, onUpdateDraft }: SectionProps)
           </label>
         )}
       </div>
+
+      <div className="p-3.5 rounded-sm bg-amber-50/70 border border-amber-400/50 text-[12px] text-amber-950 flex flex-col gap-1">
+        <strong>
+          Resmî Alt Sayfa Hatırlatması (<code>/participating-organisations/applicant</code>):
+        </strong>
+        <span>
+          Canlı AB Webform&apos;da <strong>Associated persons</strong> bölümü altında hem{" "}
+          <strong>Legal representative (Yasal Temsilci)</strong> hem de{" "}
+          <strong>Primary contact person (Birincil İrtibat Kişisi)</strong> kartlarının telefon ve
+          e-posta bilgileriyle tanımlı olması zorunludur. Kişisel veriler güvenlik gereği bu
+          taslakta saklanmaz; başvuru öncesi doğrudan AB portalında güncelleyin.
+        </span>
+      </div>
     </div>
   );
 }
@@ -1749,6 +1762,12 @@ export function OfficialApplicationConditionsView({
             <span>{item.label}</span>
           </label>
         ))}
+        <div className="mt-1 p-2.5 rounded-sm bg-amber-50/80 border border-amber-400/50 text-[11.5px] text-amber-950">
+          <strong>AB Webform Uyarısı (Rusya Yaptırım Çifti · Reg. EU 833/2014):</strong>{" "}
+          Canlı portalda bu madde için birbirini dışlayan 2 ayrı kutucuk bulunur. Uygun başvuru
+          sahipleri yalnızca <em>&ldquo;NOT established in Russia / NOT subject to EU restrictive measures&rdquo;</em>{" "}
+          kutucuğunu işaretlemelidir; karşıt kutucuk kesinlikle boş bırakılmalıdır.
+        </div>
       </div>
 
       <div className="p-4 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest flex flex-col gap-2.5">
