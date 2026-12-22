@@ -35,6 +35,7 @@ import {
   sendEnvelopeToEuExtension,
   triggerEnvelopeJsonDownload,
 } from "@/lib/erasmus/eu-webform-export";
+import type { ExpertPanelReport } from "@/lib/ai/expert-panel-engine";
 import {
   ActionCode,
   CallYear,
@@ -455,6 +456,7 @@ export default function ProjectStudioPage() {
     modeLabel: string;
     source: string;
     assumptions: string[];
+    expertPanelReport?: ExpertPanelReport;
   } | null>(null);
 
   // Sağ Takvim & Ara Paneller
@@ -659,6 +661,7 @@ export default function ProjectStudioPage() {
               : "Tam Proje · 10 Adım",
           source: data.sourceVersion || "2026 Program Rehberi",
           assumptions: Array.isArray(data.assumptions) ? data.assumptions : [],
+          expertPanelReport: data.expertPanelReport as ExpertPanelReport | undefined,
         });
         setReviewModalOpen(true);
       } else {
@@ -723,6 +726,9 @@ export default function ProjectStudioPage() {
           ? {
               ...prev,
               fullDraft: data.updatedDraft as ProjectPreparationDraft,
+              expertPanelReport:
+                (data.expertPanelReport as ExpertPanelReport | undefined) ??
+                prev.expertPanelReport,
             }
           : prev
       );
@@ -1965,6 +1971,61 @@ export default function ProjectStudioPage() {
                   </strong>
                 </div>
               </div>
+
+              {generatedFullProject.expertPanelReport && (
+                <details
+                  open
+                  className="rounded-sm border border-emerald-500/40 bg-emerald-50/50 text-[12px] text-emerald-950"
+                >
+                  <summary className="cursor-pointer list-none px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 select-none">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                      <strong className="font-label text-[13px] text-emerald-950">
+                        10 Uzmanlı Değerlendirme &amp; Onay Raporu
+                      </strong>
+                      <span className="px-2 py-0.5 rounded-sm bg-white border border-emerald-500/35 text-[11px] font-medium text-emerald-900">
+                        {generatedFullProject.expertPanelReport.ideaSource === "user_idea"
+                          ? "Kullanıcı Fikri"
+                          : "YZ Fikri"}
+                      </span>
+                    </div>
+                    <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-sm bg-emerald-700 text-white">
+                      {generatedFullProject.expertPanelReport.averageScoreBefore} →{" "}
+                      {generatedFullProject.expertPanelReport.finalScore}/100 ·{" "}
+                      {generatedFullProject.expertPanelReport.approved ? "Onaylandı" : "Revizyon"}
+                    </span>
+                  </summary>
+                  <div className="px-3 pb-3 pt-1 border-t border-emerald-500/25 flex flex-col gap-2">
+                    <p className="text-[11px] text-emerald-900/85">
+                      {generatedFullProject.expertPanelReport.finalApprovalNoteTr}{" "}
+                      (Not: Uzman rolleri şeffaf yapay zekâ değerlendirme rolleridir.)
+                    </p>
+                    <ol className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                      {generatedFullProject.expertPanelReport.steps.map((step) => (
+                        <li
+                          key={step.stepNumber}
+                          className="p-2 rounded-sm bg-white border border-emerald-500/25 flex flex-col gap-1"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="font-semibold text-[11.5px] text-light-on-surface">
+                              {step.stepNumber}. {step.expertRoleTitle}
+                            </span>
+                            <span className="font-mono text-[10.5px] text-emerald-800 shrink-0">
+                              {step.scoreBefore}→{step.scoreAfter}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-light-on-surface-variant leading-snug">
+                            <strong>Tespit:</strong> {step.critiqueTr}
+                          </p>
+                          <p className="text-[11px] text-emerald-950 leading-snug">
+                            <strong>Geliştirme:</strong> {step.improvementAppliedTr}
+                          </p>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                </details>
+              )}
 
               {generatedFullProject.assumptions.length > 0 && (
                 <div className="p-3 rounded-sm bg-amber-50/75 border border-amber-500/40 text-[12px] text-amber-950 flex flex-col gap-1">

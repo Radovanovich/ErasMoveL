@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI, Type, Schema } from "@google/genai";
 import { generateContentWithFallback } from "@/lib/ai/gemini-model";
+import {
+  ExpertPanelReport,
+  runTenExpertSequentialPipeline,
+} from "@/lib/ai/expert-panel-engine";
 import { LOCALE_BCP47, UiLocale } from "@/lib/i18n/translations";
 import {
   ActionCode,
@@ -1123,11 +1127,15 @@ Lütfen JSON formatında, mevcut bölümün alan adlarını koruyarak ve şu can
       }
 
       const updatedDraft = normalizeProjectDraft({ ...baseDraft, ...patch }, baseDraft);
+      const { refinedDraft, report } = runTenExpertSequentialPipeline(updatedDraft, {
+        ideaPrompt: baseDraft.title,
+      });
       return NextResponse.json({
         mode: modeUsed,
         sectionKey,
         patch,
-        updatedDraft,
+        updatedDraft: refinedDraft,
+        expertPanelReport: report,
       });
     }
 
@@ -2109,7 +2117,8 @@ PROJE PARAMETRELERİ:
 ÜRETİM KURALLARI:
 1. Yarım bırakılmış taslak veya boş şablon ÜRETME; projenin başlığından ihtiyaç analizine, nicel başlangıç/hedef göstergelerinden (SMART KPI) ortak görev dağılımına, iş paketlerinden bütçe gerekçesine, risk/güvenlikten yaygınlaştırma ve sürdürülebilirliğe kadar TÜM alanları tam ve somut detaylarla doldur.
 2. Ana metin alanlarını "${targetBcp47}" (${requestedLang}) dilinde akıcı ve profesyonel biçimde yaz; "titleEn" ve "summaryEn" alanlarını ise her zaman AB Erasmus+ Project Results Platform standardında profesyonel İngilizce yaz.
-3. "partners" dizisinde yukarıdaki ${partners.length} ülkenin tamamını (${[countryIso2, ...selectedForeign].join(", ")}) sırasıyla koru ve her ortağın bu projedeki somut görevini ve uzmanlık katkısını detaylı yaz.`,
+3. "partners" dizisinde yukarıdaki ${partners.length} ülkenin tamamını (${[countryIso2, ...selectedForeign].join(", ")}) sırasıyla koru ve her ortağın bu projedeki somut görevini ve uzmanlık katkısını detaylı yaz.
+4. İçeriği ${ideaText ? "kullanıcının verdiği ana fikir" : "yapay zekânın ortaya attığı özgün fikir"} ekseninde 10 uzmanlı sıralı değerlendirme konseyinden (Context → Kurumsal Kapasite → İhtiyaç Analizi → Öncelik/SMART Hedefler → Hareketlilik/İş Paketleri → Bütçe → Kalite Standartları → Etki/Yaygınlaştırma → 3×2 Özet → Nihai Komisyon Onayı) geçecek tutarlılıkta ve derinlikte kurgula.`,
             config: {
               responseMimeType: "application/json",
               responseSchema: fullSchema,
@@ -2318,14 +2327,22 @@ PROJE PARAMETRELERİ:
       baseDraft
     );
 
+    const { refinedDraft, report }: {
+      refinedDraft: ProjectPreparationDraft;
+      report: ExpertPanelReport;
+    } = runTenExpertSequentialPipeline(finalDraft, {
+      ideaPrompt: ideaText,
+    });
+
     return NextResponse.json({
       mode: generationMode,
       sourceVersion: spec.sourceMeta.versionLabel,
-      title: finalDraft.title,
-      summary: finalDraft.summary,
-      objectives: finalDraft.objectives,
-      assumptions,
-      fullDraft: finalDraft,
+      title: refinedDraft.title,
+      summary: refinedDraft.summary,
+      objectives: refinedDraft.objectives,
+      assumptions: [report.finalApprovalNoteTr, ...assumptions],
+      fullDraft: refinedDraft,
+      expertPanelReport: report,
     });
   } catch (err) {
     return NextResponse.json(
