@@ -1,4 +1,4 @@
-# ErasMoveL — AB Erasmus+ Otomatik Form Doldurucu (Chrome / Edge Eklentisi)
+# ErasMoveL Magic (Chrome / Edge Eklentisi)
 
 Bu Manifest V3 eklentisi, ErasMoveL platformunda hazırladığınız (manuel veya Yapay Zeka ile üretilmiş) **KA122-ADU, KA122-SCH, KA121-VET, KA210 ve KA220** projelerini zaten giriş yapmış olduğunuz `https://webgate.ec.europa.eu/app-forms/` başvuru sayfanızda **tek tıkla** doldurur.
 
