@@ -18,9 +18,12 @@ import {
   DraftWorkPackageEntry,
   ProjectPreparationDraft,
   calculateKa122EstimatedTotalEur,
-  calculateKa1OfficialBudgetBreakdown,
   runConsistencyChecks,
 } from "@/lib/erasmus/consistency";
+import {
+  buildEuWebformExportEnvelope,
+  sendEnvelopeToEuExtension,
+} from "@/lib/erasmus/eu-webform-export";
 import {
   Ka1ActivitiesView,
   Ka1BackgroundView,
@@ -97,6 +100,11 @@ export function ManualFormEditor({
   const [newWpStart, setNewWpStart] = useState(1);
   const [newWpShare, setNewWpShare] = useState(10);
   const [exportFeedback, setExportFeedback] = useState<string | null>(null);
+  const [extensionSyncBusy, setExtensionSyncBusy] = useState(false);
+  const [extensionSyncInfo, setExtensionSyncInfo] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
 
   const spec = getActionRuleSpec(draft.actionCode, draft.callYear);
   const isKa1 = spec.keyAction === "KA1";
@@ -245,70 +253,7 @@ export function ManualFormEditor({
     let content = "";
     let mime = "text/plain;charset=utf-8";
     if (format === "json") {
-      content = JSON.stringify(
-        {
-          exportedAt: new Date().toISOString(),
-          schemaVersion: "euWebformSchemaV1",
-          sourceReference: "webgate.ec.europa.eu/app-forms (af-ui-forms v4.4.1-10)",
-          notice:
-            "ErasMoveL Başvuru Hazırlık Taslağı — AB portalına otomatik gönderilmez; Faz 2 tarayıcı eklentisi veya manuel aktarım için yapılandırılmıştır.",
-          euWebformPayload: {
-            context: {
-              actionCode: draft.actionCode,
-              callYear: draft.callYear,
-              callRound: draft.callRound,
-              field: spec.sectorTr,
-              projectTitle: draft.title,
-              projectTitleEn: draft.titleEn,
-              acronym: isKa1 ? undefined : draft.acronym,
-              startDate: draft.startDate,
-              durationMonths: draft.durationMonths,
-              endDate: computedEndDate,
-              nationalAgencyCode: draft.nationalAgencyCode,
-              applicationLanguage: draft.applicationLanguage,
-              ka1ProjectType: isKa1 ? draft.ka1ProjectType : undefined,
-              selectedLumpSumEur: isKa1 ? undefined : draft.selectedLumpSumEur,
-            },
-            participatingOrganisations: {
-              organisations: isKa1
-                ? draft.partners.filter((p) => p.role === "applicant_coordinator")
-                : draft.partners,
-              hasSupportingOrganisations: isKa1
-                ? draft.hasSupportingOrganisations
-                : undefined,
-              supportingOrganisationsNote: isKa1
-                ? draft.supportingOrganisationsNote
-                : undefined,
-            },
-            background: draft.backgroundProfile,
-            projectObjectives: {
-              needsAndChallenges: draft.needsAnalysis,
-              objectivesList: draft.objectiveItems,
-              topics: draft.selectedTopics,
-            },
-            activities: isKa1 ? draft.mobilityFlows : draft.workPackages,
-            budget: isKa1
-              ? calculateKa1OfficialBudgetBreakdown(draft)
-              : {
-                  model: "lump_sum",
-                  selectedLumpSumEur: draft.selectedLumpSumEur,
-                  totalWpSharePct: totalWpShare,
-                },
-            qualityStandards: {
-              readConfirmed: draft.qualityStandardsReadConfirmed,
-              evaluationAgreed: draft.qualityStandardsEvaluationAgreed,
-            },
-            followUp: draft.followUp,
-            projectSummary: draft.summaryParts,
-            applicationConditions: draft.applicationConditions,
-            preSubmissionChecklist: draft.preSubmissionChecklist,
-          },
-          draft,
-          consistencyChecks: consistency,
-        },
-        null,
-        2
-      );
+      content = JSON.stringify(buildEuWebformExportEnvelope(draft), null, 2);
       mime = "application/json;charset=utf-8";
     } else {
       const h = format === "md" ? "# " : "";
@@ -1960,8 +1905,40 @@ export function ManualFormEditor({
               </a>
             </div>
 
-            {/* Belge Dışa Aktarma */}
+            {/* Belge Dışa Aktarma & Tarayıcı Eklentisi Köprüsü */}
             <div className="flex flex-wrap items-center gap-2 pt-2">
+              <button
+                type="button"
+                disabled={extensionSyncBusy}
+                onClick={async () => {
+                  setExtensionSyncBusy(true);
+                  setExtensionSyncInfo(null);
+                  const env = buildEuWebformExportEnvelope(draft);
+                  const res = await sendEnvelopeToEuExtension(env);
+                  setExtensionSyncBusy(false);
+                  if (res.delivered) {
+                    setExtensionSyncInfo({
+                      ok: true,
+                      message:
+                        "Proje Chrome/Edge eklentisine aktarıldı! Şimdi webgate.ec.europa.eu/app-forms/ proje sayfanızı açıp 'Tüm Bölümleri Tek Tıkla Doldur' butonuna tıklayın.",
+                    });
+                  } else {
+                    setExtensionSyncInfo({
+                      ok: false,
+                      message:
+                        "Eklenti algılanmadı. chrome://extensions adresinden 'extensions/erasmovel-eu-autofill' klasörünü yükleyin veya .json indirip eklenti penceresinden yükleyin.",
+                    });
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-emerald-700 text-white hover:bg-emerald-800 disabled:opacity-60 font-label text-label-sm"
+              >
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
+                <span>
+                  {extensionSyncBusy
+                    ? "Eklentiye Gönderiliyor…"
+                    : "AB Portalı Eklentisine Gönder"}
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={() => handleDownloadExport("md")}
@@ -1987,6 +1964,17 @@ export function ManualFormEditor({
                 <span>Yapılandırılmış Veri (.json)</span>
               </button>
             </div>
+            {extensionSyncInfo && (
+              <div
+                className={`p-2.5 rounded-sm border text-body-sm ${
+                  extensionSyncInfo.ok
+                    ? "bg-emerald-50 border-emerald-700/30 text-emerald-950"
+                    : "bg-amber-50 border-amber-600/40 text-amber-950"
+                }`}
+              >
+                {extensionSyncInfo.message}
+              </div>
+            )}
             {exportFeedback && (
               <div className="p-2.5 rounded-sm bg-green-50 border border-green-700/30 text-green-900 text-body-sm">
                 {exportFeedback}

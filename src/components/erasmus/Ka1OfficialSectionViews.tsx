@@ -293,11 +293,11 @@ export function Ka1BackgroundView({ draft, onUpdateDraft }: SectionProps) {
           tr="i. Ana faaliyetler ve sunulan öğrenme programları *"
           en="What are your organisation's main activities? What kind of learning programmes is your organisation offering?"
           count={bp.mainActivitiesAndProgrammes.length}
-          max={3000}
+          max={1000}
         />
         <textarea
           rows={4}
-          maxLength={3000}
+          maxLength={1000}
           value={bp.mainActivitiesAndProgrammes}
           onChange={(e) =>
             updateBp({ mainActivitiesAndProgrammes: e.target.value })
@@ -311,11 +311,11 @@ export function Ka1BackgroundView({ draft, onUpdateDraft }: SectionProps) {
           tr="ii. Öğrenici profilleri, yaş grupları ve daha az imkânlı katılımcılar *"
           en="Please describe the people attending learning activities... participants with fewer opportunities, and how?"
           count={bp.learnerProfilesAndFewerOpportunities.length}
-          max={3000}
+          max={1500}
         />
         <textarea
           rows={4}
-          maxLength={3000}
+          maxLength={1500}
           value={bp.learnerProfilesAndFewerOpportunities}
           onChange={(e) =>
             updateBp({ learnerProfilesAndFewerOpportunities: e.target.value })
@@ -407,11 +407,11 @@ export function Ka1BackgroundView({ draft, onUpdateDraft }: SectionProps) {
             tr="Geçmiş katılım özetine eklenecek yorum"
             en="Would you like to make any comments or add any information to the summary of your organisation’s past participation?"
             count={bp.pastParticipationComments.length}
-            max={2000}
+            max={3000}
           />
           <textarea
             rows={3}
-            maxLength={2000}
+            maxLength={3000}
             value={bp.pastParticipationComments}
             onChange={(e) =>
               updateBp({ pastParticipationComments: e.target.value })
@@ -481,11 +481,11 @@ export function Ka1ProjectObjectivesView({ draft, onUpdateDraft }: SectionProps)
           tr="En önemli ihtiyaç ve zorluklar nelerdir? *"
           en="What are the most important needs and challenges your organisation is currently facing? How can an Erasmus+ mobility project help improve your organisation for the benefit of all of its learners? Please illustrate your answers with concrete examples."
           count={draft.needsAnalysis.length}
-          max={5000}
+          max={4000}
         />
         <textarea
           rows={6}
-          maxLength={5000}
+          maxLength={4000}
           value={draft.needsAnalysis}
           onChange={(e) => onUpdateDraft({ needsAnalysis: e.target.value })}
           className={TEXTAREA_CLASS}
@@ -539,11 +539,11 @@ export function Ka1ProjectObjectivesView({ draft, onUpdateDraft }: SectionProps)
                 tr="Title — What do you want to achieve? *"
                 en="Neyi başarmak istiyorsunuz?"
                 count={obj.title.length}
-                max={250}
+                max={200}
               />
               <input
                 type="text"
-                maxLength={250}
+                maxLength={200}
                 value={obj.title}
                 onChange={(e) => updateObjective(obj.id, { title: e.target.value })}
                 className={INPUT_CLASS}
@@ -555,11 +555,11 @@ export function Ka1ProjectObjectivesView({ draft, onUpdateDraft }: SectionProps)
                 tr="Explanation — Which needs and challenges described in the previous question are addressed by this objective, and how? *"
                 en="Bu hedef hangi ihtiyacı nasıl karşılıyor?"
                 count={obj.explanation.length}
-                max={3000}
+                max={1000}
               />
               <textarea
                 rows={3}
-                maxLength={3000}
+                maxLength={1000}
                 value={obj.explanation}
                 onChange={(e) =>
                   updateObjective(obj.id, { explanation: e.target.value })
@@ -573,11 +573,11 @@ export function Ka1ProjectObjectivesView({ draft, onUpdateDraft }: SectionProps)
                 tr="Measuring success — How are you going to evaluate if the objective has been reached? *"
                 en="Başarıyı nasıl ölçeceksiniz?"
                 count={obj.measuringSuccess.length}
-                max={3000}
+                max={1000}
               />
               <textarea
                 rows={3}
-                maxLength={3000}
+                maxLength={1000}
                 value={obj.measuringSuccess}
                 onChange={(e) =>
                   updateObjective(obj.id, { measuringSuccess: e.target.value })
@@ -1443,11 +1443,11 @@ export function Ka1FollowUpView({ draft, onUpdateDraft }: SectionProps) {
           tr="1. Temel ilkelere katkı (kapsayıcılık, yeşil, dijital, Erasmus+ ağı) *"
           en="Contribution to the basic principles defined by the quality standards"
           count={fu.basicPrinciplesContribution.length}
-          max={3000}
+          max={1000}
         />
         <textarea
           rows={3}
-          maxLength={3000}
+          maxLength={1000}
           value={fu.basicPrinciplesContribution}
           onChange={(e) =>
             updateFu({ basicPrinciplesContribution: e.target.value })
@@ -1470,11 +1470,11 @@ export function Ka1FollowUpView({ draft, onUpdateDraft }: SectionProps) {
           tr="2. Proje ekibi ve görev dağılımı *"
           en="Please describe your project team and the division of tasks in it"
           count={fu.projectTeamAndDivisionOfTasks.length}
-          max={3000}
+          max={2000}
         />
         <textarea
           rows={4}
-          maxLength={3000}
+          maxLength={2000}
           value={fu.projectTeamAndDivisionOfTasks}
           onChange={(e) =>
             updateFu({ projectTeamAndDivisionOfTasks: e.target.value })
@@ -1488,11 +1488,11 @@ export function Ka1FollowUpView({ draft, onUpdateDraft }: SectionProps) {
           tr="3. Hareketlilik sonuçlarının olağan çalışmalara entegrasyonu *"
           en="Integrate the results of implemented mobility activities in your organisation’s regular work"
           count={fu.integrationIntoRegularWork.length}
-          max={3000}
+          max={2000}
         />
         <textarea
           rows={3}
-          maxLength={3000}
+          maxLength={2000}
           value={fu.integrationIntoRegularWork}
           onChange={(e) =>
             updateFu({ integrationIntoRegularWork: e.target.value })
@@ -1506,11 +1506,11 @@ export function Ka1FollowUpView({ draft, onUpdateDraft }: SectionProps) {
           tr="4.i Kurum içinde sonuçları paylaşma *"
           en="To share results within your organisation"
           count={fu.shareWithinOrganisation.length}
-          max={2000}
+          max={600}
         />
         <textarea
           rows={2}
-          maxLength={2000}
+          maxLength={600}
           value={fu.shareWithinOrganisation}
           onChange={(e) => updateFu({ shareWithinOrganisation: e.target.value })}
           className={TEXTAREA_CLASS}
@@ -1522,11 +1522,11 @@ export function Ka1FollowUpView({ draft, onUpdateDraft }: SectionProps) {
           tr="4.ii Diğer kurumlar ve kamuoyu ile paylaşma *"
           en="To share results with other organisations and the public"
           count={fu.shareWithOtherOrgsAndPublic.length}
-          max={2000}
+          max={600}
         />
         <textarea
           rows={2}
-          maxLength={2000}
+          maxLength={600}
           value={fu.shareWithOtherOrgsAndPublic}
           onChange={(e) =>
             updateFu({ shareWithOtherOrgsAndPublic: e.target.value })
@@ -1540,11 +1540,11 @@ export function Ka1FollowUpView({ draft, onUpdateDraft }: SectionProps) {
           tr="4.iii Avrupa Birliği fonunu kamuya açık biçimde belirtme *"
           en="To publicly acknowledge European Union funding"
           count={fu.publiclyAcknowledgeEuFunding.length}
-          max={2000}
+          max={600}
         />
         <textarea
           rows={2}
-          maxLength={2000}
+          maxLength={600}
           value={fu.publiclyAcknowledgeEuFunding}
           onChange={(e) =>
             updateFu({ publiclyAcknowledgeEuFunding: e.target.value })
@@ -1607,9 +1607,15 @@ export function OfficialProjectSummary3x2View({
           className="grid grid-cols-1 md:grid-cols-2 gap-3 p-4 rounded-sm border border-light-outline-variant bg-light-surface-container-low/30"
         >
           <label className="flex flex-col gap-1">
-            <PortalLabel tr={pair.title} en={pair.hint} />
+            <PortalLabel
+              tr={pair.title}
+              en={pair.hint}
+              count={sp[pair.trKey].length}
+              max={500}
+            />
             <textarea
               rows={4}
+              maxLength={500}
               value={sp[pair.trKey]}
               onChange={(e) => updateSp({ [pair.trKey]: e.target.value })}
               className={TEXTAREA_CLASS}
@@ -1619,9 +1625,12 @@ export function OfficialProjectSummary3x2View({
             <PortalLabel
               tr="Please provide a translation in English. *"
               en="İngilizce Çeviri"
+              count={sp[pair.enKey].length}
+              max={500}
             />
             <textarea
               rows={4}
+              maxLength={500}
               value={sp[pair.enKey]}
               onChange={(e) => updateSp({ [pair.enKey]: e.target.value })}
               className={TEXTAREA_CLASS}

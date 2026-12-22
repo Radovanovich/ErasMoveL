@@ -8,7 +8,6 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  ChevronRight,
   Edit3,
   FileCheck2,
   FileText,
@@ -31,6 +30,11 @@ import {
   calculateKa1OfficialBudgetBreakdown,
   ProjectPreparationDraft,
 } from "@/lib/erasmus/consistency";
+import {
+  buildEuWebformExportEnvelope,
+  sendEnvelopeToEuExtension,
+  triggerEnvelopeJsonDownload,
+} from "@/lib/erasmus/eu-webform-export";
 import {
   ActionCode,
   CallYear,
@@ -394,9 +398,7 @@ export default function ProjectStudioPage() {
   const [selectedTypeCode, setSelectedTypeCode] = useState<string>("KA122-SCH");
   const [selectedAge, setSelectedAge] = useState<string>("15–18 Yaş");
   const [themeYear, setThemeYear] = useState<ThemeYearKey>("2026");
-  const [themeYearDropdownOpen, setThemeYearDropdownOpen] = useState(false);
-  const [themeListOpen, setThemeListOpen] = useState(false);
-  const [selectedTheme, setSelectedTheme] = useState(THEMES_BY_YEAR["2026"][0]);
+  const selectedTheme = THEMES_BY_YEAR[themeYear][0];
 
   // "Konuyu Ben Belirleyeceğim" state
   const [useMyIdeaEnabled, setUseMyIdeaEnabled] = useState(false);
@@ -693,6 +695,45 @@ export default function ProjectStudioPage() {
   };
 
   const previewDraft = generatedFullProject?.fullDraft ?? null;
+  const [extBridgeStatus, setExtBridgeStatus] = useState<string | null>(null);
+  const [regeneratingSectionKey, setRegeneratingSectionKey] =
+    useState<FormSectionKey | null>(null);
+
+  const handleRegenerateSingleSection = async (sectionKey: FormSectionKey) => {
+    if (!previewDraft || regeneratingSectionKey) return;
+    setRegeneratingSectionKey(sectionKey);
+    setStudioToast(null);
+    try {
+      const res = await fetch("/api/ai/generate-project", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "single_section",
+          draft: previewDraft,
+          sectionKey,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.updatedDraft) {
+        setStudioToast("Bu bölüm yeniden üretilemedi; tekrar deneyin.");
+        return;
+      }
+      setGeneratedFullProject((prev) =>
+        prev
+          ? {
+              ...prev,
+              fullDraft: data.updatedDraft as ProjectPreparationDraft,
+            }
+          : prev
+      );
+      updateDraft(data.updatedDraft as ProjectPreparationDraft);
+      setStudioToast("Seçili bölüm projenin geneliyle uyumlu olarak yenilendi ✓");
+    } catch {
+      setStudioToast("Bölüm yenileme bağlantısı kurulamadı.");
+    } finally {
+      setRegeneratingSectionKey(null);
+    }
+  };
   const previewRuleSpec = useMemo(
     () =>
       previewDraft
@@ -1162,14 +1203,35 @@ export default function ProjectStudioPage() {
 
               {/* 1. Erasmus+ Proje Şekli */}
               <div className="flex flex-col gap-gutter-sm">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-title text-title-md text-light-on-surface">
-                    {t.step1ProjectType}
-                  </span>
-                  <InfoCircleButton
-                    label={t.step1ProjectType}
-                    onClick={(el) => openStepExample("studio_action", el)}
-                  />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-title text-title-md text-light-on-surface">
+                      {t.step1ProjectType}
+                    </span>
+                    <InfoCircleButton
+                      label={t.step1ProjectType}
+                      onClick={(el) => openStepExample("studio_action", el)}
+                    />
+                  </div>
+                  <div className="inline-flex items-center gap-1 rounded-sm border border-light-outline-variant bg-light-surface-container-low p-0.5">
+                    {(["2026", "2027"] as ThemeYearKey[]).map((yr) => (
+                      <button
+                        key={yr}
+                        type="button"
+                        onClick={() => {
+                          setThemeYear(yr);
+                          updateDraft({ callYear: Number(yr) as CallYear });
+                        }}
+                        className={`px-2 py-0.5 rounded-sm font-mono text-[11px] transition-colors ${
+                          themeYear === yr
+                            ? "bg-light-primary text-light-on-primary font-bold"
+                            : "text-light-on-surface-variant hover:text-light-on-surface"
+                        }`}
+                      >
+                        {yr} Çağrısı
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
                   {PROJECT_TYPES.map((pt) => {
@@ -1254,132 +1316,6 @@ export default function ProjectStudioPage() {
                     );
                   })}
                 </div>
-              </div>
-
-              {/* 3. Öncelikli Tema & Çağrı Yılı */}
-              <div className="flex flex-col gap-gutter-sm">
-                <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-                  <div className="flex items-center gap-2">
-                    <span className="font-title text-title-md text-light-on-surface">
-                      {t.step3ThemesByYear}
-                    </span>
-                    <InfoCircleButton
-                      label={t.step3ThemesByYear}
-                      onClick={(el) => openStepExample("studio_theme", el)}
-                    />
-                  </div>
-
-                  <div className="relative">
-                    <button
-                      type="button"
-                      aria-expanded={themeYearDropdownOpen}
-                      onClick={() => setThemeYearDropdownOpen((v) => !v)}
-                      className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-primary text-light-primary hover:bg-light-surface-variant/40 font-mono text-mono-sm transition-colors duration-state-change"
-                    >
-                      <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{themeYear === "2028" ? "2028+" : themeYear}</span>
-                      <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-
-                    {themeYearDropdownOpen && (
-                      <div className="absolute right-0 mt-1 w-44 bg-light-surface-container-lowest border border-light-primary-container rounded-sm shadow-md z-30 py-1 flex flex-col">
-                        {(["2026", "2027", "2028"] as ThemeYearKey[]).map(
-                          (yr) => (
-                            <button
-                              key={yr}
-                              type="button"
-                              onClick={() => {
-                                setThemeYear(yr);
-                                setSelectedTheme(THEMES_BY_YEAR[yr][0]);
-                                updateDraft({
-                                  callYear: (yr === "2026"
-                                    ? 2026
-                                    : 2027) as CallYear,
-                                  priorityTheme: THEMES_BY_YEAR[yr][0].title,
-                                });
-                                setThemeYearDropdownOpen(false);
-                                setThemeListOpen(true);
-                              }}
-                              className={`w-full text-left px-gutter-md py-gutter-xs font-mono text-mono-sm transition-colors flex items-center justify-between ${
-                                themeYear === yr
-                                  ? "bg-light-primary text-light-on-primary"
-                                  : "text-light-on-surface hover:bg-light-surface-container"
-                              }`}
-                            >
-                              <span>
-                                {yr === "2028"
-                                  ? "2028+ Temaları"
-                                  : `${yr} Temaları`}
-                              </span>
-                              <ChevronRight className="w-3.5 h-3.5" />
-                            </button>
-                          )
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="p-gutter-sm rounded-sm border border-light-primary bg-light-surface-variant/30 flex flex-wrap sm:flex-nowrap items-start sm:items-center justify-between gap-gutter-sm">
-                  <div className="flex flex-col gap-0.5 min-w-0">
-                    <span className="font-label text-label-md text-light-primary">
-                      {selectedTheme.title}
-                    </span>
-                    <span className="text-body-sm text-light-on-surface-variant">
-                      {selectedTheme.desc}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setThemeListOpen((v) => !v)}
-                    className="shrink-0 inline-flex items-center gap-1 px-gutter-sm py-1 rounded-sm border border-light-primary/40 bg-light-surface-container-lowest text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors duration-state-change"
-                  >
-                    <span>{t.changeTheme}</span>
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                {themeListOpen && (
-                  <div className="flex flex-col gap-gutter-xs pl-gutter-sm border-l-2 border-light-primary">
-                    {THEMES_BY_YEAR[themeYear].map((th) => {
-                      const isSelected = selectedTheme.id === th.id;
-                      return (
-                        <button
-                          key={th.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedTheme(th);
-                            updateDraft({ priorityTheme: th.title });
-                            setThemeListOpen(false);
-                          }}
-                          className={`text-left p-gutter-sm rounded-sm border flex flex-col gap-0.5 ${
-                            isSelected
-                              ? "border-light-primary bg-light-surface-variant/40"
-                              : "border-light-outline-variant bg-light-surface-container-lowest hover:bg-light-surface-container-low"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between w-full">
-                            <span
-                              className={`font-label text-label-md ${
-                                isSelected
-                                  ? "text-light-primary"
-                                  : "text-light-on-surface"
-                              }`}
-                            >
-                              {th.title}
-                            </span>
-                            {isSelected && (
-                              <CheckCircle2 className="w-4 h-4 text-light-primary" />
-                            )}
-                          </div>
-                          <span className="text-body-sm text-light-on-surface-variant">
-                            {th.desc}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
             </article>
 
@@ -2064,12 +2000,21 @@ export default function ProjectStudioPage() {
                         />
                         <button
                           type="button"
-                          onClick={() =>
-                            handleAcceptAndOpenEditor("manual", st.key)
-                          }
-                          className="text-[11px] font-label text-light-primary hover:underline"
+                          disabled={Boolean(regeneratingSectionKey)}
+                          onClick={() => handleRegenerateSingleSection(st.key)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm border border-light-secondary/60 bg-white text-light-secondary hover:bg-light-secondary-container/40 text-[11px] font-label disabled:opacity-50"
                         >
-                          {t.editThisStepBtn}
+                          <RefreshCw
+                            className={`w-3 h-3 ${
+                              regeneratingSectionKey === st.key ? "animate-spin" : ""
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {regeneratingSectionKey === st.key
+                              ? "Yenileniyor…"
+                              : "Bu Bölümü Yeniden Üret"}
+                          </span>
                         </button>
                       </div>
                     </div>
@@ -2525,6 +2470,32 @@ export default function ProjectStudioPage() {
               </button>
 
               <div className="flex flex-wrap items-center gap-2">
+                {extBridgeStatus && (
+                  <span className="text-[11px] font-label text-light-on-surface-variant">
+                    {extBridgeStatus}
+                  </span>
+                )}
+                {previewDraft && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const env = buildEuWebformExportEnvelope(previewDraft);
+                      const res = await sendEnvelopeToEuExtension(env);
+                      if (res.delivered) {
+                        setExtBridgeStatus("Eklentiye aktarıldı ✓");
+                      } else {
+                        triggerEnvelopeJsonDownload(env);
+                        setExtBridgeStatus(
+                          "Eklenti algılanmadı; .json indirildi"
+                        );
+                      }
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-sm bg-emerald-700 text-white hover:bg-emerald-800 font-label text-label-md"
+                  >
+                    <Sparkles className="w-4 h-4" aria-hidden="true" />
+                    <span>Eklentiye Aktar</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={aiGenerating}
@@ -2536,7 +2507,9 @@ export default function ProjectStudioPage() {
                     aria-hidden="true"
                   />
                   <span>
-                    {aiGenerating ? t.generatingFullProjectBtn : t.regenerateBtn}
+                    {aiGenerating
+                      ? t.generatingFullProjectBtn
+                      : "Bütün Projeyi Yeniden Üret"}
                   </span>
                 </button>
 
@@ -2546,7 +2519,7 @@ export default function ProjectStudioPage() {
                   className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-md transition-colors"
                 >
                   <Edit3 className="w-4 h-4" aria-hidden="true" />
-                  <span>{t.openInEditorBtn}</span>
+                  <span>Düzenleme / Geliştirme Sayfasına Git</span>
                 </button>
               </div>
             </footer>

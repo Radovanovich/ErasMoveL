@@ -753,6 +753,384 @@ KESİN İLKELER:
       );
     }
 
+    // --- SINGLE SECTION COHERENT REGENERATION (Projenin geneline uyumlu tek bölüm yenileme) ---
+    if ((body as { mode?: string }).mode === "single_section") {
+      const reqBody = body as unknown as {
+        mode: "single_section";
+        draft: ProjectPreparationDraft;
+        sectionKey: FormSectionKey;
+      };
+      const baseDraft = reqBody.draft;
+      const sectionKey = reqBody.sectionKey;
+      if (!baseDraft || !sectionKey || !ALL_FORM_SECTION_KEYS.includes(sectionKey)) {
+        return NextResponse.json(
+          { error: "INVALID_SINGLE_SECTION_REQUEST", messageTr: "Geçerli bir taslak ve bölüm seçilmedi." },
+          { status: 400 }
+        );
+      }
+
+      const actionCode: ActionCode = VALID_ACTIONS.includes(baseDraft.actionCode)
+        ? baseDraft.actionCode
+        : "KA122-ADU";
+      const isKa1 = isKa1MobilityAction(actionCode);
+      const isAdult = actionCode === "KA122-ADU" || actionCode === "KA210-ADU";
+      const orgName = baseDraft.partners?.[0]?.orgName || "Başvuru Sahibi Kurum";
+      const topicList =
+        baseDraft.selectedTopics?.length > 0
+          ? baseDraft.selectedTopics
+          : ["Environment and climate change", "Green skills"];
+      const topicText = topicList.join(", ");
+      const destCodes = isKa1
+        ? (baseDraft.mobilityFlows || []).map((f) => f.destinationCountryIso2).filter(Boolean)
+        : (baseDraft.partners || []).slice(1).map((p) => p.countryIso2).filter(Boolean);
+      const destLabel = destCodes.length > 0 ? destCodes.join(" ve ") : "AB Program Ülkeleri";
+      const variantTag = `v${(Date.now() % 3) + 1}`;
+      const cap = (s: string, max: number) => (s.length <= max ? s : s.slice(0, max).trimEnd());
+
+      const apiKey = process.env.GEMINI_API_KEY;
+      let modeUsed: "gemini_live" | "verified_structured_fallback" =
+        "verified_structured_fallback";
+
+      // Helper: coherent deterministic patch for each of the 10 sections respecting live EU limits
+      const buildCoherentPatch = (): Partial<ProjectPreparationDraft> => {
+        if (sectionKey === "call_context") {
+          const altTitle =
+            variantTag === "v1"
+              ? `${orgName} ile ${topicList[0]} Odağında Uygulamalı Avrupa Öğrenme Programı`
+              : variantTag === "v2"
+                ? `Avrupa İyi Uygulamalarıyla ${baseDraft.targetAgeGroup} İçin ${topicList[0]} Gelişim Projesi`
+                : `Sürdürülebilir ve Kapsayıcı ${topicList[0]} Hareketlilik Girişimi`;
+          const altEn = `Applied European Learning Initiative on ${topicList[0]} for ${orgName}`;
+          return {
+            title: cap(altTitle, 250),
+            titleEn: cap(altEn, 250),
+          };
+        }
+
+        if (sectionKey === "partnership_tasks") {
+          if (isKa1) {
+            return {
+              hasSupportingOrganisations: baseDraft.hasSupportingOrganisations,
+              cooperationGovernance: `${orgName} tek başvuru sahibi olarak tüm seçim, hazırlık, sözleşme ve izleme görevlerini yürütür. Ev sahibi kurumlar (${destLabel}) Activities akışlarında yer alır.`,
+            };
+          }
+          return {
+            cooperationGovernance: `${baseDraft.partners.length} ortak kurum ayda 1 çevrimiçi yürütme toplantısı, ortak görev/bütçe matrisi ve imzalı Yetki Belgeleri (Mandates) ile süreci şeffaf biçimde yönetir.`,
+          };
+        }
+
+        if (sectionKey === "needs_target_groups") {
+          return {
+            backgroundProfile: {
+              ...baseDraft.backgroundProfile,
+              mainActivitiesAndProgrammes: cap(
+                `${orgName}, ${isAdult ? "yetişkin öğrenicilere" : "öğrencilere"} yönelik ${topicText} ekseninde uygulamalı kurs, atölye ve yaygınlaştırma programları yürütmektedir. Avrupa iş birlikleriyle mevcut eğitim materyallerimizi ve personel pedagojimizi güncel standartlara taşımayı amaçlıyoruz.`,
+                1000
+              ),
+              learnerProfilesAndFewerOpportunities: cap(
+                `${baseDraft.targetAgeGroup} grubundaki katılımcılarımız arasında ekonomik, coğrafi veya dilsel açıdan daha az imkâna sahip bireyler yer almaktadır. Erişilebilir materyaller, esnek program saatleri ve mentorluk desteğiyle eşit katılım güvence altına alınmaktadır.`,
+                1500
+              ),
+              pastParticipationComments: cap(
+                `${orgName}, yerel paydaşlarla yürüttüğü çalışmalardan elde ettiği birikimi ${actionCode} kapsamında ${destLabel} hareketlilikleriyle uluslararası ölçeğe taşımaktadır.`,
+                3000
+              ),
+            },
+            applicantProfileAndExperience: cap(
+              `${orgName} (${actionCode}), ${topicText} alanında uygulamalı eğitim ve kapsayıcı destek hizmetleri sunan deneyimli bir kurumdur.`,
+              1500
+            ),
+          };
+        }
+
+        if (sectionKey === "relevance_eu_value") {
+          const objBase = (baseDraft.objectiveItems || []).map((o, idx) => ({
+            ...o,
+            title: cap(
+              idx === 0
+                ? `${topicList[0]} alanında eğitmen ve katılımcı uygulamalı yeterliliklerini artırmak`
+                : idx === 1
+                  ? `${topicList[1] || topicList[0]} odaklı erişilebilir ve açık lisanslı eğitim modülü üretmek`
+                  : `Kalite standartları ve Avrupa ortaklık ağındaki kurumsal görünürlüğü güçlendirmek`,
+              200
+            ),
+            explanation: cap(
+              `Bu hedef, "${baseDraft.title}" projesi kapsamında belirlenen ihtiyaçları ${destLabel} odaklı uygulamalı öğrenme ve iyi uygulama transferiyle doğrudan karşılar.`,
+              1000
+            ),
+            measuringSuccess: cap(
+              `Hareketlilik öncesi-sonrası rubrik testinde en az %35 gelişim, kurum içi örnek uygulama tutanağı ve Europass belgelendirme kayıtlarıyla ölçülecektir.`,
+              1000
+            ),
+          }));
+          return {
+            needsAnalysis: cap(
+              `"${baseDraft.title}" kapsamında yapılan kurum içi değerlendirmede ${topicText} alanında uygulamalı yöntem, güncel eğitim materyali ve uluslararası karşılaştırma eksikliği tespit edilmiştir. ${destLabel} ülkelerindeki doğrulanmış iyi uygulamaları yerinde incelemek, öğrenicilere ve personele somut beceriler kazandırarak kurumsal gelişimi hızlandıracaktır.`,
+              4000
+            ),
+            objectiveItems:
+              objBase.length > 0
+                ? objBase
+                : [
+                    {
+                      id: "obj-1",
+                      title: cap(`${topicList[0]} alanında uygulamalı yetkinlik geliştirmek`, 200),
+                      explanation: cap(`"${baseDraft.title}" ihtiyaç analizine doğrudan yanıt verir.`, 1000),
+                      measuringSuccess: cap(`Ön-son rubrikte %35 artış ve Europass belgelendirme.`, 1000),
+                    },
+                  ],
+          };
+        }
+
+        if (sectionKey === "activities_work_packages") {
+          if (isKa1 && (baseDraft.mobilityFlows || []).length > 0) {
+            return {
+              mobilityFlows: baseDraft.mobilityFlows.map((f) => ({
+                ...f,
+                plannedContentAndProfiles: cap(
+                  `"${baseDraft.title}" hedeflerine bağlı olarak ${f.participantsCount} katılımcı ${f.destinationCountryIso2} ülkesinde ${f.durationDays} gün boyunca ${topicText} temalı uygulamalı gözlem, atölye ve iyi uygulama incelemesine katılacaktır. Aynı mentoru eşzamanlı en fazla 2 personel gözlemleyecektir.`,
+                  3000
+                ),
+                expectedLearningOutcomes: cap(
+                  `Katılımcılar ${topicText} pedagojisi, kapsayıcı eğitim tasarımı ve uygulamalı değerlendirme alanlarında somut mesleki kazanımlar elde edecektir.`,
+                  1000
+                ),
+                learningOutcomesEvaluation: cap(
+                  `Günlük gözlem formları, ön-son yeterlilik anketi ve Europass Hareketlilik Belgesi ile belgelendirilecektir.`,
+                  1000
+                ),
+                hostingOrgSearchAndProfile: cap(
+                  `Ev sahibi kuruluşlar ${isAdult ? "EPALE" : "ESEP / eTwinning"} ortak arama ağı üzerinden ${topicText} deneyimi doğrulanmış kurumlar arasından seçilecektir.`,
+                  1500
+                ),
+              })),
+            };
+          }
+          return {
+            activitiesAndMethodology: cap(
+              `"${baseDraft.title}" iş paketleri ihtiyaç analizi, ortak modül geliştirme, pilot uygulama ve yaygınlaştırma sırasıyla birbiriyle bütünleşik yürütülür.`,
+              2500
+            ),
+          };
+        }
+
+        if (sectionKey === "budget_mobility") {
+          return {
+            budgetJustification: cap(
+              `"${baseDraft.title}" (${actionCode}) bütçesi seçilen ${isKa1 ? "birim maliyet (Organisational support, Travel, Individual support, Linguistic, Preparatory visits, Inclusion)" : "sabit götürü hibe (Lump Sum)"} kurallarına ve faaliyet hedeflerine tam orantılı biçimde planlanmıştır.`,
+              1500
+            ),
+          };
+        }
+
+        if (sectionKey === "risk_safety_inclusion") {
+          return {
+            qualityStandardsReadConfirmed: true,
+            qualityStandardsEvaluationAgreed: true,
+            riskMitigation: cap(
+              `Personel değişikliği için yedek ekip, seyahat aksamaları için esnek takvim ve hibrit alternatif plan işletilir; "${baseDraft.title}" süresince kalite kontrol listesi takip edilir.`,
+              1500
+            ),
+          };
+        }
+
+        if (sectionKey === "impact_dissemination") {
+          return {
+            followUp: {
+              basicPrinciplesContribution: cap(
+                `"${baseDraft.title}" süresince daha az imkânlı katılımcıların eşit erişimi, yeşil seyahat önceliği, kâğıtsız dijital materyaller ve ${isAdult ? "EPALE" : "ESEP"} ağ katılımı uygulanır.`,
+                1000
+              ),
+              projectTeamAndDivisionOfTasks: cap(
+                `Kurum Müdürü (Yasal Temsilci, gözetim ve onay); Müdür Yardımcısı / Koordinatör (seçim, bütçe ve raporlama); Alan Eğitmenleri (hazırlık, öğrenme programı ve tanınma); Rehberlik Birimi (kapsayıcılık ve destek). Kişisel isim yazılmamıştır.`,
+                2000
+              ),
+              integrationIntoRegularWork: cap(
+                `${destLabel} hareketlilik çıktıları ve ${topicText} modülleri kurumun yıllık eğitim/kurs planına resmî kurul kararıyla eklenerek sürdürülecektir.`,
+                2000
+              ),
+              shareWithinOrganisation: cap(
+                `Öğretmen/eğitmen kurulları, örnek atölye sunumları ve kurum içi dijital arşiv ile tüm personele aktarılacaktır.`,
+                600
+              ),
+              shareWithOtherOrgsAndPublic: cap(
+                `${isAdult ? "EPALE" : "ESEP"}, Erasmus+ Project Results Platform ve yerel eğitim toplantılarıyla kamuya açık paylaşılacaktır.`,
+                600
+              ),
+              publiclyAcknowledgeEuFunding: cap(
+                `Tüm materyal, afiş, web haberi ve sunumlarda resmî AB bayrağı ve 'Funded by the European Union' ibaresi yer alacaktır.`,
+                600
+              ),
+            },
+          };
+        }
+
+        if (sectionKey === "summary_smart_objectives") {
+          return {
+            summaryParts: {
+              backgroundTr: cap(
+                `${orgName}, "${baseDraft.title}" kapsamında ${topicText} alanında uygulamalı Avrupa iyi uygulamalarına ihtiyaç duymaktadır.`,
+                500
+              ),
+              backgroundEn: cap(
+                `${orgName} needs practical European best practices in ${topicText} under "${baseDraft.titleEn || baseDraft.title}".`,
+                500
+              ),
+              objectivesTr: cap(
+                `${baseDraft.durationMonths} ay içinde ${topicText} yeterliliklerini geliştirmek, açık erişimli eğitim içerikleri üretmek ve kapsayıcı katılım sağlamak.`,
+                500
+              ),
+              objectivesEn: cap(
+                `Strengthen ${topicText} competences over ${baseDraft.durationMonths} months, co-develop open learning resources and ensure inclusive access.`,
+                500
+              ),
+              resultsTr: cap(
+                `Yeni eğitim modülleri, Europass belgeleri, ön-son testte %35+ gelişim ve ${isAdult ? "EPALE" : "ESEP"} üzerinden açık yaygınlaştırma.`,
+                500
+              ),
+              resultsEn: cap(
+                `Updated learning modules, Europass Mobility certificates, 35%+ gain in assessments and open dissemination via ${isAdult ? "EPALE" : "ESEP"}.`,
+                500
+              ),
+            },
+          };
+        }
+
+        return {
+          preSubmissionChecklist: {
+            fulfills_eligibility_criteria: true,
+            all_relevant_fields_completed: true,
+            correct_national_agency_chosen: true,
+            correct_field_chosen: true,
+            ors_documents_up_to_date: true,
+          },
+        };
+      };
+
+      let patch = buildCoherentPatch();
+
+      // If Gemini API key is configured, try coherent AI rewrite strictly respecting official char limits
+      if (apiKey && (sectionKey === "relevance_eu_value" || sectionKey === "summary_smart_objectives" || sectionKey === "impact_dissemination" || sectionKey === "needs_target_groups")) {
+        try {
+          const ai = new GoogleGenAI({ apiKey });
+          const { response } = await generateContentWithFallback(
+            ai,
+            {
+              contents: `Sen kıdemli bir AB Erasmus+ uzmanısın. Aşağıdaki proje taslağının SADECE "${sectionKey}" bölümünü, projenin başlığı ve diğer tüm bölümleriyle %100 tutarlı olacak şekilde yeniden üret. Kişi ismi YAZMA (Follow-up Q2 kuralı).
+
+PROJE ÖZETİ:
+- Eylem: ${actionCode} (${baseDraft.durationMonths} ay)
+- Başlık: ${baseDraft.title}
+- EN Başlık: ${baseDraft.titleEn}
+- Kurum: ${orgName}
+- Konular: ${topicText}
+- Hedef Ülkeler: ${destLabel}
+- Mevcut İhtiyaç: ${cap(baseDraft.needsAnalysis || "", 600)}
+
+Lütfen JSON formatında, mevcut bölümün alan adlarını koruyarak ve şu canlı AB Webform karakter sınırlarına KESİNLİKLE uyarak yanıt ver:
+- needs_target_groups: { "mainActivitiesAndProgrammes" (max 1000), "learnerProfilesAndFewerOpportunities" (max 1500), "pastParticipationComments" (max 3000) }
+- relevance_eu_value: { "needsAnalysis" (max 4000) }
+- impact_dissemination: { "basicPrinciplesContribution" (max 1000), "projectTeamAndDivisionOfTasks" (max 2000), "integrationIntoRegularWork" (max 2000), "shareWithinOrganisation" (max 600), "shareWithOtherOrgsAndPublic" (max 600), "publiclyAcknowledgeEuFunding" (max 600) }
+- summary_smart_objectives: { "backgroundTr" (max 500), "backgroundEn" (max 500), "objectivesTr" (max 500), "objectivesEn" (max 500), "resultsTr" (max 500), "resultsEn" (max 500) }`,
+              config: {
+                responseMimeType: "application/json",
+                temperature: 0.65,
+              },
+            },
+            "standard"
+          );
+          const parsed = JSON.parse(response.text || "{}") as Record<string, unknown>;
+          if (sectionKey === "needs_target_groups" && typeof parsed.mainActivitiesAndProgrammes === "string") {
+            patch = {
+              backgroundProfile: {
+                ...baseDraft.backgroundProfile,
+                mainActivitiesAndProgrammes: cap(parsed.mainActivitiesAndProgrammes, 1000),
+                learnerProfilesAndFewerOpportunities:
+                  typeof parsed.learnerProfilesAndFewerOpportunities === "string"
+                    ? cap(parsed.learnerProfilesAndFewerOpportunities, 1500)
+                    : baseDraft.backgroundProfile.learnerProfilesAndFewerOpportunities,
+                pastParticipationComments:
+                  typeof parsed.pastParticipationComments === "string"
+                    ? cap(parsed.pastParticipationComments, 3000)
+                    : baseDraft.backgroundProfile.pastParticipationComments,
+              },
+            };
+            modeUsed = "gemini_live";
+          } else if (sectionKey === "relevance_eu_value" && typeof parsed.needsAnalysis === "string") {
+            patch = {
+              ...patch,
+              needsAnalysis: cap(parsed.needsAnalysis, 4000),
+            };
+            modeUsed = "gemini_live";
+          } else if (sectionKey === "impact_dissemination" && typeof parsed.basicPrinciplesContribution === "string") {
+            patch = {
+              followUp: {
+                basicPrinciplesContribution: cap(parsed.basicPrinciplesContribution, 1000),
+                projectTeamAndDivisionOfTasks:
+                  typeof parsed.projectTeamAndDivisionOfTasks === "string"
+                    ? cap(parsed.projectTeamAndDivisionOfTasks, 2000)
+                    : baseDraft.followUp.projectTeamAndDivisionOfTasks,
+                integrationIntoRegularWork:
+                  typeof parsed.integrationIntoRegularWork === "string"
+                    ? cap(parsed.integrationIntoRegularWork, 2000)
+                    : baseDraft.followUp.integrationIntoRegularWork,
+                shareWithinOrganisation:
+                  typeof parsed.shareWithinOrganisation === "string"
+                    ? cap(parsed.shareWithinOrganisation, 600)
+                    : baseDraft.followUp.shareWithinOrganisation,
+                shareWithOtherOrgsAndPublic:
+                  typeof parsed.shareWithOtherOrgsAndPublic === "string"
+                    ? cap(parsed.shareWithOtherOrgsAndPublic, 600)
+                    : baseDraft.followUp.shareWithOtherOrgsAndPublic,
+                publiclyAcknowledgeEuFunding:
+                  typeof parsed.publiclyAcknowledgeEuFunding === "string"
+                    ? cap(parsed.publiclyAcknowledgeEuFunding, 600)
+                    : baseDraft.followUp.publiclyAcknowledgeEuFunding,
+              },
+            };
+            modeUsed = "gemini_live";
+          } else if (sectionKey === "summary_smart_objectives" && typeof parsed.backgroundTr === "string") {
+            patch = {
+              summaryParts: {
+                backgroundTr: cap(parsed.backgroundTr, 500),
+                backgroundEn:
+                  typeof parsed.backgroundEn === "string"
+                    ? cap(parsed.backgroundEn, 500)
+                    : baseDraft.summaryParts.backgroundEn,
+                objectivesTr:
+                  typeof parsed.objectivesTr === "string"
+                    ? cap(parsed.objectivesTr, 500)
+                    : baseDraft.summaryParts.objectivesTr,
+                objectivesEn:
+                  typeof parsed.objectivesEn === "string"
+                    ? cap(parsed.objectivesEn, 500)
+                    : baseDraft.summaryParts.objectivesEn,
+                resultsTr:
+                  typeof parsed.resultsTr === "string"
+                    ? cap(parsed.resultsTr, 500)
+                    : baseDraft.summaryParts.resultsTr,
+                resultsEn:
+                  typeof parsed.resultsEn === "string"
+                    ? cap(parsed.resultsEn, 500)
+                    : baseDraft.summaryParts.resultsEn,
+              },
+            };
+            modeUsed = "gemini_live";
+          }
+        } catch (err) {
+          console.warn("[ErasMoveL] single_section fallback:", err);
+        }
+      }
+
+      const updatedDraft = normalizeProjectDraft({ ...baseDraft, ...patch }, baseDraft);
+      return NextResponse.json({
+        mode: modeUsed,
+        sectionKey,
+        patch,
+        updatedDraft,
+      });
+    }
+
     // --- FULL 10-STEP OFFICIAL APPLICATION GENERATOR (/studyo Ara Paneli) ---
     const legacy = body as LegacyGenerateBody;
     const actionCode: ActionCode = VALID_ACTIONS.includes(legacy.actionCode)

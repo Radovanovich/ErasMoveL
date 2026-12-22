@@ -92,6 +92,7 @@ export default function CoDevelopmentPage() {
   const [commentSection, setCommentSection] = useState("WP2 · Metodoloji");
   const [commentInput, setCommentInput] = useState("");
   const [versionNote, setVersionNote] = useState("");
+  const [draftSavedBanner, setDraftSavedBanner] = useState<string | null>(null);
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskAssignee, setNewTaskAssignee] = useState("");
   const [newTaskCountry, setNewTaskCountry] = useState("TR");
@@ -205,7 +206,6 @@ export default function CoDevelopmentPage() {
   );
   const okChecks = checks.filter((c) => c.severity === "ok").length;
   const progressPct = Math.round((okChecks / Math.max(1, checks.length)) * 100);
-  const completedTasks = tasks.filter((t) => t.completed).length;
 
   const handleAddComment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -321,18 +321,46 @@ export default function CoDevelopmentPage() {
             </span>
           </div>
 
-          <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-3 flex flex-col gap-0.5">
+          <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-3 flex flex-col gap-1.5">
             <span className="font-label text-label-sm text-light-on-surface-variant">
-              {t.tasksAndVersions}
+              Taslak Kaydı &amp; Devam Et
             </span>
-            <span className="font-title text-title-md text-light-on-surface">
-              {completedTasks}/{tasks.length} Görev · {versions.length} Sürüm
-            </span>
-            <span className="text-[11px] text-light-secondary">
-              {comments.length} inceleme yorumu
-            </span>
+            <button
+              type="button"
+              onClick={() => {
+                saveVersionSnapshot(
+                  `Taslak Kaydedildi: ${draft.title.slice(0, 60)}`
+                );
+                setDraftSavedBanner(
+                  "Proje taslak olarak kaydedildi! 'Kayıtlı Taslaklarım' sekmesinden istediğiniz zaman devam edebilirsiniz."
+                );
+              }}
+              className="px-3 py-1.5 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-sm text-center"
+            >
+              Projeyi Taslak Olarak Kaydet
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("versions_approvals")}
+              className="text-[11px] font-label text-light-secondary hover:underline text-left"
+            >
+              Kayıtlı Taslaklarım ({versions.length}) · Devam Et →
+            </button>
           </div>
         </section>
+
+        {draftSavedBanner && (
+          <div className="p-2.5 rounded-sm bg-emerald-50 border border-emerald-700/30 text-emerald-950 text-body-sm flex items-center justify-between gap-2">
+            <span>{draftSavedBanner}</span>
+            <button
+              type="button"
+              onClick={() => setDraftSavedBanner(null)}
+              className="text-[11px] font-label underline"
+            >
+              Kapat
+            </button>
+          </div>
+        )}
 
         {/* Üst Mod Sekmeleri */}
         <nav
