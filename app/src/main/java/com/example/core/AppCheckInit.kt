@@ -46,13 +46,8 @@ fun configureAppCheck(context: Context, intent: Intent? = null) {
             DebugAppCheckProviderFactory.getInstance()
         )
     } else {
-        val resId = context.resources.getIdentifier(
-            "recaptcha_site_key",
-            "string",
-            context.packageName
-        )
-        val siteKey = if (resId != 0) context.getString(resId) else ""
-        if (siteKey.isNotBlank()) {
+        val siteKey = runCatching { context.getString(com.example.R.string.recaptcha_site_key) }.getOrDefault("")
+        if (siteKey.isNotBlank() && siteKey != "recaptcha-site-key-pending-publish") {
             appCheck.installAppCheckProviderFactory(
                 RecaptchaAppCheckProviderFactory.getInstance(siteKey)
             )

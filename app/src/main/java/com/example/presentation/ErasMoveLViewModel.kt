@@ -120,7 +120,14 @@ class ErasMoveLViewModel(
             }
         }
         viewModelScope.launch {
-            firestoreRepo.observeAnnouncements(uid).collect { cloudList ->
+            firestoreRepo.observeAnnouncements(
+                uid = uid,
+                onError = { err ->
+                    _uiState.update {
+                        it.copy(cloudStatusMessage = FirestoreErrorHandler.toUserMessage(err, it.localeCode == "tr"))
+                    }
+                }
+            ).collect { cloudList ->
                 val merged = LinkedHashMap<String, PartnerAnnouncement>()
                 DemoData.DEMO_ANNOUNCEMENTS.forEach { merged[it.id] = it }
                 cloudList.forEach { merged[it.id] = it }
@@ -128,16 +135,49 @@ class ErasMoveLViewModel(
             }
         }
         viewModelScope.launch {
-            firestoreRepo.observeUserPrivateState(uid).collect { data ->
-                val pJson = data["profileJson"] as? String
-                val dJson = data["draftJson"] as? String
-                val p = localRepo.decodeProfile(pJson)
-                val d = localRepo.decodeDraft(dJson)
-                if (p != null || d != null) {
+            firestoreRepo.observeUserProfile(
+                uid = uid,
+                onError = { err ->
+                    _uiState.update {
+                        it.copy(cloudStatusMessage = FirestoreErrorHandler.toUserMessage(err, it.localeCode == "tr"))
+                    }
+                }
+            ).collect { cloudProfile ->
+                if (cloudProfile != null) {
+                    _uiState.update { state -> state.copy(profile = cloudProfile) }
+                    localRepo.saveProfile(cloudProfile)
+                }
+            }
+        }
+        viewModelScope.launch {
+            firestoreRepo.observeUserProjects(
+                uid = uid,
+                onError = { err ->
+                    _uiState.update {
+                        it.copy(cloudStatusMessage = FirestoreErrorHandler.toUserMessage(err, it.localeCode == "tr"))
+                    }
+                }
+            ).collect { cloudProjects ->
+                if (cloudProjects.isNotEmpty()) {
+                    val active = cloudProjects.firstOrNull {
+                        it.projectId.equals(_uiState.value.activeRoomCode, ignoreCase = true)
+                    } ?: cloudProjects.first()
+                    val decoded = localRepo.decodeDraft(active.draftJson)
+                    val savedList = cloudProjects.map { rec ->
+                        SavedProjectItem(
+                            id = rec.projectId,
+                            title = rec.title,
+                            actionCode = rec.actionCode,
+                            durationMonths = rec.durationMonths,
+                            statusLabel = "Bulut Senkron",
+                            summary = rec.summary,
+                            updatedAt = rec.updatedAtLabel
+                        )
+                    }
                     _uiState.update { state ->
                         state.copy(
-                            profile = p ?: state.profile,
-                            draft = d ?: state.draft
+                            draft = decoded ?: state.draft,
+                            savedProjects = (savedList + state.savedProjects).distinctBy { it.id }
                         )
                     }
                 }
@@ -153,7 +193,14 @@ class ErasMoveLViewModel(
         roomCommentsJob?.cancel()
         roomTasksJob?.cancel()
         roomCommentsJob = viewModelScope.launch {
-            firestoreRepo.observeRoomComments(roomId).collect { cloudComments ->
+            firestoreRepo.observeRoomComments(
+                projectId = roomId,
+                onError = { err ->
+                    _uiState.update {
+                        it.copy(cloudStatusMessage = FirestoreErrorHandler.toUserMessage(err, it.localeCode == "tr"))
+                    }
+                }
+            ).collect { cloudComments ->
                 if (cloudComments.isNotEmpty()) {
                     val merged = (cloudComments + DemoData.INITIAL_COMMENTS).distinctBy { it.id }
                     _uiState.update { it.copy(comments = merged) }
@@ -161,7 +208,14 @@ class ErasMoveLViewModel(
             }
         }
         roomTasksJob = viewModelScope.launch {
-            firestoreRepo.observeRoomTasks(roomId).collect { cloudTasks ->
+            firestoreRepo.observeRoomTasks(
+                projectId = roomId,
+                onError = { err ->
+                    _uiState.update {
+                        it.copy(cloudStatusMessage = FirestoreErrorHandler.toUserMessage(err, it.localeCode == "tr"))
+                    }
+                }
+            ).collect { cloudTasks ->
                 if (cloudTasks.isNotEmpty()) {
                     val merged = (cloudTasks + DemoData.INITIAL_TASKS).distinctBy { it.id }
                     _uiState.update { it.copy(tasks = merged) }
@@ -255,13 +309,24 @@ class ErasMoveLViewModel(
         viewModelScope.launch {
             localRepo.saveDraft(draft)
             localRepo.saveProfile(profile)
-            runCatching {
-                firestoreRepo.saveUserProfileAndDraft(
-                    uid = uid,
-                    profileJson = localRepo.encodeProfile(profile),
-                    draftJson = localRepo.encodeDraft(draft)
-                )
-            }.onFailure { err ->
+            val profileResult = firestoreRepo.saveUserProfile(
+                uid = uid,
+                profile = profile,
+                fallbackDisplayName = userDisplayName,
+                fallbackEmail = userEmail
+            )
+            profileResult.onFailure { err ->
+                _uiState.update {
+                    it.copy(cloudStatusMessage = FirestoreErrorHandler.toUserMessage(err, it.localeCode == "tr"))
+                }
+            }
+            val draftResult = firestoreRepo.saveProjectDraft(
+                projectId = _uiState.value.activeRoomCode,
+                uid = uid,
+                draft = draft,
+                draftJson = localRepo.encodeDraft(draft)
+            )
+            draftResult.onFailure { err ->
                 _uiState.update {
                     it.copy(cloudStatusMessage = FirestoreErrorHandler.toUserMessage(err, it.localeCode == "tr"))
                 }
@@ -329,7 +394,21 @@ class ErasMoveLViewModel(
                 lastSavedAt = nowTimeLabel()
             )
         }
-        viewModelScope.launch { localRepo.saveSavedProjects(updatedSaved) }
+        viewModelScope.launch {
+            localRepo.saveSavedProjects(updatedSaved)
+            firestoreRepo.saveProjectVersion(
+                projectId = _uiState.value.activeRoomCode,
+                uid = uid,
+                authorName = _uiState.value.profile.coordinatorName.ifBlank { userDisplayName },
+                draft = d,
+                draftJson = localRepo.encodeDraft(d),
+                snapshot = snap
+            ).onFailure { err ->
+                _uiState.update {
+                    it.copy(cloudStatusMessage = FirestoreErrorHandler.toUserMessage(err, it.localeCode == "tr"))
+                }
+            }
+        }
         persistProfileAndDraft(d, _uiState.value.profile)
     }
 
@@ -497,7 +576,15 @@ class ErasMoveLViewModel(
             updateProfile(p.copy(institutionName = ann.institutionName, countryIso2 = countryIso2, city = city, district = district, lon = lon, lat = lat))
         }
         viewModelScope.launch {
-            runCatching { firestoreRepo.publishAnnouncement(uid, ann) }
+            firestoreRepo.publishAnnouncement(
+                uid = uid,
+                authorName = p.coordinatorName.ifBlank { userDisplayName },
+                ann = ann
+            ).onFailure { err ->
+                _uiState.update {
+                    it.copy(cloudStatusMessage = FirestoreErrorHandler.toUserMessage(err, it.localeCode == "tr"))
+                }
+            }
         }
         return ann
     }
@@ -515,8 +602,10 @@ class ErasMoveLViewModel(
             sentAt = nowTimeLabel(),
             status = "pending"
         )
+        val msgId = "m-${UUID.randomUUID().toString().take(6)}"
+        val threadId = "th-${ann.id}"
         val newThread = ConversationThread(
-            id = "th-${ann.id}",
+            id = threadId,
             title = "${ann.contactPerson.ifBlank { ann.institutionName }} · ${ann.institutionName}",
             type = "direct",
             actionBadge = ann.actionCode,
@@ -524,7 +613,7 @@ class ErasMoveLViewModel(
             unreadCount = 0,
             messages = listOf(
                 ThreadMessage(
-                    id = "m-${UUID.randomUUID().toString().take(6)}",
+                    id = msgId,
                     sender = _uiState.value.profile.coordinatorName,
                     senderCountry = _uiState.value.profile.countryIso2,
                     timestamp = nowTimeLabel(),
@@ -549,8 +638,21 @@ class ErasMoveLViewModel(
                 notifications = listOf(notif) + state.notifications
             )
         }
+        val profile = _uiState.value.profile
         viewModelScope.launch {
-            runCatching { firestoreRepo.sendPartnershipRequest(uid, req) }
+            firestoreRepo.sendPartnershipConversation(
+                uid = uid,
+                senderName = profile.coordinatorName.ifBlank { userDisplayName },
+                senderCountry = profile.countryIso2,
+                ann = ann,
+                note = cleanNote,
+                threadId = threadId,
+                messageId = msgId
+            ).onFailure { err ->
+                _uiState.update {
+                    it.copy(cloudStatusMessage = FirestoreErrorHandler.toUserMessage(err, it.localeCode == "tr"))
+                }
+            }
         }
     }
 
@@ -594,10 +696,26 @@ class ErasMoveLViewModel(
             timestamp = nowTimeLabel(),
             text = clean
         )
+        val targetThread = _uiState.value.threads.firstOrNull { it.id == threadId }
         _uiState.update { state ->
             state.copy(threads = state.threads.map { th ->
                 if (th.id == threadId) th.copy(unreadCount = 0, messages = th.messages + msg) else th
             })
+        }
+        if (targetThread != null) {
+            viewModelScope.launch {
+                firestoreRepo.sendConversationMessage(
+                    uid = uid,
+                    senderName = p.coordinatorName.ifBlank { userDisplayName },
+                    senderCountry = p.countryIso2,
+                    thread = targetThread,
+                    msg = msg
+                ).onFailure { err ->
+                    _uiState.update {
+                        it.copy(cloudStatusMessage = FirestoreErrorHandler.toUserMessage(err, it.localeCode == "tr"))
+                    }
+                }
+            }
         }
     }
 
@@ -641,8 +759,20 @@ class ErasMoveLViewModel(
             status = "todo"
         )
         _uiState.update { it.copy(tasks = listOf(task) + it.tasks) }
+        val currentDraft = _uiState.value.draft
+        val currentRoom = _uiState.value.activeRoomCode
         viewModelScope.launch {
-            runCatching { firestoreRepo.addRoomTask(_uiState.value.activeRoomCode, uid, task) }
+            firestoreRepo.addRoomTask(
+                projectId = currentRoom,
+                uid = uid,
+                draft = currentDraft,
+                draftJson = localRepo.encodeDraft(currentDraft),
+                task = task
+            ).onFailure { err ->
+                _uiState.update {
+                    it.copy(cloudStatusMessage = FirestoreErrorHandler.toUserMessage(err, it.localeCode == "tr"))
+                }
+            }
         }
     }
 
@@ -657,7 +787,12 @@ class ErasMoveLViewModel(
             state.copy(tasks = state.tasks.map { if (it.id == taskId) it.copy(status = next) else it })
         }
         viewModelScope.launch {
-            runCatching { firestoreRepo.updateRoomTaskStatus(_uiState.value.activeRoomCode, taskId, next) }
+            firestoreRepo.updateRoomTaskStatus(_uiState.value.activeRoomCode, taskId, next)
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(cloudStatusMessage = FirestoreErrorHandler.toUserMessage(err, it.localeCode == "tr"))
+                    }
+                }
         }
     }
 
@@ -673,8 +808,20 @@ class ErasMoveLViewModel(
             text = text.trim()
         )
         _uiState.update { it.copy(comments = listOf(comment) + it.comments) }
+        val currentDraft = _uiState.value.draft
+        val currentRoom = _uiState.value.activeRoomCode
         viewModelScope.launch {
-            runCatching { firestoreRepo.addRoomComment(_uiState.value.activeRoomCode, uid, comment) }
+            firestoreRepo.addRoomComment(
+                projectId = currentRoom,
+                uid = uid,
+                draft = currentDraft,
+                draftJson = localRepo.encodeDraft(currentDraft),
+                comment = comment
+            ).onFailure { err ->
+                _uiState.update {
+                    it.copy(cloudStatusMessage = FirestoreErrorHandler.toUserMessage(err, it.localeCode == "tr"))
+                }
+            }
         }
     }
 
@@ -702,7 +849,7 @@ class ErasMoveLViewModel(
         }
         viewModelScope.launch {
             localRepo.clearAllLocalData()
-            firestoreRepo.deleteUserCloudData(uid)
+            firestoreRepo.saveUserProfile(uid, defaultProfile, userDisplayName, userEmail)
         }
     }
 

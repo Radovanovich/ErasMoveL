@@ -10,6 +10,7 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
+import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -17,10 +18,13 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -46,15 +50,8 @@ class CredentialAuthManager(private val appContext: Context) {
 
     fun currentUser(): FirebaseUser? = auth.currentUser
 
-    private fun resolveWebClientId(): String {
-        val resId = appContext.resources.getIdentifier(
-            "default_web_client_id",
-            "string",
-            appContext.packageName
-        )
-        return if (resId != 0) appContext.getString(resId)
-        else "417460260965-antbrf0v7g6pu7gud9t82eubnd54cicf.apps.googleusercontent.com"
-    }
+    private fun resolveWebClientId(): String =
+        appContext.getString(R.string.default_web_client_id)
 
     private fun generateHashedNonce(): String {
         val rawNonce = UUID.randomUUID().toString()
@@ -66,7 +63,7 @@ class CredentialAuthManager(private val appContext: Context) {
         val webClientId = resolveWebClientId()
         val nonce = generateHashedNonce()
 
-        // First attempt explicit Sign in with Google bottom sheet
+        // Interactive Sign in with Google bottom sheet (one option per GetCredentialRequest)
         val signInOption = GetSignInWithGoogleOption.Builder(webClientId)
             .setNonce(nonce)
             .build()
@@ -78,8 +75,11 @@ class CredentialAuthManager(private val appContext: Context) {
         return try {
             val result = credentialManager.getCredential(activity, request)
             handleCredential(result.credential)
-        } catch (_: GetCredentialCancellationException) {
+        } catch (e: GetCredentialCancellationException) {
+            Log.w("CredentialAuthManager", "Google Sign-In cancelled by user", e)
             AuthResult.Cancelled
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: NoCredentialException) {
             Log.w("CredentialAuthManager", "NoCredential on primary flow, trying GoogleIdOption", e)
             tryFallbackGoogleId(activity, webClientId, nonce)
@@ -109,8 +109,11 @@ class CredentialAuthManager(private val appContext: Context) {
                 .build()
             val result = credentialManager.getCredential(activity, request)
             handleCredential(result.credential)
-        } catch (_: GetCredentialCancellationException) {
+        } catch (e: GetCredentialCancellationException) {
+            Log.w("CredentialAuthManager", "Fallback GoogleId cancelled", e)
             AuthResult.Cancelled
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AuthResult.Failure(
                 "Google hesabı ile giriş tamamlanamadı. Cihazınızda Google Play Hizmetleri ve aktif bir Google hesabı olduğundan emin olun. (${e.localizedMessage ?: "Hata"})"
@@ -136,9 +139,11 @@ class CredentialAuthManager(private val appContext: Context) {
     }
 
     suspend fun signOut() {
-        runCatching { auth.signOut() }
-        runCatching {
-            credentialManager.clearCredentialState(ClearCredentialStateRequest())
+        withContext(NonCancellable) {
+            runCatching { auth.signOut() }
+            runCatching {
+                credentialManager.clearCredentialState(ClearCredentialStateRequest())
+            }
         }
     }
 }

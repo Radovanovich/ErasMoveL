@@ -9,7 +9,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.aistudio.erasmovel.k7m2px"
+        applicationId = "com.aistudio.erasmovel.n2k8pm"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
