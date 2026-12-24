@@ -1,22 +1,18 @@
 {
-  "firestore": {
-    "rules": "firestore.rules",
-    "indexes": "firestore.indexes.json"
-  },
-  "auth": {
-    "providers": {
-      "emailPassword": true,
-      "googleSignIn": {
-        "oAuthBrandDisplayName": "ErasMoveL",
-        "supportEmail": "ridvandemir.rd@gmail.com",
-        "authorizedRedirectUris": [
-          "https://erasmovel.firebaseapp.com/__/auth/handler",
-          "https://erasmovel.vercel.app",
-          "https://erasmovel-ridvandemirrd-3815.vercel.app",
-          "https://erasmovel-git-main-ridvandemirrd-3815.vercel.app",
-          "http://localhost:3000"
-        ]
-      }
+  "firestore": [
+    {
+      "database": "ai-studio-android-erasmove-9da74e17-2f33-469e-a7e1-999802290658",
+      "rules": "firestore.rules",
+      "indexes": "firestore.indexes.json"
+    }
+  ],
+  "emulators": {
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8085
+    },
+    "ui": {
+      "enabled": false
     }
   }
 }

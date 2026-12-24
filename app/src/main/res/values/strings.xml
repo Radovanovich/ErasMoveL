@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ErasMoveL</string>
+    <string name="tagline">Erasmus+ Proje Stüdyosu ve Ortaklık Ağı</string>
+    <string name="cd_app_logo">ErasMoveL Logosı</string>
+    <string name="cd_europe_map">Avrupa Erasmus+ İnteraktif Ortaklık Haritası</string>
+    <string name="auth_google_signin">Google ile Devam Et</string>
 </resources>

@@ -2,6 +2,17 @@ node_modules
 .next
 out
 build
+app/build
+.gradle
+.kotlin
+.build-outputs
+.cxx
+.idea
+*.apk
+*.aab
+*.ap_
+*.dex
+local.properties
 dist
 .DS_Store
 *.pem
@@ -12,3 +23,6 @@ yarn-error.log*
 .vercel
 *.tsbuildinfo
 next-env.d.ts
+*-debug.log
+firebase-debug.log*
+firestore-debug.log*

@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated institutional Erasmus+ coordinator profile and home location.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID (matches document ID)" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "photoURL": { "type": "string" },
+        "institutionName": { "type": "string" },
+        "oid": { "type": "string" },
+        "countryIso2": { "type": "string" },
+        "city": { "type": "string" },
+        "district": { "type": "string" },
+        "coordinates": { "type": "array", "description": "[longitude, latitude]" },
+        "institutionType": { "type": "string" },
+        "coordinatorTitle": { "type": "string" },
+        "accredited": { "type": "boolean" },
+        "targetActions": { "type": "array" },
+        "onboardingCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["uid", "displayName", "institutionName", "countryIso2", "updatedAt"]
+    },
+    "PartnerAnnouncement": {
+      "title": "PartnerAnnouncement",
+      "description": "European partnership announcement pinned on the interactive Europe map.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "institutionId": { "type": "string" },
+        "institutionName": { "type": "string" },
+        "oid": { "type": "string" },
+        "accredited": { "type": "boolean" },
+        "countryIso2": { "type": "string" },
+        "city": { "type": "string" },
+        "district": { "type": "string" },
+        "coordinates": { "type": "array" },
+        "actionCode": { "type": "string", "enum": ["KA122-SCH", "KA122-ADU", "KA121-VET", "KA210-SCH", "KA210-ADU", "KA210-YOU", "KA220-SCH"] },
+        "callYear": { "type": "integer", "enum": [2026, 2027] },
+        "announcementType": { "type": "string", "enum": ["partner_search", "hosting_offer", "consortium_invite"] },
+        "partnerSearchStatus": { "type": "string", "enum": ["open", "reviewing", "closed"] },
+        "topicTag": { "type": "string" },
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "targetAgeRange": { "type": "string" },
+        "studentStaffRatio": { "type": "string" },
+        "languages": { "type": "array" },
+        "completedErasmusCount": { "type": "integer" },
+        "seekingPartnersCount": { "type": "integer" },
+        "durationMonths": { "type": "integer" },
+        "contactPerson": { "type": "string" },
+        "contactRole": { "type": "string" },
+        "contactEmail": { "type": "string" },
+        "contactPhone": { "type": "string" },
+        "addressAndWeb": { "type": "string" },
+        "publishedLabelTr": { "type": "string" },
+        "openProposals": { "type": "array" },
+        "isDemoData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["authorUid", "institutionName", "oid", "countryIso2", "city", "actionCode", "callYear", "partnerSearchStatus", "title", "summary", "createdAt", "updatedAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Colleague connection or partnership invitation between two authenticated coordinators.",
+      "type": "object",
+      "properties": {
+        "users": { "type": "array" },
+        "requesterUid": { "type": "string" },
+        "recipientUid": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "requesterName": { "type": "string" },
+        "requesterOrg": { "type": "string" },
+        "requesterCountry": { "type": "string" },
+        "recipientName": { "type": "string" },
+        "recipientOrg": { "type": "string" },
+        "recipientCountry": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["users", "requesterUid", "recipientUid", "status", "requesterName", "recipientName", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Direct or project-group thread between authenticated coordinators.",
+      "type": "object",
+      "properties": {
+        "participantUids": { "type": "array" },
+        "title": { "type": "string" },
+        "type": { "type": "string", "enum": ["direct", "project_group"] },
+        "actionBadge": { "type": "string" },
+        "participantsLabel": { "type": "string" },
+        "lastMessageText": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantUids", "title", "type", "createdBy", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Message sent inside a conversation thread.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderCountry": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "text", "createdAt"]
+    },
+    "CollaborativeProject": {
+      "title": "CollaborativeProject",
+      "description": "Shared real-time Erasmus+ co-development project room storing draft form state.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "title": { "type": "string" },
+        "actionCode": { "type": "string", "enum": ["KA122-SCH", "KA122-ADU", "KA121-VET", "KA210-SCH", "KA210-ADU", "KA210-YOU", "KA220-SCH"] },
+        "callYear": { "type": "integer", "enum": [2026, 2027] },
+        "durationMonths": { "type": "integer" },
+        "draft": { "type": "object" },
+        "activeEditors": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedByUid": { "type": "string" }
+      },
+      "required": ["ownerUid", "memberUids", "title", "actionCode", "callYear", "durationMonths", "draft", "updatedAt", "updatedByUid"]
+    },
+    "ProjectComment": {
+      "title": "ProjectComment",
+      "description": "Section-level review comment inside a project room.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "author": { "type": "string" },
+        "countryIso2": { "type": "string" },
+        "sectionLabel": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "sectionLabel", "text", "createdAt"]
+    },
+    "ProjectTask": {
+      "title": "ProjectTask",
+      "description": "Collaborative preparation task assigned to a consortium partner.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "assignee": { "type": "string" },
+        "assigneeUid": { "type": "string" },
+        "countryIso2": { "type": "string" },
+        "dueLabel": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "completed", "createdByUid", "createdAt"]
+    },
+    "ProjectVersion": {
+      "title": "ProjectVersion",
+      "description": "Immutable snapshot of an Erasmus+ project draft version.",
+      "type": "object",
+      "properties": {
+        "versionLabel": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "author": { "type": "string" },
+        "note": { "type": "string" },
+        "actionCode": { "type": "string", "enum": ["KA122-SCH", "KA122-ADU", "KA121-VET", "KA210-SCH", "KA210-ADU", "KA210-YOU", "KA220-SCH"] },
+        "callYear": { "type": "integer", "enum": [2026, 2027] },
+        "draftSnapshot": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["versionLabel", "authorUid", "note", "actionCode", "callYear", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated institutional profile for the signed-in coordinator."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/PartnerAnnouncement" },
+      "description": "Authenticated partnership announcements plotted on the Europe vector map."
+    },
+    "/friendships/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Two-party colleague connections scoped to participants in `users`."
+    },
+    "/conversations/{threadId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Direct and project group messaging threads scoped to `participantUids`."
+    },
+    "/conversations/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Messages inside a conversation thread, accessible only to parent participants."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/CollaborativeProject" },
+      "description": "Collaborative Erasmus+ project rooms storing unified 10-step form draft."
+    },
+    "/projects/{projectId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/ProjectComment" },
+      "description": "Section review comments inside a collaborative project room."
+    },
+    "/projects/{projectId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/ProjectTask" },
+      "description": "Consortium preparation tasks inside a collaborative project room."
+    },
+    "/projects/{projectId}/versions/{versionId}": {
+      "schema": { "$ref": "#/entities/ProjectVersion" },
+      "description": "Saved version snapshots of a collaborative project draft."
+    }
+  }
+}
