@@ -48,7 +48,7 @@ rules_version = '2';
 //      - countryIso2: string (required, 2 uppercase ASCII letters)
 //      - city: string (required, 1..120 chars)
 //      - coordinates: list<number> (optional, [lon, lat])
-//      - actionCode: string (required, in ['KA122-SCH', 'KA210-SCH', 'KA220-SCH', 'KA210-YOU'])
+//      - actionCode: string (required, in ['KA122-SCH', 'KA122-ADU', 'KA121-VET', 'KA210-SCH', 'KA210-ADU', 'KA210-YOU', 'KA220-SCH'])
 //      - callYear: int (required, in [2026, 2027])
 //      - announcementType: string (optional, in ['partner_search', 'hosting_offer', 'consortium_invite'])
 //      - partnerSearchStatus: string (required, in ['open', 'reviewing', 'closed'])
@@ -124,8 +124,8 @@ rules_version = '2';
 //    Fields:
 //      - ownerUid: string (required, immutable)
 //      - memberUids: list<string> (required, 1..25 UIDs, must contain ownerUid)
-//      - title: string (required, 1..240 chars)
-//      - actionCode: string (required, in ['KA122-SCH', 'KA210-SCH', 'KA220-SCH', 'KA210-YOU'])
+//      - title: string (required, 1..250 chars)
+//      - actionCode: string (required, in ['KA122-SCH', 'KA122-ADU', 'KA121-VET', 'KA210-SCH', 'KA210-ADU', 'KA210-YOU', 'KA220-SCH'])
 //      - callYear: int (required, in [2026, 2027])
 //      - durationMonths: int (required, 1..60)
 //      - draft: map (required, <= 60 top-level keys)
@@ -213,7 +213,7 @@ service cloud.firestore {
     }
 
     function isValidActionCode(code) {
-      return code in ['KA122-SCH', 'KA210-SCH', 'KA220-SCH', 'KA210-YOU'];
+      return code in ['KA122-SCH', 'KA122-ADU', 'KA121-VET', 'KA210-SCH', 'KA210-ADU', 'KA210-YOU', 'KA220-SCH'];
     }
 
     function isValidCallYear(year) {
@@ -418,7 +418,7 @@ service cloud.firestore {
         isValidString(data.ownerUid, 1, 128) &&
         isValidList(data.memberUids, 1, 25) &&
         data.ownerUid in data.memberUids &&
-        isValidString(data.title, 1, 240) &&
+        isValidString(data.title, 1, 250) &&
         isValidActionCode(data.actionCode) &&
         isValidCallYear(data.callYear) &&
         data.durationMonths is int && data.durationMonths >= 1 && data.durationMonths <= 60 &&
