@@ -1,0 +1,8 @@
+{
+  "name": "ErasMoveL",
+  "description": "Erasmus+ KA1/KA2 project design, consistency validation, European partner map, and collaborative workspace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
