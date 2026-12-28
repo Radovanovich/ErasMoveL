@@ -77,9 +77,10 @@ export type ProposalWorkflowResponse =
     };
 
 interface StudioParticipantInput {
-  name: string;
+  name?: string;
   country: string;
   role: string;
+  count?: number;
 }
 
 interface LegacyGenerateBody {
@@ -1492,8 +1493,34 @@ Lütfen JSON formatında, mevcut bölümün alan adlarını koruyarak ve şu can
       ? 60000
       : 60000;
 
-    const learnerCount = isVet ? 16 + Math.floor(Math.random() * 5) : 16 + Math.floor(Math.random() * 7);
-    const staffCount = 4 + Math.floor(Math.random() * 4);
+    const userLearnerCount = inputParticipants.reduce((sum, p) => {
+      const cnt = Math.max(1, Math.min(200, Math.round(Number(p.count) || 1)));
+      const isLearner = /öğrenci|öğrenici|kursiyer|student|learner/i.test(p.role || "");
+      return isLearner ? sum + cnt : sum;
+    }, 0);
+    const userStaffCount = inputParticipants.reduce((sum, p) => {
+      const cnt = Math.max(1, Math.min(200, Math.round(Number(p.count) || 1)));
+      const isLearner = /öğrenci|öğrenici|kursiyer|student|learner/i.test(p.role || "");
+      return isLearner ? sum : sum + cnt;
+    }, 0);
+
+    const learnerCount =
+      userLearnerCount > 0
+        ? userLearnerCount
+        : isVet
+        ? 16 + Math.floor(Math.random() * 5)
+        : 16 + Math.floor(Math.random() * 7);
+    const staffCount =
+      userStaffCount > 0 ? userStaffCount : 4 + Math.floor(Math.random() * 4);
+    const roleProfileSummary =
+      inputParticipants.length > 0
+        ? inputParticipants
+            .map((p) => {
+              const cnt = Math.max(1, Math.min(200, Math.round(Number(p.count) || 1)));
+              return `${cnt}× ${p.role || "Katılımcı"} (${(p.country || countryIso2).toUpperCase()})`;
+            })
+            .join(", ")
+        : "";
     const inclusionCount = Math.max(3, Math.round((learnerCount + staffCount) * 0.2));
     const avgDurationDays = isVet ? 14 : 7;
 
@@ -2160,7 +2187,11 @@ PROJE PARAMETRELERİ:
               .map((p) => `${p.orgName} (${p.city}, ${p.countryIso2}, OID: ${p.oid}, Rol: ${p.role})`)
               .join(" | ")}
 - Birincil Öncelik Teması: ${theme}
-- Hedef Yaş / Kitle: ${ageGroup}
+- Hedef Yaş / Kitle: ${ageGroup}${
+              roleProfileSummary
+                ? `\n- Kullanıcının Tanımladığı Katılımcı Profilleri (Kişi adı kullanma, yalnızca rol/sayı/ülke): ${roleProfileSummary}`
+                : ""
+            }
 - Proje Konusu / Yaratıcı Senaryo Odağı: ${
               ideaText
                 ? ideaText

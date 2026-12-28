@@ -365,44 +365,16 @@ const WELCOME_PROJECT_GROUPS: {
   },
 ];
 
-const PARTICIPANTS_STORAGE_KEY = "erasmovel_studio_participants_v1";
+const PARTICIPANTS_STORAGE_KEY = "erasmovel_studio_profiles_v2";
 
 const DEFAULT_STUDIO_PARTICIPANTS: {
   id: string;
   name: string;
   country: string;
   role: string;
+  count?: number;
   color: string;
-}[] = [
-  {
-    id: "pt-1",
-    name: "Elif Yılmaz",
-    country: "TR",
-    role: "Koordinatör",
-    color: "bg-light-primary",
-  },
-  {
-    id: "pt-2",
-    name: "Marco Rossi",
-    country: "IT",
-    role: "Öğretmen",
-    color: "bg-light-secondary",
-  },
-  {
-    id: "pt-3",
-    name: "Sofia García",
-    country: "ES",
-    role: "Öğretmen",
-    color: "bg-light-tertiary",
-  },
-  {
-    id: "pt-4",
-    name: "Piotr Kowalski",
-    country: "PL",
-    role: "Uzman",
-    color: "bg-light-primary",
-  },
-];
+}[] = [];
 
 function InfoCircleButton({
   label,
@@ -499,16 +471,17 @@ export default function ProjectStudioPage() {
   const [aiErrorNote, setAiErrorNote] = useState<string | null>(null);
   const [studioToast, setStudioToast] = useState<string | null>(null);
 
-  // Katılımcı Ekle state
+  // Katılımcı Profilleri & Ülkeler state (Resmî AB Webform: kişi adı değil rol/sayı/ülke)
   const [participants, setParticipants] = useState<
-    { id: string; name: string; country: string; role: string; color: string }[]
+    { id: string; name: string; country: string; role: string; count?: number; color: string }[]
   >(DEFAULT_STUDIO_PARTICIPANTS);
   const [participantsLoaded, setParticipantsLoaded] = useState(false);
   const [participantListOpen, setParticipantListOpen] = useState(false);
-  const [newParticipantName, setNewParticipantName] = useState("");
-  const [newParticipantCountry, setNewParticipantCountry] = useState("TR");
-  const [newParticipantRole, setNewParticipantRole] =
-    useState("Teacher / Öğretmen");
+  const [newParticipantCount, setNewParticipantCount] = useState(2);
+  const [newParticipantCountry, setNewParticipantCountry] = useState("IT");
+  const [newParticipantRole, setNewParticipantRole] = useState(
+    "Öğretmen / Eğitici"
+  );
 
   // Yapay Zeka Tam Proje Ara Paneli (#draft-review-modal)
   const [aiGenerating, setAiGenerating] = useState(false);
@@ -617,45 +590,49 @@ export default function ProjectStudioPage() {
   };
 
   const handleAddParticipant = (custom?: {
-    name: string;
+    name?: string;
     country: string;
     role: string;
+    count?: number;
   }) => {
-    const rawName = (custom ? custom.name : newParticipantName).trim();
-    if (!rawName) return;
+    const cnt = Math.max(
+      1,
+      Math.min(200, Math.round(Number(custom?.count ?? newParticipantCount) || 1))
+    );
     const country = custom ? custom.country : newParticipantCountry;
     const role = custom ? custom.role : newParticipantRole;
-
-    if (
-      participants.some(
-        (p) =>
-          p.name.toLowerCase() === rawName.toLowerCase() &&
-          p.country === country
-      )
-    ) {
-      setStudioToast(`${rawName} (${country}) zaten katılımcı listesinde.`);
-      return;
-    }
-
     const colors = [
       "bg-light-primary",
       "bg-light-secondary",
       "bg-light-tertiary",
     ];
-    setParticipants((prev) => [
-      ...prev,
-      {
-        id: `pt-${Date.now()}`,
-        name: rawName,
-        country,
-        role,
-        color: colors[prev.length % colors.length],
-      },
-    ]);
-    if (!custom) {
-      setNewParticipantName("");
-    }
-    setStudioToast(`${rawName} (${country}) katılımcı ekibine eklendi.`);
+    setParticipants((prev) => {
+      const existingIdx = prev.findIndex(
+        (p) => p.country === country && p.role === role
+      );
+      if (existingIdx >= 0) {
+        const next = [...prev];
+        const updatedCount = (next[existingIdx].count || 1) + cnt;
+        next[existingIdx] = {
+          ...next[existingIdx],
+          count: updatedCount,
+          name: `${updatedCount}× ${role}`,
+        };
+        return next;
+      }
+      return [
+        ...prev,
+        {
+          id: `pt-${Date.now()}`,
+          name: `${cnt}× ${role}`,
+          country,
+          role,
+          count: cnt,
+          color: colors[prev.length % colors.length],
+        },
+      ];
+    });
+    setStudioToast(`${cnt}× ${role} (${country}) katılımcı profili eklendi.`);
   };
 
   const handleRemoveParticipant = (id: string) => {
@@ -743,6 +720,7 @@ export default function ProjectStudioPage() {
             name: p.name,
             country: p.country,
             role: p.role,
+            count: p.count || 1,
           })),
         }),
       });
@@ -1606,13 +1584,13 @@ export default function ProjectStudioPage() {
                     aria-hidden="true"
                   />
                   <h2 className="font-title text-title-md text-light-on-surface">
-                    {t.participantsTitle}
+                    Katılımcı Profilleri &amp; Ülkeler
                   </h2>
                   <span className="font-mono text-mono-sm px-2 py-0.5 rounded-sm bg-light-primary/10 text-light-primary tabular-nums">
-                    {participants.length}
+                    {participants.reduce((sum, p) => sum + (p.count || 1), 0)} kişi
                   </span>
                   <InfoCircleButton
-                    label={t.participantsTitle}
+                    label="Katılımcı Profilleri & Ülkeler"
                     onClick={(el) => openStepExample("studio_participants", el)}
                   />
                 </div>
@@ -1628,59 +1606,55 @@ export default function ProjectStudioPage() {
                 </button>
               </div>
 
-              {/* Katılımcı Rozetleri */}
+              <p className="text-[11.5px] text-light-on-surface-variant">
+                Resmî AB formunda kişi adı yazılmaz; yapay zekâ bu satırlardan hedef ülkeleri, hareketlilik sayılarını ve görev dağılımını üretir.
+              </p>
+
+              {/* Katılımcı Profil Rozetleri */}
               <div className="flex flex-wrap items-center gap-gutter-xs">
                 {participants.length === 0 ? (
                   <p className="text-body-sm text-light-on-surface-variant">
-                    Henüz katılımcı eklenmedi. Aşağıdaki alandan ekip üyesi ekleyebilirsiniz.
+                    Henüz profil eklenmedi. İsteğe bağlı olarak ülke, rol ve kişi sayısı ekleyebilirsiniz; boş bırakırsanız yapay zekâ otomatik planlar.
                   </p>
                 ) : (
-                  participants.map((pt) => {
-                    const ptInit = pt.name
-                      .split(/\s+/)
-                      .map((s) => s[0])
-                      .join("")
-                      .slice(0, 2)
-                      .toUpperCase();
-                    return (
+                  participants.map((pt) => (
+                    <span
+                      key={pt.id}
+                      className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-container border border-light-outline-variant text-label-sm text-light-on-surface"
+                    >
                       <span
-                        key={pt.id}
-                        className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-container border border-light-outline-variant text-label-sm text-light-on-surface"
+                        className={`w-5 h-5 rounded-full ${pt.color} text-white flex items-center justify-center font-mono text-[10px] font-bold`}
                       >
-                        <span
-                          className={`w-5 h-5 rounded-full ${pt.color} text-white flex items-center justify-center font-label text-[10px]`}
-                        >
-                          {ptInit}
-                        </span>
-                        {pt.name} ({pt.country})
+                        {pt.count || 1}
                       </span>
-                    );
-                  })
+                      {pt.role} ({pt.country})
+                    </span>
+                  ))
                 )}
               </div>
 
-              {/* Katılımcı Ekleme Satırı */}
-              <div className="grid grid-cols-1 sm:grid-cols-[1fr_84px_148px_auto] gap-gutter-xs items-center pt-gutter-xs border-t border-light-outline-variant">
-                <input
-                  type="text"
-                  value={newParticipantName}
-                  onChange={(e) => setNewParticipantName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAddParticipant();
-                    }
-                  }}
-                  placeholder={t.participantPlaceholder}
-                  className="w-full px-gutter-sm py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
-                />
+              {/* Katılımcı Profili Ekleme Satırı (Rol + Ülke + Sayı) */}
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_92px_88px_auto] gap-gutter-xs items-center pt-gutter-xs border-t border-light-outline-variant">
+                <select
+                  value={newParticipantRole}
+                  onChange={(e) => setNewParticipantRole(e.target.value)}
+                  aria-label="Katılımcı rolü veya profili"
+                  className="w-full px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface outline-none"
+                >
+                  <option value="Öğretmen / Eğitici">Öğretmen / Eğitici</option>
+                  <option value="Öğrenici / Kursiyer">Öğrenici / Kursiyer</option>
+                  <option value="Proje Koordinatörü">Proje Koordinatörü</option>
+                  <option value="İdari Personel">İdari Personel</option>
+                  <option value="Refakatçi">Refakatçi</option>
+                  <option value="Kalite & Yaygınlaştırma Uzmanı">Kalite &amp; Yaygınlaştırma Uzmanı</option>
+                </select>
                 <select
                   value={newParticipantCountry}
                   onChange={(e) => setNewParticipantCountry(e.target.value)}
+                  aria-label="Hedef veya ortak ülke"
                   className="w-full px-2 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface outline-none"
                 >
                   {[
-                    "TR",
                     "IT",
                     "ES",
                     "DE",
@@ -1689,7 +1663,7 @@ export default function ProjectStudioPage() {
                     "FI",
                     "NL",
                     "PT",
-                    "EL",
+                    "GR",
                     "SE",
                     "AT",
                     "BE",
@@ -1700,24 +1674,27 @@ export default function ProjectStudioPage() {
                     "HR",
                     "DK",
                     "IE",
+                    "TR",
                   ].map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>
                   ))}
                 </select>
-                <select
-                  value={newParticipantRole}
-                  onChange={(e) => setNewParticipantRole(e.target.value)}
-                  className="w-full px-2 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface outline-none"
-                >
-                  <option value="Teacher / Öğretmen">Teacher / Öğretmen</option>
-                  <option value="Student / Öğrenci">Student / Öğrenci</option>
-                  <option value="Coordinator / Koordinatör">
-                    Coordinator / Koordinatör
-                  </option>
-                  <option value="Expert / Uzman">Expert / Uzman</option>
-                </select>
+                <input
+                  type="number"
+                  min={1}
+                  max={200}
+                  value={newParticipantCount}
+                  onChange={(e) =>
+                    setNewParticipantCount(
+                      Math.max(1, Math.min(200, Number(e.target.value) || 1))
+                    )
+                  }
+                  aria-label="Kişi sayısı"
+                  placeholder="Sayı"
+                  className="w-full px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface outline-none"
+                />
                 <button
                   type="button"
                   onClick={() => handleAddParticipant()}
@@ -1732,7 +1709,7 @@ export default function ProjectStudioPage() {
                 <div className="flex flex-col border border-light-outline-variant rounded-sm bg-light-surface-container-low/50 divide-y divide-light-outline-variant">
                   {participants.length === 0 ? (
                     <p className="px-gutter-sm py-gutter-sm text-body-sm text-light-on-surface-variant">
-                      Katılımcı listesi boş. Yeni bir katılımcı ekleyerek ekibinizi oluşturun.
+                      Profil listesi boş. Yeni bir rol/ülke/sayı satırı ekleyebilirsiniz.
                     </p>
                   ) : (
                     participants.map((pt) => (
@@ -1741,7 +1718,7 @@ export default function ProjectStudioPage() {
                         className="flex items-center justify-between px-gutter-sm py-gutter-xs"
                       >
                         <span className="text-body-sm text-light-on-surface">
-                          {pt.name} ({pt.country}) · {pt.role}
+                          <strong>{pt.count || 1}×</strong> {pt.role} ({pt.country})
                         </span>
                         <button
                           type="button"
