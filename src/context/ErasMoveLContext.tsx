@@ -25,7 +25,12 @@ import {
   updateDoc,
   where,
 } from "firebase/firestore";
-import { ActionCode, CallYear } from "@/lib/erasmus/rules";
+import {
+  ActionCode,
+  CallYear,
+  getActionRuleSpec,
+  isKa1MobilityAction,
+} from "@/lib/erasmus/rules";
 import {
   resolveCountryAndLocaleFromCountryIso2,
   resolveCountryAndLocaleFromSignals,
@@ -38,6 +43,7 @@ import {
 import { UiDomLocalizer } from "@/components/i18n/UiDomLocalizer";
 export type { UiLocale };
 import {
+  createEmptyDraftDefaults,
   normalizeProjectDraft,
   ProjectPreparationDraft,
 } from "@/lib/erasmus/consistency";
@@ -167,6 +173,7 @@ interface ErasMoveLContextValue {
   updateDraft: (patch: Partial<ProjectPreparationDraft>) => void;
   duplicateDraft: () => void;
   archiveAndResetDraft: () => void;
+  clearDraftToBlank: (actionCode: ActionCode, callYear: CallYear) => void;
   resetDraftToTemplate: (actionCode: ActionCode, callYear: CallYear) => void;
   versions: DraftVersionSnapshot[];
   saveVersionSnapshot: (
@@ -185,6 +192,8 @@ interface ErasMoveLContextValue {
   comments: CollaborativeComment[];
   addComment: (sectionLabel: string, text: string) => void;
   colleagues: ColleagueConnection[];
+  isFreshUser: boolean;
+  resetSocialForNewUser: () => void;
   acceptColleagueInvite: (id: string) => void;
   declineOrRemoveColleague: (id: string) => void;
   inviteColleague: (
@@ -312,6 +321,33 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     useState<CollaborativeComment[]>(INITIAL_COMMENTS);
   const [colleagues, setColleagues] =
     useState<ColleagueConnection[]>(INITIAL_COLLEAGUES);
+  const [isFreshUser, setIsFreshUser] = useState(false);
+  const isFreshUserRef = useRef(false);
+
+  const resetSocialForNewUser = useCallback(() => {
+    isFreshUserRef.current = true;
+    setIsFreshUser(true);
+    setColleagues([]);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem("erasmovel_fresh_user_v1", "1");
+        window.localStorage.setItem("erasmovel_custom_groups_v1", "[]");
+      } catch {
+        // ignore
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.localStorage.getItem("erasmovel_fresh_user_v1") === "1") {
+      isFreshUserRef.current = true;
+      setIsFreshUser(true);
+      setColleagues((prev) =>
+        prev.filter((c) => !INITIAL_COLLEAGUES.some((ic) => ic.id === c.id))
+      );
+    }
+  }, []);
   const [threads, setThreads] = useState<ConversationThread[]>(INITIAL_THREADS);
   const [notifications, setNotifications] =
     useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
@@ -495,6 +531,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
           const userRef = doc(fb.db, "users", user.uid);
           const userSnap = await getDoc(userRef);
           if (!userSnap.exists()) {
+            resetSocialForNewUser();
             await setDoc(
               userRef,
               {
@@ -535,7 +572,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => unsub();
-  }, []);
+  }, [resetSocialForNewUser]);
 
   // 3. Firebase Firestore Gerçek Zamanlı Dinleyicileri (Duyurular + Ortak Proje + Mesajlar)
   useEffect(() => {
@@ -701,9 +738,11 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
                 !INITIAL_COLLEAGUES.some((ic) => ic.id === c.id) &&
                 !removedColleagueIdsRef.current.has(c.id)
             );
-            const demoColleagues = INITIAL_COLLEAGUES.filter(
-              (ic) => !removedColleagueIdsRef.current.has(ic.id)
-            );
+            const demoColleagues = isFreshUserRef.current
+              ? []
+              : INITIAL_COLLEAGUES.filter(
+                  (ic) => !removedColleagueIdsRef.current.has(ic.id)
+                );
             return [...mapped, ...localInvites, ...demoColleagues];
           });
         },
@@ -1755,6 +1794,100 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     resetDraftToTemplate(draft.actionCode, draft.callYear);
   };
 
+  const clearDraftToBlank = (actionCode: ActionCode, callYear: CallYear) => {
+    const emptyBase = createEmptyDraftDefaults();
+    const spec = getActionRuleSpec(actionCode, callYear);
+    const isKa1 = isKa1MobilityAction(actionCode);
+    const blankDraft: ProjectPreparationDraft = {
+      ...INITIAL_PROJECT_DRAFT,
+      ...emptyBase,
+      id: `draft-blank-${Date.now()}`,
+      actionCode,
+      callYear,
+      callRound: "R1",
+      title: "",
+      titleEn: "",
+      acronym: "",
+      applicationLanguage: locale.toUpperCase(),
+      nationalAgencyCode: "TR01",
+      startDate: `${callYear}-06-01`,
+      durationMonths: spec.durationMonths.min,
+      priorityTheme: "",
+      secondaryPriority: "",
+      targetAgeGroup: "",
+      summary: "",
+      summaryEn: "",
+      needsAnalysis: "",
+      evidenceBaseline: "",
+      participantProfile: "",
+      barriersAndInclusion: "",
+      consultedStakeholders: "",
+      priorityAlignment: "",
+      europeanAddedValue: "",
+      objectives: "",
+      smartIndicators: "",
+      cooperationGovernance: "",
+      activitiesAndMethodology: "",
+      budgetJustification: "",
+      specialCostsAndInclusionSupport: "",
+      applicantProfileAndExperience: "",
+      disseminationPlan: "",
+      evaluationRecognition: "",
+      sustainabilityPlan: "",
+      riskMitigation: "",
+      safeguardingAndDataProtection: "",
+      greenAndDigitalPractices: "",
+      supportingOrganisationsNote: "",
+      hasSupportingOrganisations: false,
+      accreditationCode: "",
+      selectedTopics: [],
+      objectiveItems: [],
+      mobilityFlows: [],
+      exceptionalCosts: [],
+      partners: isKa1
+        ? [
+            {
+              id: "p-applicant-blank",
+              orgName: "",
+              oid: "",
+              countryIso2: profile.countryIso2 || "TR",
+              city: "",
+              role: "applicant_coordinator",
+              assignedResponsibility: "",
+            },
+          ]
+        : [],
+      workPackages: [],
+      qualityStandardsReadConfirmed: false,
+      qualityStandardsEvaluationAgreed: false,
+      backgroundProfile: {
+        ...emptyBase.backgroundProfile,
+      },
+      summaryParts: {
+        backgroundTr: "",
+        backgroundEn: "",
+        objectivesTr: "",
+        objectivesEn: "",
+        resultsTr: "",
+        resultsEn: "",
+      },
+      followUp: {
+        basicPrinciplesContribution: "",
+        projectTeamAndDivisionOfTasks: "",
+        integrationIntoRegularWork: "",
+        shareWithinOrganisation: "",
+        shareWithOtherOrgsAndPublic: "",
+        publiclyAcknowledgeEuFunding: "",
+      },
+      applicationConditions: {
+        ...emptyBase.applicationConditions,
+      },
+      preSubmissionChecklist: {},
+      annexChecklist: {},
+    };
+    updateDraft(blankDraft);
+  };
+
   const saveVersionSnapshot = (
     note: string,
     draftOverride?: ProjectPreparationDraft
@@ -2032,6 +2165,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         duplicateDraft,
         archiveAndResetDraft,
         resetDraftToTemplate,
+        clearDraftToBlank,
         versions,
         saveVersionSnapshot,
         restoreVersionSnapshot,
@@ -2041,6 +2175,8 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         comments,
         addComment,
         colleagues,
+        isFreshUser,
+        resetSocialForNewUser,
         acceptColleagueInvite,
         declineOrRemoveColleague,
         inviteColleague,

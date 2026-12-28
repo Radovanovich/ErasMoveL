@@ -55,6 +55,7 @@ export default function CoDevelopmentPage() {
     updateDraft,
     duplicateDraft,
     resetDraftToTemplate,
+    clearDraftToBlank,
     tasks,
     toggleTask,
     addTask,
@@ -243,6 +244,7 @@ export default function CoDevelopmentPage() {
           hasUnsavedDirty={false}
           onChangeActionRulesOnly={handleChangeActionRulesOnly}
           onResetToActionTemplate={resetDraftToTemplate}
+          onClearDraftToBlank={clearDraftToBlank}
           onSaveSnapshot={() =>
             saveVersionSnapshot(
               `Resmî form kaydı (%${completeness.overallPct} dolu · ${draft.actionCode})`

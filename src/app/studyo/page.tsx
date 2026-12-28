@@ -11,6 +11,7 @@ import {
   Edit3,
   FileCheck2,
   FileText,
+  LogIn,
   Map as MapIcon,
   Plus,
   RefreshCw,
@@ -25,6 +26,11 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 import { MiniEuropeMapCard } from "@/components/map/MiniEuropeMapCard";
 import { StepExampleDrawer } from "@/components/erasmus/StepExampleDrawer";
 import { ProjectShareModal } from "@/components/collaboration/ProjectShareModal";
+import {
+  CustomProjectGroup,
+  FriendsAndGroupsModal,
+  SocialModalMode,
+} from "@/components/social/FriendsAndGroupsModal";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
 import {
   calculateKa122EstimatedTotalEur,
@@ -432,7 +438,72 @@ export default function ProjectStudioPage() {
     saveVersionSnapshot,
     restoreVersionSnapshot,
     profile,
+    colleagues,
+    isFreshUser,
+    inviteColleague,
+    acceptColleagueInvite,
+    declineOrRemoveColleague,
+    joinCollaborativeRoom,
   } = useErasMoveL();
+
+  const [socialModalOpen, setSocialModalOpen] = useState(false);
+  const [socialModalMode, setSocialModalMode] = useState<SocialModalMode>("friends");
+  const [customGroups, setCustomGroups] = useState<CustomProjectGroup[]>([]);
+  const [groupsLoaded, setGroupsLoaded] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem("erasmovel_custom_groups_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw) as CustomProjectGroup[];
+        if (Array.isArray(parsed)) setCustomGroups(parsed);
+      }
+    } catch {
+      // ignore
+    } finally {
+      setGroupsLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!groupsLoaded || typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(
+        "erasmovel_custom_groups_v1",
+        JSON.stringify(customGroups)
+      );
+    } catch {
+      // ignore
+    }
+  }, [customGroups, groupsLoaded]);
+
+  const allGroups: CustomProjectGroup[] = useMemo(
+    () =>
+      isFreshUser
+        ? customGroups
+        : [
+            ...customGroups,
+            ...WELCOME_PROJECT_GROUPS.map((g, idx) => ({
+              id: `welcome-grp-${idx}`,
+              code: g.fullCode,
+              title: g.title,
+              actionCode: g.mappedAction,
+              summaryLine: g.summaryLine,
+              detailLine: g.detailLine,
+              memberCount: 4,
+              statusLabel: g.shortCode,
+              isJoined: true,
+              isCustom: false,
+            })),
+          ],
+    [customGroups, isFreshUser]
+  );
+
+  const openSocialModal = (mode: SocialModalMode) => {
+    setSocialModalMode(mode);
+    setSocialModalOpen(true);
+  };
   const t = getUiStrings(locale);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -1669,56 +1740,78 @@ export default function ProjectStudioPage() {
                 {t.myFriends}
               </span>
               <span className="font-mono text-mono-sm text-light-primary tabular-nums">
-                {WELCOME_FRIENDS.length}
+                {colleagues.length}
               </span>
             </div>
 
+            <button
+              type="button"
+              id="add-friend-sidebar-btn"
+              onClick={() => openSocialModal("add_friend")}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-gutter-sm py-1.5 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-sm transition-colors"
+            >
+              <UserPlus className="w-4 h-4" aria-hidden="true" />
+              <span>Arkadaş Ekle</span>
+            </button>
+
             <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-gutter-sm flex flex-col gap-gutter-sm">
-              <ul className="flex flex-col gap-gutter-xs">
-                {WELCOME_FRIENDS.slice(0, 3).map((col) => (
-                  <li key={col.id}>
-                    <button
-                      type="button"
-                      onClick={() => setActiveModal("friends")}
-                      className="w-full text-left flex items-center justify-between gap-2 p-1.5 rounded-sm bg-light-surface-container-low/60 border border-light-outline-variant/70 hover:border-light-primary transition-colors"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className={`w-7 h-7 rounded-full ${col.badgeClass} flex items-center justify-center font-label text-label-sm shrink-0`}
-                        >
-                          {col.initials}
-                        </span>
-                        <div className="flex flex-col min-w-0">
-                          <span className="font-label text-label-sm text-light-on-surface truncate">
-                            {col.name} ({col.countryIso2})
-                          </span>
-                          <span className="text-body-sm text-light-on-surface-variant truncate">
-                            {col.institution}
-                          </span>
-                        </div>
-                      </div>
-                      <span
-                        className={`font-mono text-mono-sm shrink-0 ${
-                          col.online
-                            ? "text-light-primary"
-                            : "text-light-on-surface-variant"
-                        }`}
+              {colleagues.length === 0 ? (
+                <p className="text-[11.5px] text-light-on-surface-variant text-center py-2">
+                  Henüz arkadaşınız yok. Yukarıdan arkadaş ekleyebilirsiniz.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-gutter-xs">
+                {colleagues.slice(0, 3).map((col) => {
+                  const initials = col.name
+                    .split(" ")
+                    .map((p) => p[0])
+                    .slice(0, 2)
+                    .join("")
+                    .toUpperCase();
+                  return (
+                    <li key={col.id}>
+                      <button
+                        type="button"
+                        onClick={() => openSocialModal("friends")}
+                        className="w-full text-left flex items-center justify-between gap-2 p-1.5 rounded-sm bg-light-surface-container-low/60 border border-light-outline-variant/70 hover:border-light-primary transition-colors"
                       >
-                        {col.online
-                          ? t.statusOnline
-                          : col.statusLabel === "Hazır"
-                          ? t.statusReady
-                          : t.statusOffline}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="w-7 h-7 rounded-full bg-light-secondary text-light-on-secondary flex items-center justify-center font-label text-label-sm shrink-0">
+                            {initials}
+                          </span>
+                          <div className="flex flex-col min-w-0">
+                            <span className="font-label text-label-sm text-light-on-surface truncate">
+                              {col.name} ({col.countryIso2})
+                            </span>
+                            <span className="text-body-sm text-light-on-surface-variant truncate">
+                              {col.institution}
+                            </span>
+                          </div>
+                        </div>
+                        <span
+                          className={`font-mono text-mono-sm shrink-0 ${
+                            col.availability === "online"
+                              ? "text-light-primary"
+                              : "text-light-on-surface-variant"
+                          }`}
+                        >
+                          {col.availability === "online"
+                            ? t.statusOnline
+                            : col.availability === "ready"
+                            ? t.statusReady
+                            : t.statusOffline}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+                </ul>
+              )}
 
               <button
                 type="button"
                 id="open-all-friends-btn"
-                onClick={() => setActiveModal("friends")}
+                onClick={() => openSocialModal("friends")}
                 className="w-full inline-flex items-center justify-center gap-1.5 px-gutter-sm py-1.5 rounded-sm bg-light-primary/10 text-light-primary border border-light-primary/40 hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors"
               >
                 <Users className="w-4 h-4" />
@@ -1737,45 +1830,66 @@ export default function ProjectStudioPage() {
                 {t.myProjectGroups}
               </span>
               <span className="font-mono text-mono-sm text-light-secondary tabular-nums">
-                {WELCOME_PROJECT_GROUPS.length}
+                {allGroups.length}
               </span>
             </div>
 
+            <button
+              type="button"
+              id="join-group-sidebar-btn"
+              onClick={() => openSocialModal("join_group")}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-gutter-sm py-1.5 rounded-sm bg-light-secondary text-light-on-secondary hover:opacity-90 font-label text-label-sm transition-opacity"
+            >
+              <LogIn className="w-4 h-4" aria-hidden="true" />
+              <span>Gruba Katıl</span>
+            </button>
+
             <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-gutter-sm flex flex-col gap-gutter-sm">
-              <ul className="flex flex-col gap-gutter-xs">
-                {WELCOME_PROJECT_GROUPS.slice(0, 3).map((grp) => (
-                  <li key={grp.title}>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenGroupInEditor(grp)}
-                      className={`w-full text-left p-2 rounded-sm bg-light-surface-container-low/60 border hover:border-light-primary flex flex-col gap-0.5 transition-colors ${
-                        grp.highlight
-                          ? "border-light-primary/40"
-                          : "border-light-outline-variant/70"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1 w-full">
-                        <span className="font-label text-label-sm text-light-on-surface truncate">
-                          {grp.title}
+              {allGroups.length === 0 ? (
+                <p className="text-[11.5px] text-light-on-surface-variant text-center py-2">
+                  Henüz bir proje grubunda değilsiniz. Yukarıdan gruba katılabilirsiniz.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-gutter-xs">
+                  {allGroups.slice(0, 3).map((grp) => (
+                    <li key={grp.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const match = WELCOME_PROJECT_GROUPS.find(
+                            (w) => w.title === grp.title
+                          );
+                          if (match) {
+                            handleOpenGroupInEditor(match);
+                          } else {
+                            resetDraftToTemplate(grp.actionCode, 2027);
+                            updateDraft({ title: grp.title });
+                            router.push("/gelistirme?mode=manual");
+                          }
+                        }}
+                        className="w-full text-left p-2 rounded-sm bg-light-surface-container-low/60 border border-light-outline-variant/70 hover:border-light-primary flex flex-col gap-0.5 transition-colors"
+                      >
+                        <div className="flex items-center justify-between gap-1 w-full">
+                          <span className="font-label text-label-sm text-light-on-surface truncate">
+                            {grp.title}
+                          </span>
+                          <span className="font-mono text-mono-sm shrink-0 text-light-secondary">
+                            {grp.actionCode.split("-")[0]}
+                          </span>
+                        </div>
+                        <span className="text-body-sm text-light-on-surface-variant">
+                          {grp.summaryLine}
                         </span>
-                        <span
-                          className={`font-mono text-mono-sm shrink-0 ${grp.codeColor}`}
-                        >
-                          {grp.shortCode}
-                        </span>
-                      </div>
-                      <span className="text-body-sm text-light-on-surface-variant">
-                        {grp.summaryLine}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
 
               <button
                 type="button"
                 id="open-all-project-groups-btn"
-                onClick={() => setActiveModal("groups")}
+                onClick={() => openSocialModal("groups")}
                 className="w-full inline-flex items-center justify-center gap-1.5 px-gutter-sm py-1.5 rounded-sm bg-light-surface-container-low text-light-on-surface border border-light-outline-variant hover:border-light-primary hover:text-light-primary font-label text-label-sm transition-colors"
               >
                 <svg
@@ -2906,14 +3020,49 @@ export default function ProjectStudioPage() {
         onClose={() => setExampleDrawerKey(null)}
       />
 
-      {previewDraft && (
-        <ProjectShareModal
-          open={shareModalOpen}
-          onClose={() => setShareModalOpen(false)}
-          draft={previewDraft}
-          ownerName={profile.institutionName || "Proje Sahibi"}
-        />
-      )}
+      <FriendsAndGroupsModal
+        open={socialModalOpen}
+        initialMode={socialModalMode}
+        onClose={() => setSocialModalOpen(false)}
+        colleagues={colleagues}
+        onInviteColleague={inviteColleague}
+        onAcceptColleague={acceptColleagueInvite}
+        onRemoveColleague={declineOrRemoveColleague}
+        onAddParticipant={handleAddParticipant}
+        myGroups={allGroups}
+        onJoinGroup={(grp) =>
+          setCustomGroups((prev) =>
+            prev.some((p) => p.code === grp.code) ? prev : [grp, ...prev]
+          )
+        }
+        onLeaveGroup={(id) =>
+          setCustomGroups((prev) => prev.filter((p) => p.id !== id))
+        }
+        onCreateGroup={(grp) => setCustomGroups((prev) => [grp, ...prev])}
+        onJoinRoomCode={(code) => joinCollaborativeRoom(code)}
+        onOpenGroupInEditor={(grp) => {
+          setSocialModalOpen(false);
+          const match = WELCOME_PROJECT_GROUPS.find(
+            (w) => w.title === grp.title
+          );
+          if (match) {
+            handleOpenGroupInEditor(match);
+          } else {
+            resetDraftToTemplate(grp.actionCode, 2027);
+            updateDraft({ title: grp.title });
+            router.push("/gelistirme?mode=manual");
+          }
+        }}
+        onOpenShareForProject={() => setShareModalOpen(true)}
+      />
+
+      <ProjectShareModal
+        open={shareModalOpen}
+        onClose={() => setShareModalOpen(false)}
+        draft={previewDraft ?? draft}
+        ownerName={profile.coordinatorName || profile.institutionName || "Proje Sahibi"}
+        ownerEmail={profile.coordinatorEmail}
+      />
     </AppShell>
   );
 }

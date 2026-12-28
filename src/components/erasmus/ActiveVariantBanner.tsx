@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -8,6 +9,7 @@ import {
   RotateCcw,
   Save,
   ShieldAlert,
+  Sparkles,
 } from "lucide-react";
 import {
   ActionCode,
@@ -34,6 +36,7 @@ interface ActiveVariantBannerProps {
   hasUnsavedDirty: boolean;
   onChangeActionRulesOnly: (actionCode: ActionCode, callYear: CallYear) => void;
   onResetToActionTemplate: (actionCode: ActionCode, callYear: CallYear) => void;
+  onClearDraftToBlank?: (actionCode: ActionCode, callYear: CallYear) => void;
   onSaveSnapshot: () => void;
 }
 
@@ -44,9 +47,11 @@ export function ActiveVariantBanner({
   hasUnsavedDirty,
   onChangeActionRulesOnly,
   onResetToActionTemplate,
+  onClearDraftToBlank,
   onSaveSnapshot,
 }: ActiveVariantBannerProps) {
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [wasResetBlank, setWasResetBlank] = useState(false);
   const [pendingVariant, setPendingVariant] = useState<{
     actionCode: ActionCode;
     callYear: CallYear;
@@ -122,11 +127,14 @@ export function ActiveVariantBanner({
 
           <button
             type="button"
-            onClick={() => setConfirmResetOpen(true)}
+            onClick={() => {
+              setWasResetBlank(false);
+              setConfirmResetOpen(true);
+            }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low hover:border-light-error hover:text-light-error font-label text-label-sm transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Şablona Sıfırla</span>
+            <span>Şablonu Sıfırla</span>
           </button>
         </div>
       </div>
@@ -301,34 +309,79 @@ export function ActiveVariantBanner({
         </div>
       )}
 
-      {/* Taslağı Sıfırlamadan Önce Güvenli Onay */}
+      {/* Taslağı Sıfırlamadan Önce Güvenli Onay: Kaydet veya Kaydetmeden Sıfırla */}
       {confirmResetOpen && (
         <div
           role="alertdialog"
-          aria-label="Değişiklikleri sıfırlama onayı"
+          aria-label="Şablonu sıfırlama onayı"
           className="p-3.5 rounded-sm bg-red-50 border border-light-error flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-body-sm"
         >
           <span className="text-red-950 font-medium">
-            Mevcut taslak alanları {draft.actionCode} varsayılan başlangıç şablonuna sıfırlansın mı? Önce sürüm olarak arşivleyip sonra sıfırlayabilirsiniz.
+            Mevcut taslak sıfırlansın mı? Sıfırlandıktan sonra tüm alanlar boş kalır. İsterseniz önce taslak olarak kaydedebilirsiniz.
           </span>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
                 onSaveSnapshot();
-                onResetToActionTemplate(draft.actionCode, draft.callYear);
+                if (onClearDraftToBlank) {
+                  onClearDraftToBlank(draft.actionCode, draft.callYear);
+                } else {
+                  onResetToActionTemplate(draft.actionCode, draft.callYear);
+                }
                 setConfirmResetOpen(false);
+                setWasResetBlank(true);
+              }}
+              className="px-3 py-1.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm"
+            >
+              Taslak Olarak Kaydet ve Sıfırla
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (onClearDraftToBlank) {
+                  onClearDraftToBlank(draft.actionCode, draft.callYear);
+                } else {
+                  onResetToActionTemplate(draft.actionCode, draft.callYear);
+                }
+                setConfirmResetOpen(false);
+                setWasResetBlank(true);
               }}
               className="px-3 py-1.5 rounded-sm bg-light-error text-white font-label text-label-sm"
             >
-              Sürümü Kaydet ve Sıfırla
+              Kaydetmeden Sıfırla
             </button>
             <button
               type="button"
               onClick={() => setConfirmResetOpen(false)}
-              className="px-3 py-1.5 rounded-sm border border-light-outline-variant bg-white font-label text-label-sm"
+              className="px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-white font-label text-label-sm"
             >
               İptal
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Sıfırlama Sonrası Boş Şablon & Yapay Zeka ile Yeni Proje Üret */}
+      {wasResetBlank && (
+        <div className="p-3.5 rounded-sm bg-light-primary-container/35 border border-light-primary flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-body-sm">
+          <span className="text-light-on-surface font-medium">
+            Şablon temizlendi ve tüm alanlar boş bırakıldı. Sıfırdan doldurabilir veya yapay zeka ile yeni bir proje üretebilirsiniz.
+          </span>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link
+              href="/studyo"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-sm"
+            >
+              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Yapay Zeka ile Yeni Proje Üret</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setWasResetBlank(false)}
+              className="px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-white font-label text-label-sm"
+            >
+              Kapat
             </button>
           </div>
         </div>

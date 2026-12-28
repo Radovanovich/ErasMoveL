@@ -113,14 +113,6 @@ export function AppShell({
             </button>
 
             <Link
-              href={pathname === "/studyo" ? "/" : "/studyo"}
-              className="hidden sm:inline-flex shrink-0 items-center gap-1 px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low hover:bg-light-surface-container text-light-on-surface font-label text-label-sm whitespace-nowrap transition-colors duration-state-change"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{t.back}</span>
-            </Link>
-
-            <Link
               href="/studyo"
               className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary rounded-sm"
             >
@@ -332,7 +324,20 @@ export function AppShell({
       </header>
 
       {/* Sayfa İçeriği */}
-      <div className="relative z-10 flex-1 flex flex-col">{children}</div>
+      <div className="relative z-10 flex-1 flex flex-col">
+        {pathname !== "/studyo" && pathname !== "/" && (
+          <div className="w-full max-w-[1440px] mx-auto px-gutter-sm sm:px-gutter-md lg:px-gutter-lg pt-3">
+            <Link
+              href="/studyo"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest hover:bg-light-surface-container text-light-on-surface font-label text-label-sm whitespace-nowrap transition-colors duration-state-change"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{t.back}</span>
+            </Link>
+          </div>
+        )}
+        {children}
+      </div>
 
       {/* Alt Bilgi Barı (Footer) */}
       <footer className="relative z-10 bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-md lg:px-gutter-lg py-3">

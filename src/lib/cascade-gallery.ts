@@ -87,7 +87,6 @@ export const CASCADE_GALLERY_ITEMS: CascadeGalleryItem[] = [
   { src: "/cascade/edu_erasmus_university_lecture_hall.jpg", alt: "Üniversite Konferans & Seminer Salonu", posClass: "object-center" },
   { src: "/cascade/edu_erasmus_campus_lawn_study.jpg", alt: "Kampüs Avlusunda Öğrenciler & Grup Çalışması", posClass: "object-[50%_25%]" },
   { src: "/cascade/edu_erasmus_digital_coding_studio.jpg", alt: "Bilgisayar Laboratuvarı & Dijital Beceri Eğitimi", posClass: "object-[50%_25%]" },
-  { src: "/cascade/edu_erasmus_vet_clean_energy_lab.jpg", alt: "Temiz Enerji & Mesleki Eğitim (VET) Laboratuvarı", posClass: "object-[50%_25%]" },
   { src: "/cascade/edu_erasmus_art_design_atelier.jpg", alt: "Dessau · Bauhaus Tasarım & Mimarlık Okulu", posClass: "object-center" },
   { src: "/cascade/edu_erasmus_inclusive_classroom_team.jpg", alt: "Kapsayıcı Sınıf Ortamı & Öğrenci Karşılaması", posClass: "object-[50%_25%]" },
   { src: "/cascade/edu_erasmus_language_tandem_cafe.jpg", alt: "Salamanca · Tarihi İspanya Üniversite Cephesi", posClass: "object-center" },

@@ -53,13 +53,20 @@ type AuthView = "login" | "signup" | "reset";
 
 export default function WelcomeLoginPage() {
   const router = useRouter();
-  const { locale, profile, updateProfile, signInGoogle, authUser } = useErasMoveL();
+  const {
+    locale,
+    profile,
+    updateProfile,
+    signInGoogle,
+    authUser,
+    resetSocialForNewUser,
+  } = useErasMoveL();
   const t = getUiStrings(locale);
 
   const [view, setView] = useState<AuthView>("login");
   const [showPassword, setShowPassword] = useState(false);
 
-  const [email, setEmail] = useState(profile.coordinatorEmail || "");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [resetEmail, setResetEmail] = useState("");
@@ -85,6 +92,7 @@ export default function WelcomeLoginPage() {
 
   const handleSignUp = (e: React.FormEvent) => {
     e.preventDefault();
+    resetSocialForNewUser();
     if (email.trim()) {
       updateProfile({
         coordinatorName: fullName.trim() || profile.coordinatorName,

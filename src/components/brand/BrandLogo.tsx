@@ -39,7 +39,7 @@ export function BrandLogo({
             : "ErasMoveL"
         }
         width={753}
-        height={663}
+        height={720}
         decoding="async"
         className={`${heightClasses} w-auto max-w-full object-contain block`}
         style={{ objectFit: "contain" }}
