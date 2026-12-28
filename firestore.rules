@@ -24,6 +24,7 @@ rules_version = '2';
 //      - oid: string (optional, <= 40 chars)
 //      - countryIso2: string (required, 2 uppercase ASCII letters)
 //      - city: string (optional, <= 120 chars)
+//      - district: string (optional, <= 120 chars)
 //      - coordinates: list<number> (optional, exactly 2 numbers [lon, lat])
 //      - institutionType: string (optional, <= 160 chars)
 //      - coordinatorTitle: string (optional, <= 160 chars)
@@ -47,6 +48,7 @@ rules_version = '2';
 //      - accredited: bool (optional)
 //      - countryIso2: string (required, 2 uppercase ASCII letters)
 //      - city: string (required, 1..120 chars)
+//      - district: string (optional, <= 120 chars)
 //      - coordinates: list<number> (optional, [lon, lat])
 //      - actionCode: string (required, in ['KA122-SCH', 'KA122-ADU', 'KA121-VET', 'KA210-SCH', 'KA210-ADU', 'KA210-YOU', 'KA220-SCH'])
 //      - callYear: int (required, in [2026, 2027])
@@ -128,7 +130,7 @@ rules_version = '2';
 //      - actionCode: string (required, in ['KA122-SCH', 'KA122-ADU', 'KA121-VET', 'KA210-SCH', 'KA210-ADU', 'KA210-YOU', 'KA220-SCH'])
 //      - callYear: int (required, in [2026, 2027])
 //      - durationMonths: int (required, 1..60)
-//      - draft: map (required, <= 60 top-level keys)
+//      - draft: map (required, <= 80 top-level keys)
 //      - activeEditors: map (optional, <= 30 entries)
 //      - createdAt: timestamp (optional, immutable once set)
 //      - updatedAt: timestamp (required)
@@ -269,7 +271,7 @@ service cloud.firestore {
     function isValidUser(data, userId) {
       return hasOnlyAllowedFields([
           'uid', 'displayName', 'email', 'photoURL',
-          'institutionName', 'oid', 'countryIso2', 'city',
+          'institutionName', 'oid', 'countryIso2', 'city', 'district',
           'coordinates', 'institutionType', 'coordinatorTitle',
           'accredited', 'targetActions', 'onboardingCompleted',
           'createdAt', 'updatedAt'
@@ -283,6 +285,7 @@ service cloud.firestore {
         isValidOptionalString(data, 'oid', 0, 40) &&
         isValidCountryIso2(data.countryIso2) &&
         isValidOptionalString(data, 'city', 0, 120) &&
+        isValidOptionalString(data, 'district', 0, 120) &&
         (!('coordinates' in data) || isValidCoordinates(data.coordinates)) &&
         isValidOptionalString(data, 'institutionType', 0, 160) &&
         isValidOptionalString(data, 'coordinatorTitle', 0, 160) &&
@@ -296,7 +299,7 @@ service cloud.firestore {
     function isValidAnnouncement(data) {
       return hasOnlyAllowedFields([
           'authorUid', 'authorName', 'institutionId', 'institutionName',
-          'oid', 'accredited', 'countryIso2', 'city', 'coordinates',
+          'oid', 'accredited', 'countryIso2', 'city', 'district', 'coordinates',
           'actionCode', 'callYear', 'announcementType', 'partnerSearchStatus',
           'topicTag', 'title', 'summary', 'targetAgeRange', 'studentStaffRatio',
           'languages', 'completedErasmusCount', 'seekingPartnersCount',
@@ -317,6 +320,7 @@ service cloud.firestore {
         isValidOptionalBool(data, 'accredited') &&
         isValidCountryIso2(data.countryIso2) &&
         isValidString(data.city, 1, 120) &&
+        isValidOptionalString(data, 'district', 0, 120) &&
         (!('coordinates' in data) || isValidCoordinates(data.coordinates)) &&
         isValidActionCode(data.actionCode) &&
         isValidCallYear(data.callYear) &&
@@ -422,7 +426,7 @@ service cloud.firestore {
         isValidActionCode(data.actionCode) &&
         isValidCallYear(data.callYear) &&
         data.durationMonths is int && data.durationMonths >= 1 && data.durationMonths <= 60 &&
-        data.draft is map && data.draft.keys().size() <= 60 &&
+        data.draft is map && data.draft.keys().size() <= 80 &&
         (!('activeEditors' in data) || (data.activeEditors is map && data.activeEditors.keys().size() <= 30)) &&
         isValidOptionalTimestamp(data, 'createdAt') &&
         data.updatedAt is timestamp &&
@@ -473,7 +477,7 @@ service cloud.firestore {
         isValidString(data.note, 1, 1000) &&
         isValidActionCode(data.actionCode) &&
         isValidCallYear(data.callYear) &&
-        (!('draftSnapshot' in data) || (data.draftSnapshot is map && data.draftSnapshot.keys().size() <= 60)) &&
+        (!('draftSnapshot' in data) || (data.draftSnapshot is map && data.draftSnapshot.keys().size() <= 80)) &&
         data.createdAt is timestamp;
     }
 

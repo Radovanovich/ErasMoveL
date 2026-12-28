@@ -10,7 +10,22 @@ interface TranslateRequestBody {
 
 const VALID_LOCALES = new Set<string>(Object.keys(LOCALE_BCP47));
 
+const MAX_MEMORY_CACHE_SIZE = 2000;
+const MAX_STRING_LENGTH = 500;
+
 const MEMORY_CACHE = new Map<string, string>();
+
+function setMemoryCache(key: string, value: string) {
+  if (MEMORY_CACHE.has(key)) {
+    MEMORY_CACHE.delete(key);
+  } else if (MEMORY_CACHE.size >= MAX_MEMORY_CACHE_SIZE) {
+    const oldestKey = MEMORY_CACHE.keys().next().value;
+    if (oldestKey !== undefined) {
+      MEMORY_CACHE.delete(oldestKey);
+    }
+  }
+  MEMORY_CACHE.set(key, value);
+}
 
 /**
  * Gemini API kotası bulunmadığında sık kullanılan Erasmus+ form ve yan sayfa başlıkları
@@ -224,8 +239,14 @@ const STATIC_GLOSSARY: Record<string, Partial<Record<UiLocale, string>>> = {
 };
 
 export async function POST(req: NextRequest) {
+  let body: TranslateRequestBody;
   try {
-    const body = (await req.json()) as TranslateRequestBody;
+    body = (await req.json()) as TranslateRequestBody;
+  } catch {
+    return NextResponse.json({ error: "INVALID_JSON" }, { status: 400 });
+  }
+
+  try {
     const targetLocale = body?.targetLocale;
     if (!targetLocale || !VALID_LOCALES.has(targetLocale)) {
       return NextResponse.json({ error: "INVALID_LOCALE" }, { status: 400 });
@@ -233,7 +254,10 @@ export async function POST(req: NextRequest) {
 
     const inputTexts = Array.isArray(body.texts)
       ? body.texts
-          .filter((t): t is string => typeof t === "string")
+          .filter(
+            (t): t is string =>
+              typeof t === "string" && t.length <= MAX_STRING_LENGTH
+          )
           .slice(0, 120)
       : [];
 
@@ -255,7 +279,7 @@ export async function POST(req: NextRequest) {
       }
       const glossaryHit = STATIC_GLOSSARY[raw.trim()]?.[targetLocale];
       if (glossaryHit) {
-        MEMORY_CACHE.set(key, glossaryHit);
+        setMemoryCache(key, glossaryHit);
         result[raw] = glossaryHit;
         continue;
       }
@@ -264,6 +288,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    let partial = false;
     const apiKey = process.env.GEMINI_API_KEY;
     if (pending.length > 0 && apiKey) {
       try {
@@ -306,27 +331,26 @@ ${JSON.stringify(pending)}`,
             const tr = parsed.items?.[idx];
             if (typeof tr === "string" && tr.trim()) {
               const clean = tr.trim();
-              MEMORY_CACHE.set(`${targetLocale}::${orig}`, clean);
+              setMemoryCache(`${targetLocale}::${orig}`, clean);
               result[orig] = clean;
+            } else {
+              partial = true;
             }
           });
+        } else {
+          partial = true;
         }
       } catch {
-        // Fallback below keeps static glossary or original text gracefully
+        partial = true;
       }
+    } else if (pending.length > 0) {
+      partial = true;
     }
 
-    for (const orig of pending) {
-      if (!result[orig]) {
-        const enFallback = STATIC_GLOSSARY[orig.trim()]?.EN;
-        if (enFallback) {
-          result[orig] = enFallback;
-        }
-      }
-    }
-
-    return NextResponse.json({ translations: result });
+    return NextResponse.json(
+      partial ? { translations: result, partial: true } : { translations: result }
+    );
   } catch {
-    return NextResponse.json({ translations: {} }, { status: 200 });
+    return NextResponse.json({ translations: {}, partial: true }, { status: 200 });
   }
 }

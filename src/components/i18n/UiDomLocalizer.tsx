@@ -15,11 +15,11 @@ const UNIQUELY_TURKISH_CHAR_RE = /[ğĞıİşŞ]/;
 
 // Başka Avrupa dillerine ait karakterler varsa bu metin Türkçe kaynak değildir
 const NON_TURKISH_SCRIPT_OR_DIACRITIC_RE =
-  /[äÄßéèêëàâîïôûùñáíóúýčďěňřšťžůłńśźżąćęőűåæøα-ωΑ-Ωа-яА-Я]/;
+  /[äÄßéèêëàâÂîÎïôûùñáíóúýčďěňřšťžůłńśźżąćęőűåæøăĂșȘțȚċĊġĠħĦżŻα-ωΑ-ΩΆ-Ώά-ώа-яА-ЯђЂјЈљЉњЊћЋџЏѓЃѕЅќЌ]/;
 
 // Sık kullanılan Türkçe arayüz kelimeleri (ö/ü/ç veya ASCII içerenler dahil)
 const TURKISH_UI_WORD_RE =
-  /\b(Proje|Projeler|Projelerim|Ortak|Ortaklar|Ortaklık|Başvuru|Bütçe|Takvim|Adım|Ekle|Kapat|Kaydet|Düzenle|Örnek|Örnekler|Harita|Kurum|Görev|Sürüm|Yorum|Hedef|Ülke|Hareketlilik|Duyuru|Taslak|Taslaklar|Kapsayıcılık|Yaygınlaştırma|Sürdürülebilirlik|Önceki|Sonraki|Bölüm|Özet|Çıkış|Üye|Çözüm|Öncelik|Dönüşüm|Ölçekli|Tümü|Ücretsiz|Bölge|Yöntem|Görüntüle|Oluştur|Gönder|Güncelle|Dönem|Süre|Süreci|Çevrimiçi|Yönetim|Güvenlik|Kültür|Eğitim|Gençlik|Seçenek|Seç|İptal|Devam|Tamam|Hata|Uyarı|Bilgi|Tarih|Saat|Gün|Ay|Yıl|Dil|Hesap|Profil|Ayarlar|Yardım|Destek|Konu|Fikir|Liste|Okul|Öğrenci|Öğretmen|Koordinatör|Üret|İncele|Kontrol|Belgeler|Ekler|Rapor|İndir|Kopyala|Sil|Yeni|Aktif|Hazır|Bekliyor|İletişim|Soru|Cevap|Mesleki|Okul|Yaş|Tema|Temayı|Katılımcı|Katılımcılar|Yapay|Zeka|Geliştirme|Alanı|Arkadaşlarım|Gruplarım|Canlı|Haber|Rehber|Çağrı)\b/i;
+  /(?:^|[^\p{L}\p{N}_])(Proje|Projeler|Projelerim|Ortak|Ortaklar|Ortaklık|Başvuru|Bütçe|Takvim|Adım|Ekle|Kapat|Kaydet|Düzenle|Örnek|Örnekler|Harita|Kurum|Görev|Sürüm|Yorum|Hedef|Ülke|Hareketlilik|Duyuru|Taslak|Taslaklar|Kapsayıcılık|Yaygınlaştırma|Sürdürülebilirlik|Önceki|Sonraki|Bölüm|Özet|Çıkış|Üye|Çözüm|Öncelik|Dönüşüm|Ölçekli|Tümü|Ücretsiz|Bölge|Yöntem|Görüntüle|Oluştur|Gönder|Güncelle|Dönem|Süre|Süreci|Çevrimiçi|Yönetim|Güvenlik|Kültür|Eğitim|Gençlik|Seçenek|Seç|İptal|Devam|Tamam|Hata|Uyarı|Bilgi|Tarih|Saat|Gün|Ay|Yıl|Dil|Hesap|Profil|Ayarlar|Yardım|Destek|Konu|Fikir|Liste|Okul|Öğrenci|Öğretmen|Koordinatör|Üret|İncele|Kontrol|Belgeler|Ekler|Rapor|İndir|Kopyala|Sil|Yeni|Aktif|Hazır|Bekliyor|İletişim|Soru|Cevap|Mesleki|Yaş|Tema|Temayı|Katılımcı|Katılımcılar|Yapay|Zeka|Geliştirme|Alanı|Arkadaşlarım|Gruplarım|Canlı|Haber|Rehber|Çağrı)(?=$|[^\p{L}\p{N}_])/iu;
 
 interface TrackedTextNode {
   orig: string;
@@ -29,6 +29,7 @@ interface TrackedTextNode {
 function isSkippableElement(el: Element | null): boolean {
   if (!el) return true;
   if (el.closest('[translate="no"]')) return true;
+  if (el.closest('[contenteditable="true"]')) return true;
   const tag = el.tagName;
   return (
     tag === "SCRIPT" ||
@@ -91,6 +92,8 @@ export function UiDomLocalizer() {
 
     let cancelled = false;
     const abortController = new AbortController();
+    let observer: MutationObserver | null = null;
+    let rafId: number | null = null;
 
     // React'in kendi UiStrings sözlüğünden ürettiği metinler asla DOM localizer tarafından ezilmez
     const currentLocaleUiValues = new Set(
@@ -145,6 +148,7 @@ export function UiDomLocalizer() {
             });
           });
       } finally {
+        if (observer) observer.takeRecords();
         isApplyingRef.current = false;
       }
     };
@@ -159,6 +163,64 @@ export function UiDomLocalizer() {
 
     let flushTimer: ReturnType<typeof setTimeout> | null = null;
     const pendingStrings = new Set<string>();
+
+    const scheduleFlush = () => {
+      if (cancelled || pendingStrings.size === 0 || flushTimer) return;
+      flushTimer = setTimeout(async () => {
+        flushTimer = null;
+        if (cancelled || pendingStrings.size === 0) return;
+        const batch = Array.from(pendingStrings).slice(0, 80);
+        batch.forEach((s) => {
+          pendingStrings.delete(s);
+          inFlightRef.current.add(`${locale}::${s}`);
+        });
+
+        let shouldRescan = false;
+        try {
+          const res = await fetch("/api/i18n/translate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ targetLocale: locale, texts: batch }),
+            signal: abortController.signal,
+          });
+          if (cancelled) return;
+          if (res.ok) {
+            const data = (await res.json()) as {
+              translations?: Record<string, string>;
+            };
+            if (!cancelled && data.translations) {
+              const validEntries = Object.entries(data.translations).filter(
+                ([orig, tr]) =>
+                  typeof tr === "string" &&
+                  tr.trim().length > 0 &&
+                  tr.trim() !== orig.trim()
+              );
+              if (validEntries.length > 0) {
+                const updated = {
+                  ...getCache(locale),
+                  ...Object.fromEntries(validEntries),
+                };
+                cacheRef.current[locale] = updated;
+                writeLocaleCache(locale, updated);
+                shouldRescan = true;
+              }
+            }
+          }
+        } catch {
+          // Ağ hatası veya iptal — kilitler finally bloğunda temizlenir
+        } finally {
+          batch.forEach((s) => inFlightRef.current.delete(`${locale}::${s}`));
+          if (!cancelled) {
+            if (shouldRescan) {
+              scanAndApply();
+            }
+            if (pendingStrings.size > 0) {
+              scheduleFlush();
+            }
+          }
+        }
+      }, 120);
+    };
 
     const scanAndApply = () => {
       if (cancelled || isApplyingRef.current) return;
@@ -230,6 +292,7 @@ export function UiDomLocalizer() {
           )
           .forEach((el) => {
             if (el.closest('[translate="no"]')) return;
+            if (el.closest('[contenteditable="true"]')) return;
             (["placeholder", "aria-label", "title"] as const).forEach((attr) => {
               const curr = el.getAttribute(attr);
               if (!curr) return;
@@ -280,71 +343,45 @@ export function UiDomLocalizer() {
             });
           });
       } finally {
+        if (observer) observer.takeRecords();
         isApplyingRef.current = false;
       }
 
       if (!cancelled && pendingStrings.size > 0 && !flushTimer) {
-        flushTimer = setTimeout(async () => {
-          flushTimer = null;
-          if (cancelled) return;
-          const batch = Array.from(pendingStrings).slice(0, 80);
-          pendingStrings.clear();
-          batch.forEach((s) => inFlightRef.current.add(`${locale}::${s}`));
-
-          try {
-            const res = await fetch("/api/i18n/translate", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ targetLocale: locale, texts: batch }),
-              signal: abortController.signal,
-            });
-            if (cancelled) return;
-            if (res.ok) {
-              const data = (await res.json()) as {
-                translations?: Record<string, string>;
-              };
-              if (!cancelled && data.translations) {
-                const validEntries = Object.entries(data.translations).filter(
-                  ([orig, tr]) =>
-                    typeof tr === "string" &&
-                    tr.trim().length > 0 &&
-                    tr.trim() !== orig.trim()
-                );
-                if (validEntries.length > 0) {
-                  const updated = {
-                    ...getCache(locale),
-                    ...Object.fromEntries(validEntries),
-                  };
-                  cacheRef.current[locale] = updated;
-                  writeLocaleCache(locale, updated);
-                  scanAndApply();
-                }
-              }
-            }
-          } catch {
-            // İstek iptal edildiyse veya ağ hatası olduysa tekrar denenebilmesi için temizle
-            batch.forEach((s) => inFlightRef.current.delete(`${locale}::${s}`));
-          }
-        }, 120);
+        scheduleFlush();
       }
+    };
+
+    const scheduleScan = () => {
+      if (cancelled || rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        if (!cancelled && !isApplyingRef.current) {
+          scanAndApply();
+        }
+      });
     };
 
     scanAndApply();
 
-    const observer = new MutationObserver(() => {
+    observer = new MutationObserver(() => {
       if (!cancelled && !isApplyingRef.current) {
-        scanAndApply();
+        scheduleScan();
       }
     });
     observer.observe(document.body, {
       childList: true,
       subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["placeholder", "aria-label", "title"],
     });
 
     return () => {
       cancelled = true;
       abortController.abort();
-      observer.disconnect();
+      if (observer) observer.disconnect();
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       if (flushTimer) clearTimeout(flushTimer);
     };
   }, [locale]);

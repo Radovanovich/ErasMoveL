@@ -90,6 +90,9 @@ export function AiProposalBuilder({
   const sectionExampleRefs = useRef<
     Partial<Record<FormSectionKey, HTMLButtonElement | null>>
   >({});
+  const batchRequestSeqRef = useRef(0);
+  const sectionRequestSeqRef = useRef<Partial<Record<FormSectionKey, number>>>({});
+  const prevActionYearRef = useRef(`${draft.actionCode}:${draft.callYear}`);
 
   const [ideaPrompt, setIdeaPrompt] = useState(
     draft.title ? `${draft.title} — ${draft.priorityTheme}` : ""
@@ -98,8 +101,9 @@ export function AiProposalBuilder({
     initialFocusSection ? [initialFocusSection] : ALL_FORM_SECTION_KEYS
   );
   const [loading, setLoading] = useState(false);
-  const [regeneratingKey, setRegeneratingKey] =
-    useState<FormSectionKey | null>(null);
+  const [regeneratingKeys, setRegeneratingKeys] = useState<
+    Partial<Record<FormSectionKey, boolean>>
+  >({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [clarificationQuestions, setClarificationQuestions] = useState<
@@ -129,6 +133,25 @@ export function AiProposalBuilder({
   }, [initialFocusSection]);
 
   useEffect(() => {
+    const key = `${draft.actionCode}:${draft.callYear}`;
+    if (prevActionYearRef.current === key) return;
+    prevActionYearRef.current = key;
+    batchRequestSeqRef.current += 1;
+    sectionRequestSeqRef.current = {};
+    setProposals({});
+    setClarificationQuestions([]);
+    setAcceptedKeys({});
+    setConfirmOverwriteKey(null);
+    setRegeneratingKeys({});
+    setLoading(false);
+    setErrorMsg(null);
+    setSourceVersion(null);
+    setDisclaimerTr(null);
+    setModeLabel(null);
+    setAssumptions([]);
+  }, [draft.actionCode, draft.callYear]);
+
+  useEffect(() => {
     const hasPending = Object.keys(proposals).some(
       (k) => !acceptedKeys[k as FormSectionKey]
     );
@@ -155,8 +178,15 @@ export function AiProposalBuilder({
       (selectedSections.length > 0 ? selectedSections : ALL_FORM_SECTION_KEYS);
 
     const isSingle = Boolean(opts?.targetSectionsOverride?.length === 1);
-    if (isSingle && opts?.targetSectionsOverride) {
-      setRegeneratingKey(opts.targetSectionsOverride[0]);
+    const singleKey =
+      isSingle && opts?.targetSectionsOverride
+        ? opts.targetSectionsOverride[0]
+        : null;
+    const reqId = ++batchRequestSeqRef.current;
+
+    if (singleKey) {
+      sectionRequestSeqRef.current[singleKey] = reqId;
+      setRegeneratingKeys((prev) => ({ ...prev, [singleKey]: true }));
     } else {
       setLoading(true);
     }
@@ -176,6 +206,13 @@ export function AiProposalBuilder({
         }),
       });
       const data = await res.json();
+
+      if (singleKey) {
+        if (sectionRequestSeqRef.current[singleKey] !== reqId) return;
+      } else if (batchRequestSeqRef.current !== reqId) {
+        return;
+      }
+
       if (!res.ok) {
         setErrorMsg(
           data.messageTr || "Yapay zekâ önerileri şu anda üretilemedi."
@@ -199,21 +236,30 @@ export function AiProposalBuilder({
       );
       setAssumptions(payload.assumptions || []);
       setProposals((prev) =>
-        isSingle
+        singleKey
           ? { ...prev, ...payload.proposals }
           : payload.proposals
       );
-      if (isSingle && opts?.targetSectionsOverride) {
-        const key = opts.targetSectionsOverride[0];
-        setAcceptedKeys((prev) => ({ ...prev, [key]: false }));
+      if (singleKey) {
+        setAcceptedKeys((prev) => ({ ...prev, [singleKey]: false }));
       } else {
         setAcceptedKeys({});
       }
     } catch {
+      if (singleKey) {
+        if (sectionRequestSeqRef.current[singleKey] !== reqId) return;
+      } else if (batchRequestSeqRef.current !== reqId) {
+        return;
+      }
       setErrorMsg("Öneri servisine bağlanılamadı.");
     } finally {
-      setLoading(false);
-      setRegeneratingKey(null);
+      if (singleKey) {
+        if (sectionRequestSeqRef.current[singleKey] === reqId) {
+          setRegeneratingKeys((prev) => ({ ...prev, [singleKey]: false }));
+        }
+      } else if (batchRequestSeqRef.current === reqId) {
+        setLoading(false);
+      }
     }
   };
 
@@ -509,7 +555,7 @@ export function AiProposalBuilder({
           {proposalList.map((prop) => {
             const accepted = Boolean(acceptedKeys[prop.sectionKey]);
             const stepMeta = stepSpecs.find((s) => s.key === prop.sectionKey);
-            const isRegen = regeneratingKey === prop.sectionKey;
+            const isRegen = Boolean(regeneratingKeys[prop.sectionKey]);
 
             return (
               <article

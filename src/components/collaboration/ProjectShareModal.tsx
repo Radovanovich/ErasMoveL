@@ -61,6 +61,25 @@ export function ProjectShareModal({
   const [inviteRole, setInviteRole] = useState<"viewer" | "commenter" | "editor">("editor");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  // draft.id değiştiğinde önceki oda durumunu sıfırla
+  useEffect(() => {
+    setSession(existingShare);
+    setProject(null);
+    setToast(null);
+    setError(null);
+    setCopiedId(null);
+  }, [draft.id, existingShare]);
+
+  // Escape tuşu ile modalı kapat
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
@@ -70,7 +89,7 @@ export function ProjectShareModal({
       setError(null);
       try {
         const storageKey = `erasmovel_share_${draft.id}`;
-        let active = existingShare || session;
+        let active = existingShare;
         if (!active && typeof window !== "undefined") {
           const saved = window.localStorage.getItem(storageKey);
           if (saved) {
@@ -84,7 +103,7 @@ export function ProjectShareModal({
 
         if (active) {
           const res = await fetch(
-            `/api/collab/projects/${active.shareId}?token=${encodeURIComponent(active.ownerToken)}`
+            `/api/collab/projects/${encodeURIComponent(active.shareId)}?token=${encodeURIComponent(active.ownerToken)}`
           );
           if (res.ok) {
             const data = await res.json();
@@ -94,6 +113,17 @@ export function ProjectShareModal({
               setLoading(false);
             }
             return;
+          }
+          // Yalnızca 404 durumunda yeni paylaşım odası oluştur; geçici hatalarda hata göster
+          if (res.status !== 404) {
+            let message = "Mevcut paylaşım odasına erişilemedi. Lütfen tekrar deneyin.";
+            try {
+              const errData = await res.json();
+              if (errData?.messageTr) message = errData.messageTr;
+            } catch {
+              // ignore non-JSON error body
+            }
+            throw new Error(message);
           }
         }
 
@@ -142,14 +172,14 @@ export function ProjectShareModal({
 
   if (!open) return null;
 
-  const copyText = async (text: string, id: string) => {
+  const copyText = async (text: string, id: string, customToast?: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(id);
-      setToast("Bağlantı panoya kopyalandı.");
+      setToast(customToast || "Bağlantı panoya kopyalandı.");
       setTimeout(() => setCopiedId(null), 1800);
     } catch {
-      setToast("Bağlantı kopyalanamadı.");
+      setError("Bağlantı kopyalanamadı.");
     }
   };
 
@@ -164,28 +194,32 @@ export function ProjectShareModal({
     if (!session || !inviteEmail.trim()) return;
     setError(null);
     setToast(null);
-    const res = await fetch(`/api/collab/projects/${session.shareId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        token: session.ownerToken,
-        action: "add_collaborator",
-        collaborator: {
-          name: inviteName.trim() || inviteEmail.trim().split("@")[0],
-          email: inviteEmail.trim(),
-          role: inviteRole,
-        },
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.messageTr || "Kişi eklenemedi.");
-      return;
+    try {
+      const res = await fetch(`/api/collab/projects/${encodeURIComponent(session.shareId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: session.ownerToken,
+          action: "add_collaborator",
+          collaborator: {
+            name: inviteName.trim() || inviteEmail.trim().split("@")[0],
+            email: inviteEmail.trim(),
+            role: inviteRole,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.messageTr || "Kişi eklenemedi.");
+        return;
+      }
+      setProject(data.project as PublicSharedProjectView);
+      setInviteName("");
+      setInviteEmail("");
+      setToast(`Kişi "${ROLE_LABELS[inviteRole]}" olarak projeye dahil edildi.`);
+    } catch {
+      setError("Kişi eklenirken bağlantı hatası oluştu.");
     }
-    setProject(data.project as PublicSharedProjectView);
-    setInviteName("");
-    setInviteEmail("");
-    setToast(`Kişi "${ROLE_LABELS[inviteRole]}" olarak projeye dahil edildi.`);
   };
 
   const handleRoleChange = async (
@@ -193,56 +227,80 @@ export function ProjectShareModal({
     role: "viewer" | "commenter" | "editor"
   ) => {
     if (!session) return;
-    const res = await fetch(`/api/collab/projects/${session.shareId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        token: session.ownerToken,
-        action: "update_role",
-        collaboratorId,
-        role,
-      }),
-    });
-    const data = await res.json();
-    if (res.ok) {
+    setError(null);
+    setToast(null);
+    try {
+      const res = await fetch(`/api/collab/projects/${encodeURIComponent(session.shareId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: session.ownerToken,
+          action: "update_role",
+          collaboratorId,
+          role,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.messageTr || "Üye yetkisi güncellenemedi.");
+        return;
+      }
       setProject(data.project as PublicSharedProjectView);
       setToast("Üye yetkisi güncellendi.");
+    } catch {
+      setError("Üye yetkisi güncellenirken bağlantı hatası oluştu.");
     }
   };
 
   const handleRemove = async (collaboratorId: string) => {
     if (!session) return;
-    const res = await fetch(`/api/collab/projects/${session.shareId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        token: session.ownerToken,
-        action: "remove_collaborator",
-        collaboratorId,
-      }),
-    });
-    const data = await res.json();
-    if (res.ok) {
+    setError(null);
+    setToast(null);
+    try {
+      const res = await fetch(`/api/collab/projects/${encodeURIComponent(session.shareId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: session.ownerToken,
+          action: "remove_collaborator",
+          collaboratorId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.messageTr || "Üye projeden çıkarılamadı.");
+        return;
+      }
       setProject(data.project as PublicSharedProjectView);
       setToast("Üye projeden çıkarıldı.");
+    } catch {
+      setError("Üye çıkarılırken bağlantı hatası oluştu.");
     }
   };
 
   const handleLinkAccess = async (linkAccess: LinkAccessMode) => {
     if (!session) return;
-    const res = await fetch(`/api/collab/projects/${session.shareId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        token: session.ownerToken,
-        action: "update_link_access",
-        linkAccess,
-      }),
-    });
-    const data = await res.json();
-    if (res.ok) {
+    setError(null);
+    setToast(null);
+    try {
+      const res = await fetch(`/api/collab/projects/${encodeURIComponent(session.shareId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: session.ownerToken,
+          action: "update_link_access",
+          linkAccess,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.messageTr || "Genel bağlantı erişimi güncellenemedi.");
+        return;
+      }
       setProject(data.project as PublicSharedProjectView);
       setToast("Genel bağlantı erişimi güncellendi.");
+    } catch {
+      setError("Genel bağlantı erişimi güncellenirken bağlantı hatası oluştu.");
     }
   };
 
@@ -252,6 +310,9 @@ export function ProjectShareModal({
       role="dialog"
       aria-modal="true"
       aria-label="Projeye Dahil Et ve Uzaktan Paylaşım"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="w-full max-w-[600px] bg-light-surface-container-lowest border border-light-outline-variant rounded-sm shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
         <header className="px-5 py-3.5 bg-light-surface-container-low border-b border-light-outline-variant flex items-center justify-between gap-3">
@@ -456,7 +517,15 @@ export function ProjectShareModal({
           <button
             type="button"
             disabled={!session}
-            onClick={() => copyText(buildUrl(), "general")}
+            onClick={() =>
+              copyText(
+                buildUrl(),
+                "general",
+                project?.linkAccess === "restricted"
+                  ? "Uyarı: Bağlantı kopyalandı ancak Genel Erişim 'Kısıtlı' olduğu için yalnızca davet edilen kişiler kişisel bağlantılarıyla açabilir."
+                  : undefined
+              )
+            }
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-primary text-light-primary bg-white hover:bg-light-primary/5 font-label text-label-sm disabled:opacity-50"
           >
             {copiedId === "general" ? (

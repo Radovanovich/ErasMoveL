@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import {
@@ -54,12 +54,16 @@ export default function SharedProjectRemotePage() {
   const [project, setProject] = useState<PublicSharedProjectView | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pollWarning, setPollWarning] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [commenting, setCommenting] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
   const [actorName, setActorName] = useState("");
   const [dirty, setDirty] = useState(false);
+  const dirtyRef = useRef(false);
+  const projectRef = useRef<PublicSharedProjectView | null>(null);
   const [title, setTitle] = useState("");
   const [titleEn, setTitleEn] = useState("");
   const [summary, setSummary] = useState("");
@@ -72,9 +76,18 @@ export default function SharedProjectRemotePage() {
   const [commentSection, setCommentSection] = useState("Proje Özeti");
   const [commentBody, setCommentBody] = useState("");
 
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+
+  useEffect(() => {
+    projectRef.current = project;
+  }, [project]);
+
   const applyServerProject = useCallback((p: PublicSharedProjectView, forceFields = false) => {
     setProject(p);
-    if (forceFields || !dirty) {
+    projectRef.current = p;
+    if (forceFields || !dirtyRef.current) {
       setTitle(p.draft.title || "");
       setTitleEn(p.draft.titleEn || "");
       setSummary(p.draft.summary || "");
@@ -84,7 +97,7 @@ export default function SharedProjectRemotePage() {
       setDisseminationPlan(p.draft.disseminationPlan || "");
       setBudgetJustification(p.draft.budgetJustification || "");
     }
-  }, [dirty]);
+  }, []);
 
   const fetchLatest = useCallback(
     async (forceFields = false) => {
@@ -95,16 +108,41 @@ export default function SharedProjectRemotePage() {
           }`,
           { cache: "no-store" }
         );
-        const data = await res.json();
+        let data: { project?: PublicSharedProjectView; messageTr?: string } = {};
+        try {
+          data = await res.json();
+        } catch {
+          // ignore non-JSON body
+        }
         if (!res.ok) {
-          setErrorMsg(data.messageTr || "Bu projeye erişilemiyor.");
-          setProject(null);
+          if (res.status === 403 || res.status === 404) {
+            setPollWarning(null);
+            setErrorMsg(data.messageTr || "Bu projeye erişilemiyor.");
+            setProject(null);
+            projectRef.current = null;
+          } else if (projectRef.current) {
+            setPollWarning(
+              data.messageTr ||
+                "Canlı senkronizasyon geçici olarak aksadı. Mevcut veriler korunuyor."
+            );
+          } else {
+            setErrorMsg(data.messageTr || "Bu projeye erişilemiyor.");
+          }
           return;
         }
         setErrorMsg(null);
-        applyServerProject(data.project as PublicSharedProjectView, forceFields);
+        setPollWarning(null);
+        if (data.project) {
+          applyServerProject(data.project, forceFields);
+        }
       } catch {
-        setErrorMsg("Sunucuya bağlanılamadı.");
+        if (projectRef.current) {
+          setPollWarning(
+            "Sunucuya geçici olarak bağlanılamadı. Yeniden deneniyor…"
+          );
+        } else {
+          setErrorMsg("Sunucuya bağlanılamadı.");
+        }
       } finally {
         setLoading(false);
       }
@@ -112,19 +150,38 @@ export default function SharedProjectRemotePage() {
     [shareId, token, applyServerProject]
   );
 
+  const fetchLatestRef = useRef(fetchLatest);
+  useEffect(() => {
+    fetchLatestRef.current = fetchLatest;
+  }, [fetchLatest]);
+
   useEffect(() => {
     fetchLatest(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shareId, token]);
 
   // Canlı senkronizasyon (Google Docs / Canva benzeri 4 saniyede bir kontrol)
+  const hasProject = Boolean(project);
   useEffect(() => {
-    if (!project) return;
+    if (!hasProject) return;
     const timer = setInterval(() => {
-      fetchLatest(false);
+      fetchLatestRef.current(false);
     }, 4000);
     return () => clearInterval(timer);
-  }, [project, fetchLatest]);
+  }, [hasProject, shareId, token]);
+
+  const handleRefresh = () => {
+    if (dirtyRef.current) {
+      const confirmed = window.confirm(
+        "Kaydedilmemiş değişiklikleriniz var. Yenilemek bu değişiklikleri silecek. Devam edilsin mi?"
+      );
+      if (!confirmed) return;
+    }
+    dirtyRef.current = false;
+    setDirty(false);
+    setStatusMsg(null);
+    fetchLatest(true);
+  };
 
   const handleSave = async () => {
     if (!project || !project.canEdit || saving) return;
@@ -137,6 +194,7 @@ export default function SharedProjectRemotePage() {
         body: JSON.stringify({
           token,
           action: "update_draft",
+          baseVersion: project.version,
           actorName: actorName.trim() || undefined,
           draftPatch: {
             title,
@@ -155,6 +213,7 @@ export default function SharedProjectRemotePage() {
         setStatusMsg(data.messageTr || "Kaydedilemedi.");
         return;
       }
+      dirtyRef.current = false;
       setDirty(false);
       applyServerProject(data.project as PublicSharedProjectView, true);
       setStatusMsg(`Değişiklikler kaydedildi (Sürüm v${data.project.version}) ✓`);
@@ -167,25 +226,32 @@ export default function SharedProjectRemotePage() {
 
   const handleComment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!project || !project.canComment || !commentBody.trim()) return;
-    const res = await fetch(`/api/collab/projects/${encodeURIComponent(shareId)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        token,
-        action: "add_comment",
-        actorName: actorName.trim() || undefined,
-        sectionKey: commentSection,
-        commentBody,
-      }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      setCommentBody("");
-      applyServerProject(data.project as PublicSharedProjectView, false);
-      setStatusMsg("Yorumunuz eklendi.");
-    } else {
-      setStatusMsg(data.messageTr || "Yorum eklenemedi.");
+    if (!project || !project.canComment || !commentBody.trim() || commenting) return;
+    setCommenting(true);
+    try {
+      const res = await fetch(`/api/collab/projects/${encodeURIComponent(shareId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token,
+          action: "add_comment",
+          actorName: actorName.trim() || undefined,
+          sectionKey: commentSection,
+          commentBody,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setCommentBody("");
+        applyServerProject(data.project as PublicSharedProjectView, false);
+        setStatusMsg("Yorumunuz eklendi.");
+      } else {
+        setStatusMsg(data.messageTr || "Yorum eklenemedi.");
+      }
+    } catch {
+      setStatusMsg("Yorum eklenirken bağlantı hatası oluştu.");
+    } finally {
+      setCommenting(false);
     }
   };
 
@@ -213,7 +279,7 @@ export default function SharedProjectRemotePage() {
               </span>
               <button
                 type="button"
-                onClick={() => fetchLatest(true)}
+                onClick={handleRefresh}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm border border-light-outline-variant bg-white hover:bg-light-surface-container text-[12px]"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
@@ -265,6 +331,12 @@ export default function SharedProjectRemotePage() {
                 className="px-2.5 py-1 rounded-sm border border-light-outline-variant bg-white text-[12px] w-52"
               />
             </div>
+
+            {pollWarning && (
+              <div className="p-2.5 rounded-sm border border-amber-300 bg-amber-50 text-amber-950 text-[12.5px]">
+                {pollWarning}
+              </div>
+            )}
 
             {statusMsg && (
               <div className="p-2.5 rounded-sm border border-emerald-300 bg-emerald-50 text-emerald-950 text-[12.5px]">
@@ -319,6 +391,7 @@ export default function SharedProjectRemotePage() {
                       value={field.val}
                       onChange={(e) => {
                         if (!project.canEdit) return;
+                        dirtyRef.current = true;
                         setDirty(true);
                         field.set(e.target.value);
                       }}
@@ -383,10 +456,11 @@ export default function SharedProjectRemotePage() {
                       />
                       <button
                         type="submit"
-                        className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-sm bg-light-secondary text-light-on-secondary font-label text-label-sm"
+                        disabled={commenting}
+                        className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-sm bg-light-secondary text-light-on-secondary font-label text-label-sm disabled:opacity-50"
                       >
                         <MessageSquarePlus className="w-4 h-4" />
-                        <span>Yorum Ekle</span>
+                        <span>{commenting ? "Ekleniyor…" : "Yorum Ekle"}</span>
                       </button>
                     </form>
                   ) : (

@@ -42,10 +42,14 @@ export function CountryLanguageBar({
         !containerRef.current.contains(e.target as Node)
       ) {
         setOpen(false);
+        setFilterText("");
       }
     };
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        setOpen(false);
+        setFilterText("");
+      }
     };
     document.addEventListener("mousedown", handleOutside);
     document.addEventListener("keydown", handleKey);
@@ -84,7 +88,12 @@ export function CountryLanguageBar({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={t.languagesTitle}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() =>
+          setOpen((v) => {
+            if (v) setFilterText("");
+            return !v;
+          })
+        }
         className={
           variant === "login"
             ? "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-light-surface-container-lowest/95 backdrop-blur-md border-2 border-light-primary-container text-light-on-surface font-mono text-mono-sm shadow-md hover:border-light-primary transition-colors"

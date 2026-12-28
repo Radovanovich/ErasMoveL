@@ -481,7 +481,7 @@ export interface UiStrings {
 const TR_STRINGS: UiStrings = {
   back: "Geri Dön",
   searchPlaceholder: "Ara: proje, ortak...",
-  languagesTitle: "Erasmus+ Ülkeleri",
+  languagesTitle: "Erasmus+ Dilleri",
   languagesCount: "33 Ülke",
   navStudio: "Proje Stüdyosu",
   navMap: "Avrupa Haritası",
@@ -616,7 +616,7 @@ const TR_STRINGS: UiStrings = {
 const EN_STRINGS: UiStrings = {
   back: "Back",
   searchPlaceholder: "Search: project, partner...",
-  languagesTitle: "Erasmus+ Countries",
+  languagesTitle: "Erasmus+ Languages",
   languagesCount: "33 Countries",
   navStudio: "Project Studio",
   navMap: "Europe Map",

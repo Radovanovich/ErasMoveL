@@ -143,9 +143,11 @@ function containsAnchor(text: string, anchor: string): boolean {
 
 function ensureSentence(base: string, addition: string, maxLen: number): string {
   const cleanBase = String(base || "").trim();
-  if (!cleanBase) return smartCap(addition, maxLen);
-  if (cleanBase.length + addition.length + 1 <= maxLen) {
-    return `${cleanBase} ${addition}`;
+  const cleanAddition = String(addition || "").trim();
+  if (!cleanAddition) return smartCap(cleanBase, maxLen);
+  if (!cleanBase) return smartCap(cleanAddition, maxLen);
+  if (cleanBase.length + cleanAddition.length + 1 <= maxLen) {
+    return `${cleanBase} ${cleanAddition}`;
   }
   return smartCap(cleanBase, maxLen);
 }
@@ -602,6 +604,8 @@ export function runTenExpertSequentialPipeline(
     });
   }
 
+  let finalErrCount = 0;
+
   // --- Uzman 10: Final Approval Commission Rapporteur ---
   {
     const persona = TEN_EXPERT_COUNCIL[9];
@@ -626,21 +630,22 @@ export function runTenExpertSequentialPipeline(
     d = normalizeProjectDraft(d, d);
     const checks = runConsistencyChecks(d);
     const errCount = checks.filter((c) => c.severity === "error").length;
+    finalErrCount = errCount;
     if (errCount > 0) {
       before -= errCount * 5;
-      fixes.push(`${errCount} tutarlılık uyarısı işaretlendi (kullanıcı kontrolü önerilir)`);
+      fixes.push(`${errCount} tutarlılık hatası tespit edildi (kullanıcı düzeltmesi gerekli)`);
     }
     steps.push({
       stepNumber: persona.stepNumber,
       sectionKey: persona.sectionKey,
       expertRoleTitle: persona.roleTitleTr,
       specialtyTr: persona.specialtyTr,
-      scoreBefore: before,
-      scoreAfter: errCount === 0 ? 96 : Math.max(82, 96 - errCount * 4),
+      scoreBefore: Math.max(40, before),
+      scoreAfter: errCount === 0 ? 96 : Math.max(40, 96 - errCount * 10),
       critiqueTr:
         errCount === 0
           ? "Tüm 10 aşama arası tutarlılık, canlı karakter sınırları ve 7+5 yasal kontrol eksiksiz geçti."
-          : `${errCount} teknik kontrol maddesi kullanıcı doğrulaması için not edildi.`,
+          : `${errCount} teknik kontrol hatası kullanıcı doğrulaması ve düzeltmesi için işaretlendi.`,
       improvementAppliedTr:
         fixes.length > 0
           ? fixes.join("; ") + "."
@@ -655,6 +660,7 @@ export function runTenExpertSequentialPipeline(
   const finalScore = Math.round(
     steps.reduce((s, x) => s + x.scoreAfter, 0) / steps.length
   );
+  const approved = finalErrCount === 0 && finalScore >= 60;
 
   return {
     refinedDraft: d,
@@ -665,10 +671,14 @@ export function runTenExpertSequentialPipeline(
       averageScoreBefore,
       finalScore,
       passThreshold: 60,
-      approved: finalScore >= 60,
-      finalApprovalNoteTr: `${
-        ideaSource === "user_idea" ? "Girdiğiniz proje fikri" : "Yapay zekânın önerdiği proje fikri"
-      } 10 uzman tarafından 1→10 sırasıyla değerlendirilip geliştirildi (Ortalama: ${averageScoreBefore}/100 → ${finalScore}/100) ve nihai komisyon onayıyla oluşturuldu.`,
+      approved,
+      finalApprovalNoteTr: approved
+        ? `${
+            ideaSource === "user_idea" ? "Girdiğiniz proje fikri" : "Yapay zekânın önerdiği proje fikri"
+          } 10 uzman tarafından 1→10 sırasıyla değerlendirilip geliştirildi (Ortalama: ${averageScoreBefore}/100 → ${finalScore}/100) ve nihai komisyon onayıyla oluşturuldu.`
+        : `${
+            ideaSource === "user_idea" ? "Girdiğiniz proje fikri" : "Yapay zekânın önerdiği proje fikri"
+          } 10 uzman tarafından 1→10 sırasıyla değerlendirildi (Ortalama: ${averageScoreBefore}/100 → ${finalScore}/100), ancak ${finalErrCount} tutarlılık hatası nedeniyle gönderim öncesi kullanıcı düzeltmesi gereklidir.`,
       generatedAt: new Date().toISOString(),
     },
   };

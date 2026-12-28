@@ -4,25 +4,52 @@ import {
   createSharedProjectRecord,
   LinkAccessMode,
   listSharedProjects,
+  timingSafeEqualStr,
   toPublicProjectView,
 } from "@/lib/collaboration/shared-projects";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-  const ownerEmail = searchParams.get("ownerEmail") || undefined;
-  const rows = listSharedProjects(ownerEmail).map((p) => ({
-    shareId: p.shareId,
-    title: p.draft.title,
-    actionCode: p.draft.actionCode,
-    ownerName: p.ownerName,
-    linkAccess: p.linkAccess,
-    collaboratorCount: p.collaborators.length,
-    version: p.version,
-    updatedAt: p.updatedAt,
-  }));
-  return NextResponse.json({ projects: rows });
+  try {
+    const ownerEmailHeader = (req.headers.get("x-collab-owner-email") || "").trim().toLowerCase();
+    const ownerTokenHeader = (req.headers.get("x-collab-owner-token") || "").trim();
+
+    if (!ownerEmailHeader || !ownerEmailHeader.includes("@")) {
+      return NextResponse.json(
+        {
+          error: "UNAUTHORIZED",
+          messageTr: "Paylaşılan projeleri listelemek için geçerli bir sahip doğrulaması gereklidir.",
+        },
+        { status: 401 }
+      );
+    }
+
+    const rows = listSharedProjects(ownerEmailHeader).map((p) => {
+      const tokenMatches =
+        Boolean(ownerTokenHeader) && timingSafeEqualStr(ownerTokenHeader, p.ownerToken);
+      return {
+        ...(tokenMatches ? { shareId: p.shareId } : {}),
+        title: p.draft.title,
+        actionCode: p.draft.actionCode,
+        ownerName: p.ownerName,
+        linkAccess: p.linkAccess,
+        collaboratorCount: p.collaborators.length,
+        version: p.version,
+        updatedAt: p.updatedAt,
+      };
+    });
+    return NextResponse.json({ projects: rows });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error: "LIST_FAILED",
+        messageTr: "Projeler okunamadı.",
+        detail: err instanceof Error ? err.message : String(err),
+      },
+      { status: 500 }
+    );
+  }
 }
 
 export async function POST(req: NextRequest) {

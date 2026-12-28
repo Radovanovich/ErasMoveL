@@ -112,7 +112,15 @@ export default function MessagesPage() {
 
                 <div className="flex-1 py-4 flex flex-col gap-3 max-h-[360px] overflow-y-auto pr-1">
                   {activeThread.messages.map((msg) => {
-                    const isMe = msg.sender === profile.coordinatorName;
+                    const senderNormalized = (msg.sender || "").trim();
+                    const coordinatorNormalized = (
+                      profile?.coordinatorName || ""
+                    ).trim();
+                    const isMe =
+                      Boolean(senderNormalized) &&
+                      (senderNormalized === "Siz" ||
+                        (Boolean(coordinatorNormalized) &&
+                          senderNormalized === coordinatorNormalized));
                     return (
                       <div
                         key={msg.id}

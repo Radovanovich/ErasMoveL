@@ -37,6 +37,7 @@ import {
   getDistrictsForCountryCity,
   healLocationCoordinates,
   LocalSearchSuggestion,
+  normalizePlaceKey,
   resolveRealCoordinates,
   searchLocalLocations,
   TR_PROVINCES_SORTED,
@@ -64,6 +65,10 @@ function FullMapPageContent() {
   } = useErasMoveL();
 
   const mapSectionRef = useRef<HTMLDivElement | null>(null);
+  const pickRequestRef = useRef<{
+    seq: number;
+    controller: AbortController | null;
+  }>({ seq: 0, controller: null });
 
   // Sürümlü ülke uygunluk bağlamı (Eylem türü + Çağrı yılı)
   const [selectedAction, setSelectedAction] = useState<ActionCode>("KA122-SCH");
@@ -111,8 +116,15 @@ function FullMapPageContent() {
         city: profile.city,
         district: profile.district,
         institutionName: profile.institutionName,
+        explicitCoordinates: profile.coordinates,
       }),
-    [profile.countryIso2, profile.city, profile.district, profile.institutionName]
+    [
+      profile.countryIso2,
+      profile.city,
+      profile.district,
+      profile.institutionName,
+      profile.coordinates,
+    ]
   );
 
   const [annInstitutionName, setAnnInstitutionName] = useState(
@@ -239,6 +251,11 @@ function FullMapPageContent() {
   };
 
   const handleMapPickCoordinates = async (coords: [number, number]) => {
+    pickRequestRef.current.controller?.abort();
+    const seq = ++pickRequestRef.current.seq;
+    const ctrl = new AbortController();
+    pickRequestRef.current.controller = ctrl;
+
     setAnnCoordinates(coords);
     setHasCustomPinCoords(true);
     setPickLocationMode(false);
@@ -257,8 +274,10 @@ function FullMapPageContent() {
       const res = await fetch(
         `/api/geocode?lat=${encodeURIComponent(
           coords[1]
-        )}&lon=${encodeURIComponent(coords[0])}`
+        )}&lon=${encodeURIComponent(coords[0])}`,
+        { signal: ctrl.signal }
       );
+      if (pickRequestRef.current.seq !== seq) return;
       if (res.ok) {
         const data = (await res.json()) as {
           location?: {
@@ -268,6 +287,7 @@ function FullMapPageContent() {
             displayName: string;
           };
         };
+        if (pickRequestRef.current.seq !== seq) return;
         if (data.location) {
           setAnnCountryIso2(data.location.countryIso2);
           setAnnCity(data.location.city);
@@ -714,7 +734,7 @@ function FullMapPageContent() {
                       }}
                       className="px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm"
                     >
-                      {ERASMUS_COUNTRIES.slice(0, 33).map((c) => (
+                      {ERASMUS_COUNTRIES.map((c) => (
                         <option key={c.iso2} value={c.iso2}>
                           {c.nameTr} ({c.iso2})
                         </option>
@@ -730,7 +750,8 @@ function FullMapPageContent() {
                         value={
                           TR_PROVINCES_SORTED.find(
                             (p) =>
-                              p.name.toLowerCase() === annCity.trim().toLowerCase()
+                              normalizePlaceKey(p.name) ===
+                              normalizePlaceKey(annCity)
                           )?.name || annCity
                         }
                         onChange={(e) => {
@@ -742,7 +763,8 @@ function FullMapPageContent() {
                       >
                         {!TR_PROVINCES_SORTED.some(
                           (p) =>
-                            p.name.toLowerCase() === annCity.trim().toLowerCase()
+                            normalizePlaceKey(p.name) ===
+                            normalizePlaceKey(annCity)
                         ) &&
                           annCity && <option value={annCity}>{annCity}</option>}
                         {TR_PROVINCES_SORTED.map((prov) => (
@@ -786,13 +808,13 @@ function FullMapPageContent() {
                           value={
                             availableDistricts.some(
                               (d) =>
-                                d.name.toLowerCase() ===
-                                annDistrict.trim().toLowerCase()
+                                normalizePlaceKey(d.name) ===
+                                normalizePlaceKey(annDistrict)
                             )
                               ? availableDistricts.find(
                                   (d) =>
-                                    d.name.toLowerCase() ===
-                                    annDistrict.trim().toLowerCase()
+                                    normalizePlaceKey(d.name) ===
+                                    normalizePlaceKey(annDistrict)
                                 )!.name
                               : annDistrict
                               ? "__custom__"
@@ -815,8 +837,8 @@ function FullMapPageContent() {
                           {annDistrict &&
                             !availableDistricts.some(
                               (d) =>
-                                d.name.toLowerCase() ===
-                                annDistrict.trim().toLowerCase()
+                                normalizePlaceKey(d.name) ===
+                                normalizePlaceKey(annDistrict)
                             ) && (
                               <option value="__custom__">
                                 Özel: {annDistrict}

@@ -49,6 +49,7 @@ type WorkspaceTab =
 export default function CoDevelopmentPage() {
   const {
     locale,
+    profile,
     draft,
     lastSavedAt,
     updateDraft,
@@ -1007,6 +1008,8 @@ export default function CoDevelopmentPage() {
         open={shareModalOpen}
         onClose={() => setShareModalOpen(false)}
         draft={draft}
+        ownerName={profile.coordinatorName || profile.institutionName}
+        ownerEmail={profile.coordinatorEmail}
       />
     </AppShell>
   );

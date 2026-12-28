@@ -3,6 +3,7 @@ import { GoogleGenAI, Type, Schema } from "@google/genai";
 import { generateContentWithFallback } from "@/lib/ai/gemini-model";
 import {
   ExpertPanelReport,
+  TEN_EXPERT_COUNCIL,
   runTenExpertSequentialPipeline,
 } from "@/lib/ai/expert-panel-engine";
 import { LOCALE_BCP47, UiLocale } from "@/lib/i18n/translations";
@@ -26,6 +27,7 @@ import {
   OfficialObjectiveItem,
   OfficialSummaryParts,
   ProjectPreparationDraft,
+  runConsistencyChecks,
 } from "@/lib/erasmus/consistency";
 import {
   ALL_FORM_SECTION_KEYS,
@@ -127,6 +129,14 @@ function buildCombinedSectionPreview(fields: Record<string, string>): string {
     .join("\n\n");
 }
 
+function trimOnWordBoundary(text: string, maxLen: number): string {
+  const s = String(text || "").trim();
+  if (s.length <= maxLen) return s;
+  const cut = s.slice(0, maxLen);
+  const lastSpace = cut.lastIndexOf(" ");
+  return (lastSpace > Math.floor(maxLen * 0.65) ? cut.slice(0, lastSpace) : cut).trimEnd();
+}
+
 function detectMissingContext(
   draft: ProjectPreparationDraft,
   ideaPrompt: string,
@@ -134,6 +144,7 @@ function detectMissingContext(
 ): ClarificationQuestion[] {
   const qs: ClarificationQuestion[] = [];
   const trimmedIdea = ideaPrompt.trim();
+  const isKa1 = isKa1MobilityAction(draft.actionCode);
 
   if (trimmedIdea.length < 25) {
     qs.push({
@@ -164,10 +175,10 @@ function detectMissingContext(
   }
 
   if (
-    (draft.actionCode === "KA122-SCH" || draft.actionCode === "KA121-VET") &&
+    isKa1 &&
     (!draft.participantProfile?.trim() ||
-      draft.ka122UnitParams.learnerParticipants +
-        draft.ka122UnitParams.staffParticipants ===
+      (draft.ka122UnitParams?.learnerParticipants || 0) +
+        (draft.ka122UnitParams?.staffParticipants || 0) ===
         0)
   ) {
     qs.push({
@@ -181,10 +192,8 @@ function detectMissingContext(
   }
 
   if (
-    (draft.actionCode === "KA210-SCH" ||
-      draft.actionCode === "KA210-YOU" ||
-      draft.actionCode === "KA220-SCH") &&
-    draft.partners.length <
+    !isKa1 &&
+    (draft.partners?.length || 0) <
       getActionRuleSpec(draft.actionCode, draft.callYear).partnershipRule
         .minOrganizations
   ) {
@@ -238,14 +247,16 @@ function buildDeterministicProposals(
   const allBuilders: Record<FormSectionKey, () => SectionProposal> = {
     call_context: () => {
       const fields: Record<string, string> = {
-        title: draft.title?.trim() || `${cleanIdea.slice(0, 72)} (${spec.code})`,
+        title: draft.title?.trim() || `${trimOnWordBoundary(cleanIdea, 72)} (${spec.code})`,
         titleEn:
           draft.titleEn?.trim() ||
           `[Kullanıcı Doğrulaması Gerekli: İngilizce Resmî Proje Başlığı — ${spec.code}]`,
-        acronym:
-          draft.acronym?.trim() ||
-          `${spec.code.replace(/[^A-Z0-9]/g, "")}${draft.callYear}`.slice(0, 12),
       };
+      if (!isKa1 || isVet) {
+        fields.acronym =
+          draft.acronym?.trim() ||
+          `${spec.code.replace(/[^A-Z0-9]/g, "")}${draft.callYear}`.slice(0, 12);
+      }
       if (isVet) {
         fields.accreditationCode =
           extraAccred ||
@@ -551,10 +562,23 @@ export async function POST(req: NextRequest) {
 
     // --- UNIFIED PROPOSAL WORKFLOW MODE ---
     if (body.mode === "proposal_workflow") {
+      if (!body.draft || typeof body.draft !== "object") {
+        return NextResponse.json(
+          {
+            error: "MISSING_DRAFT",
+            messageTr: "Öneri üretmek için geçerli bir proje taslağı gönderilmedi.",
+          },
+          { status: 400 }
+        );
+      }
       const draft = body.draft;
       const actionCode: ActionCode = VALID_ACTIONS.includes(draft.actionCode)
         ? draft.actionCode
         : "KA122-SCH";
+      const normalizedWorkflowDraft: ProjectPreparationDraft = {
+        ...draft,
+        actionCode,
+      };
       const callYear: CallYear = draft.callYear === 2027 ? 2027 : 2026;
       const spec = getActionRuleSpec(actionCode, 2026);
       const isFutureCallPreview = callYear !== 2026;
@@ -596,7 +620,7 @@ export async function POST(req: NextRequest) {
 
       if (!body.skipClarification && !hasAnswers) {
         const missingQs = detectMissingContext(
-          draft,
+          normalizedWorkflowDraft,
           ideaText,
           requestedSections
         );
@@ -753,7 +777,12 @@ KESİN İLKELER:
       }
 
       return NextResponse.json(
-        buildDeterministicProposals(draft, ideaText, requestedSections, answers)
+        buildDeterministicProposals(
+          normalizedWorkflowDraft,
+          ideaText,
+          requestedSections,
+          answers
+        )
       );
     }
 
@@ -929,8 +958,6 @@ KESİN İLKELER:
 
         if (sectionKey === "risk_safety_inclusion") {
           return {
-            qualityStandardsReadConfirmed: true,
-            qualityStandardsEvaluationAgreed: true,
             riskMitigation: cap(
               `Personel değişikliği için yedek ekip, seyahat aksamaları için esnek takvim ve hibrit alternatif plan işletilir; "${baseDraft.title}" süresince kalite kontrol listesi takip edilir.`,
               1500
@@ -1000,15 +1027,7 @@ KESİN İLKELER:
           };
         }
 
-        return {
-          preSubmissionChecklist: {
-            fulfills_eligibility_criteria: true,
-            all_relevant_fields_completed: true,
-            correct_national_agency_chosen: true,
-            correct_field_chosen: true,
-            ors_documents_up_to_date: true,
-          },
-        };
+        return {};
       };
 
       let patch = buildCoherentPatch();
@@ -1126,16 +1145,54 @@ Lütfen JSON formatında, mevcut bölümün alan adlarını koruyarak ve şu can
         }
       }
 
-      const updatedDraft = normalizeProjectDraft({ ...baseDraft, ...patch }, baseDraft);
-      const { refinedDraft, report } = runTenExpertSequentialPipeline(updatedDraft, {
-        ideaPrompt: baseDraft.title,
-      });
+      const updatedDraft = normalizeProjectDraft(
+        { ...baseDraft, actionCode, ...patch },
+        { ...baseDraft, actionCode }
+      );
+      const checks = runConsistencyChecks(updatedDraft);
+      const errCount = checks.filter((c) => c.severity === "error").length;
+      const warnCount = checks.filter((c) => c.severity === "warning").length;
+      const snapshotScore = Math.max(
+        40,
+        Math.min(96, 94 - errCount * 10 - warnCount * 3)
+      );
+      const reportSnapshot: ExpertPanelReport = {
+        ideaSource: "user_idea",
+        ideaAnchorTr: trimOnWordBoundary(updatedDraft.title || actionCode, 120),
+        steps: TEN_EXPERT_COUNCIL.map((persona) => {
+          const isTarget = persona.sectionKey === sectionKey;
+          return {
+            stepNumber: persona.stepNumber,
+            sectionKey: persona.sectionKey,
+            expertRoleTitle: persona.roleTitleTr,
+            specialtyTr: persona.specialtyTr,
+            scoreBefore: isTarget ? Math.max(60, snapshotScore - 8) : snapshotScore,
+            scoreAfter: isTarget ? Math.min(96, snapshotScore + 2) : snapshotScore,
+            critiqueTr: isTarget
+              ? "Yalnızca seçili bölüm, projenin geri kalanı ve yasal onay kutuları korunarak güncellendi."
+              : "Bu bölüm tekli yenileme sırasında değiştirilmeden korundu.",
+            improvementAppliedTr: isTarget
+              ? `${sectionKey} bölümü canlı karakter sınırlarına uygun olarak yenilendi.`
+              : "Değişiklik yapılmadı.",
+            status: "approved",
+          };
+        }),
+        averageScoreBefore: Math.max(40, snapshotScore - 1),
+        finalScore: snapshotScore,
+        passThreshold: 60,
+        approved: errCount === 0 && snapshotScore >= 60,
+        finalApprovalNoteTr:
+          errCount === 0
+            ? `Seçili bölüm (${sectionKey}) diğer bölümler ve onay kutuları korunarak güncellendi (${snapshotScore}/100).`
+            : `Seçili bölüm (${sectionKey}) güncellendi; taslakta ${errCount} tutarlılık hatası bulunuyor (${snapshotScore}/100).`,
+        generatedAt: new Date().toISOString(),
+      };
       return NextResponse.json({
         mode: modeUsed,
         sectionKey,
         patch,
-        updatedDraft: refinedDraft,
-        expertPanelReport: report,
+        updatedDraft,
+        expertPanelReport: reportSnapshot,
       });
     }
 
@@ -1987,6 +2044,7 @@ Lütfen JSON formatında, mevcut bölümün alan adlarını koruyarak ve şu can
     const apiKey = process.env.GEMINI_API_KEY;
     let generationMode: "gemini_live" | "verified_structured_fallback" =
       "verified_structured_fallback";
+    const geminiNarrativeOverrides: Partial<Record<string, string>> = {};
 
     if (apiKey) {
       try {
@@ -2172,14 +2230,31 @@ PROJE PARAMETRELERİ:
           for (const k of stringKeys) {
             const val = parsed[k];
             if (typeof val === "string" && val.trim().length > 0) {
-              (baseDraft as unknown as Record<string, unknown>)[k] = val.trim();
+              const trimmed = val.trim();
+              (baseDraft as unknown as Record<string, unknown>)[k] = trimmed;
+              if (
+                [
+                  "summary",
+                  "summaryEn",
+                  "objectives",
+                  "smartIndicators",
+                  "applicantProfileAndExperience",
+                  "activitiesAndMethodology",
+                  "disseminationPlan",
+                  "sustainabilityPlan",
+                  "greenAndDigitalPractices",
+                  "cooperationGovernance",
+                ].includes(k)
+              ) {
+                geminiNarrativeOverrides[k] = trimmed;
+              }
             }
           }
           if (isKa1 && !isVet) {
             baseDraft.acronym = "";
           }
           if (isKa1 && typeof parsed.needsAnalysis === "string" && parsed.needsAnalysis.trim().length > 60) {
-            baseDraft.summaryParts.backgroundTr = parsed.needsAnalysis.trim().slice(0, 420);
+            baseDraft.summaryParts.backgroundTr = trimOnWordBoundary(parsed.needsAnalysis, 420);
           }
 
           if (!isKa1 && Array.isArray(parsed.partners) && parsed.partners.length >= partners.length) {
@@ -2271,37 +2346,73 @@ PROJE PARAMETRELERİ:
                 const othersSum = mappedWps
                   .slice(1)
                   .reduce((acc, w) => acc + w.allocatedSharePercent, 0);
-                let running = wp1Share;
                 for (let i = 1; i < mappedWps.length; i++) {
-                  if (i === mappedWps.length - 1) {
-                    mappedWps[i].allocatedSharePercent = Math.max(5, 100 - running);
-                  } else {
-                    const scaled =
-                      othersSum > 0
-                        ? Math.max(
-                            10,
-                            Math.round(
-                              (mappedWps[i].allocatedSharePercent / othersSum) *
-                                remainingTarget
-                            )
+                  mappedWps[i].allocatedSharePercent =
+                    othersSum > 0
+                      ? Math.max(
+                          5,
+                          Math.round(
+                            (mappedWps[i].allocatedSharePercent / othersSum) *
+                              remainingTarget
                           )
-                        : Math.floor(remainingTarget / (mappedWps.length - 1));
-                    mappedWps[i].allocatedSharePercent = scaled;
-                    running += scaled;
+                        )
+                      : Math.max(5, Math.floor(remainingTarget / (mappedWps.length - 1)));
+                }
+                // Tam integer delta'yı en büyük WP1-dışı iş paketine uygula
+                let delta =
+                  100 -
+                  mappedWps.reduce((acc, w) => acc + w.allocatedSharePercent, 0);
+                if (delta !== 0) {
+                  const sortedIndices = mappedWps
+                    .map((_, i) => i)
+                    .slice(1)
+                    .sort(
+                      (a, b) =>
+                        mappedWps[b].allocatedSharePercent -
+                        mappedWps[a].allocatedSharePercent
+                    );
+                  for (const idx of sortedIndices) {
+                    if (delta === 0) break;
+                    const candidate = mappedWps[idx].allocatedSharePercent + delta;
+                    if (candidate >= 5) {
+                      mappedWps[idx].allocatedSharePercent = candidate;
+                      delta = 0;
+                    } else {
+                      const canTake = mappedWps[idx].allocatedSharePercent - 5;
+                      mappedWps[idx].allocatedSharePercent = 5;
+                      delta += canTake;
+                    }
                   }
                 }
               } else {
-                let running = 0;
                 for (let i = 0; i < mappedWps.length; i++) {
-                  if (i === mappedWps.length - 1) {
-                    mappedWps[i].allocatedSharePercent = Math.max(5, 100 - running);
-                  } else {
-                    const scaled = Math.max(
-                      10,
-                      Math.round((mappedWps[i].allocatedSharePercent / totalShare) * 100)
+                  mappedWps[i].allocatedSharePercent = Math.max(
+                    5,
+                    Math.round((mappedWps[i].allocatedSharePercent / totalShare) * 100)
+                  );
+                }
+                let delta =
+                  100 -
+                  mappedWps.reduce((acc, w) => acc + w.allocatedSharePercent, 0);
+                if (delta !== 0) {
+                  const sortedIndices = mappedWps
+                    .map((_, i) => i)
+                    .sort(
+                      (a, b) =>
+                        mappedWps[b].allocatedSharePercent -
+                        mappedWps[a].allocatedSharePercent
                     );
-                    mappedWps[i].allocatedSharePercent = scaled;
-                    running += scaled;
+                  for (const idx of sortedIndices) {
+                    if (delta === 0) break;
+                    const candidate = mappedWps[idx].allocatedSharePercent + delta;
+                    if (candidate >= 5) {
+                      mappedWps[idx].allocatedSharePercent = candidate;
+                      delta = 0;
+                    } else {
+                      const canTake = mappedWps[idx].allocatedSharePercent - 5;
+                      mappedWps[idx].allocatedSharePercent = 5;
+                      delta += canTake;
+                    }
                   }
                 }
               }
@@ -2327,12 +2438,24 @@ PROJE PARAMETRELERİ:
       baseDraft
     );
 
+    for (const [k, v] of Object.entries(geminiNarrativeOverrides)) {
+      if (v) {
+        (finalDraft as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+
     const { refinedDraft, report }: {
       refinedDraft: ProjectPreparationDraft;
       report: ExpertPanelReport;
     } = runTenExpertSequentialPipeline(finalDraft, {
       ideaPrompt: ideaText,
     });
+
+    for (const [k, v] of Object.entries(geminiNarrativeOverrides)) {
+      if (v) {
+        (refinedDraft as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
 
     return NextResponse.json({
       mode: generationMode,

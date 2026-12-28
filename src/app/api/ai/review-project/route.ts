@@ -1,11 +1,95 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { generateContentWithFallback } from "@/lib/ai/gemini-model";
-import { getActionRuleSpec } from "@/lib/erasmus/rules";
+import {
+  ActionCode,
+  CallYear,
+  getActionRuleSpec,
+} from "@/lib/erasmus/rules";
 import {
   ProjectPreparationDraft,
+  createEmptyDraftDefaults,
+  normalizeProjectDraft,
   runConsistencyChecks,
 } from "@/lib/erasmus/consistency";
+
+const VALID_ACTIONS: ActionCode[] = [
+  "KA122-SCH",
+  "KA122-ADU",
+  "KA121-VET",
+  "KA210-SCH",
+  "KA210-ADU",
+  "KA210-YOU",
+  "KA220-SCH",
+];
+
+function stripMarkdownFences(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+}
+
+function buildSafeFallbackDraft(raw: Partial<ProjectPreparationDraft>): ProjectPreparationDraft {
+  const actionCode: ActionCode =
+    raw.actionCode && VALID_ACTIONS.includes(raw.actionCode)
+      ? raw.actionCode
+      : "KA122-SCH";
+  const callYear: CallYear = raw.callYear === 2027 ? 2027 : 2026;
+  const coreBase = {
+    id: typeof raw.id === "string" ? raw.id : "review-draft",
+    title: typeof raw.title === "string" ? raw.title : "",
+    actionCode,
+    callYear,
+    priorityTheme: typeof raw.priorityTheme === "string" ? raw.priorityTheme : "",
+    targetAgeGroup: typeof raw.targetAgeGroup === "string" ? raw.targetAgeGroup : "",
+    durationMonths:
+      Number.isFinite(Number(raw.durationMonths)) && Number(raw.durationMonths) > 0
+        ? Math.round(Number(raw.durationMonths))
+        : 12,
+    summary: typeof raw.summary === "string" ? raw.summary : "",
+    needsAnalysis: typeof raw.needsAnalysis === "string" ? raw.needsAnalysis : "",
+    objectives: typeof raw.objectives === "string" ? raw.objectives : "",
+    activitiesAndMethodology:
+      typeof raw.activitiesAndMethodology === "string" ? raw.activitiesAndMethodology : "",
+    disseminationPlan:
+      typeof raw.disseminationPlan === "string" ? raw.disseminationPlan : "",
+    sustainabilityPlan:
+      typeof raw.sustainabilityPlan === "string" ? raw.sustainabilityPlan : "",
+    riskMitigation: typeof raw.riskMitigation === "string" ? raw.riskMitigation : "",
+    budgetJustification:
+      typeof raw.budgetJustification === "string" ? raw.budgetJustification : "",
+    selectedLumpSumEur: Number.isFinite(Number(raw.selectedLumpSumEur))
+      ? Number(raw.selectedLumpSumEur)
+      : 60000,
+    ka122UnitParams: {
+      travelDistanceBandId: "500-1999",
+      isGreenTravel: true,
+      learnerParticipants: 0,
+      staffParticipants: 0,
+      jobShadowingSameMentorConcurrent: 2,
+      avgDurationDays: 5,
+      estimatedDailySupportEur: 0,
+      linguisticSupportCount: 0,
+      preparatoryVisitParticipants: 0,
+      inclusionParticipants: 0,
+    },
+    partners: [],
+    workPackages: [],
+    updatedAt: new Date().toISOString(),
+  };
+
+  const fallbackBase: ProjectPreparationDraft = {
+    ...coreBase,
+    ...createEmptyDraftDefaults(raw),
+  };
+
+  return normalizeProjectDraft(
+    { ...raw, actionCode, callYear, durationMonths: fallbackBase.durationMonths },
+    fallbackBase
+  );
+}
 
 export interface CriterionReviewItem {
   criterionTr: string;
@@ -135,14 +219,14 @@ function buildDeterministicReview(
 export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as { draft?: ProjectPreparationDraft };
-    if (!body.draft) {
+    if (!body?.draft || typeof body.draft !== "object") {
       return NextResponse.json(
         { error: "MISSING_DRAFT", messageTr: "İncelenecek proje taslağı bulunamadı." },
         { status: 400 }
       );
     }
 
-    const draft = body.draft;
+    const draft = buildSafeFallbackDraft(body.draft);
     const spec = getActionRuleSpec(draft.actionCode, draft.callYear);
     const checks = runConsistencyChecks(draft);
 
@@ -151,9 +235,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(buildDeterministicReview(draft));
     }
 
-    const ai = new GoogleGenAI({ apiKey });
+    try {
+      const ai = new GoogleGenAI({ apiKey });
 
-    const prompt = `Sen deneyimli bir Erasmus+ Ulusal Ajans bağımsız dış uzman değerlendiricisisin.
+      const prompt = `Sen deneyimli bir Erasmus+ Ulusal Ajans bağımsız dış uzman değerlendiricisisin.
 Görevin: Aşağıdaki Erasmus+ proje taslağını, geçmişte KABUL EDİLEN ve REDDEDİLEN Erasmus+ projelerindeki değerlendirme kalıplarıyla karşılaştırarak titiz, objektif ve uygulanabilir bir inceleme raporu üretmek.
 
 RESMÎ ÇAĞRI BAĞLAMI:
@@ -177,11 +262,11 @@ PROJE TASLAĞI:
 - Hedefler: ${draft.objectives}
 - Metodoloji: ${draft.activitiesAndMethodology}
 - Ortaklar (${draft.partners.length}): ${draft.partners
-      .map((p) => `${p.orgName} (${p.countryIso2}, ${p.role})`)
-      .join(", ")}
+        .map((p) => `${p.orgName} (${p.countryIso2}, ${p.role})`)
+        .join(", ")}
 - İş Paketleri (${draft.workPackages.length}): ${draft.workPackages
-      .map((w) => `${w.code} ${w.title} (%${w.allocatedSharePercent}, Ay ${w.startMonth}-${w.endMonth}): ${w.indicators}`)
-      .join(" | ")}
+        .map((w) => `${w.code} ${w.title} (%${w.allocatedSharePercent}, Ay ${w.startMonth}-${w.endMonth}): ${w.indicators}`)
+        .join(" | ")}
 - Yaygınlaştırma: ${draft.disseminationPlan}
 - Sürdürülebilirlik: ${draft.sustainabilityPlan}
 - Risk Önlemleri: ${draft.riskMitigation}
@@ -213,53 +298,59 @@ JSON ŞEMASI:
   "priorityFixes": ["string (3-4 öncelikli aksiyon)"]
 }`;
 
-    const { response } = await generateContentWithFallback(
-      ai,
-      {
-        contents: prompt,
-        config: {
-          temperature: 0.35,
-          responseMimeType: "application/json",
+      const { response } = await generateContentWithFallback(
+        ai,
+        {
+          contents: prompt,
+          config: {
+            temperature: 0.35,
+            responseMimeType: "application/json",
+          },
         },
-      },
-      "standard"
-    );
+        "standard"
+      );
 
-    const rawText = response.text?.trim() || "";
-    const parsed = JSON.parse(rawText) as Partial<ProjectReviewResult>;
+      const rawText = stripMarkdownFences(response.text || "");
+      const parsed = JSON.parse(rawText) as Partial<ProjectReviewResult>;
+      const fallbackReview = buildDeterministicReview(draft);
+      const parsedPct = Number(parsed.estimatedAcceptancePct);
+      const safePct = Number.isFinite(parsedPct)
+        ? parsedPct
+        : fallbackReview.estimatedAcceptancePct;
 
-    const result: ProjectReviewResult = {
-      mode: "gemini_live",
-      estimatedAcceptancePct: Math.max(
-        5,
-        Math.min(95, Number(parsed.estimatedAcceptancePct ?? 68))
-      ),
-      verdictLabelTr: parsed.verdictLabelTr || "Değerlendirme Tamamlandı",
-      summaryTr: parsed.summaryTr || "",
-      criterionBreakdown: Array.isArray(parsed.criterionBreakdown)
-        ? parsed.criterionBreakdown
-        : buildDeterministicReview(draft).criterionBreakdown,
-      pros: Array.isArray(parsed.pros) ? parsed.pros : [],
-      cons: Array.isArray(parsed.cons) ? parsed.cons : [],
-      acceptedVsRejectedStrategy: Array.isArray(parsed.acceptedVsRejectedStrategy)
-        ? parsed.acceptedVsRejectedStrategy
-        : [],
-      priorityFixes: Array.isArray(parsed.priorityFixes)
-        ? parsed.priorityFixes
-        : [],
-      disclaimerTr:
-        "Bu inceleme Gemini yapay zekâ ve 2026 Erasmus+ değerlendirme ölçütleriyle üretilmiş bir hazırlık analizidir; resmî Ulusal Ajans kararı veya hibe garantisi değildir.",
-    };
+      const result: ProjectReviewResult = {
+        mode: "gemini_live",
+        estimatedAcceptancePct: Math.max(5, Math.min(95, Math.round(safePct))),
+        verdictLabelTr: parsed.verdictLabelTr || fallbackReview.verdictLabelTr,
+        summaryTr: parsed.summaryTr || fallbackReview.summaryTr,
+        criterionBreakdown: Array.isArray(parsed.criterionBreakdown)
+          ? parsed.criterionBreakdown
+          : fallbackReview.criterionBreakdown,
+        pros: Array.isArray(parsed.pros) ? parsed.pros : [],
+        cons: Array.isArray(parsed.cons) ? parsed.cons : [],
+        acceptedVsRejectedStrategy: Array.isArray(parsed.acceptedVsRejectedStrategy)
+          ? parsed.acceptedVsRejectedStrategy
+          : [],
+        priorityFixes: Array.isArray(parsed.priorityFixes)
+          ? parsed.priorityFixes
+          : [],
+        disclaimerTr:
+          "Bu inceleme Gemini yapay zekâ ve 2026 Erasmus+ değerlendirme ölçütleriyle üretilmiş bir hazırlık analizidir; resmî Ulusal Ajans kararı veya hibe garantisi değildir.",
+      };
 
-    return NextResponse.json(result);
+      return NextResponse.json(result);
+    } catch (aiErr) {
+      console.warn("[ErasMoveL AI Review] Gemini failed, returning deterministic fallback:", aiErr);
+      return NextResponse.json(buildDeterministicReview(draft));
+    }
   } catch (err) {
-    console.error("[ErasMoveL AI Review] Fallback triggered:", err);
+    console.error("[ErasMoveL AI Review] Invalid request:", err);
     return NextResponse.json(
       {
         error: "REVIEW_ERROR",
-        messageTr: "İnceleme sırasında geçici bir hata oluştu; lütfen tekrar deneyin.",
+        messageTr: "İnceleme isteği işlenemedi; lütfen geçerli bir proje taslağı gönderin.",
       },
-      { status: 500 }
+      { status: 400 }
     );
   }
 }

@@ -13,7 +13,9 @@ import {
   addDoc,
   arrayUnion,
   collection,
+  deleteDoc,
   doc,
+  getDoc,
   limit,
   onSnapshot,
   orderBy,
@@ -316,6 +318,8 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
 
   const channelRef = useRef<BroadcastChannel | null>(null);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const removedColleagueIdsRef = useRef<Set<string>>(new Set());
+  const activeProjectOwnerUidRef = useRef<string | null>(null);
 
   // 1. Yerel kalıcılık + BroadcastChannel (aynı cihazda çoklu sekme gerçek zamanlı ortak düzenleme)
   useEffect(() => {
@@ -488,19 +492,41 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
 
         // Kullanıcı profilini Firestore users/{uid} belgesine işle
         try {
-          await setDoc(
-            doc(fb.db, "users", user.uid),
-            {
-              uid: user.uid,
-              displayName: user.displayName || "Koordinatör",
-              email: user.email || "",
-              photoURL: user.photoURL || "",
-              updatedAt: serverTimestamp(),
-            },
-            { merge: true }
+          const userRef = doc(fb.db, "users", user.uid);
+          const userSnap = await getDoc(userRef);
+          if (!userSnap.exists()) {
+            await setDoc(
+              userRef,
+              {
+                uid: user.uid,
+                displayName: user.displayName || "Koordinatör",
+                email: user.email || "",
+                photoURL: user.photoURL || "",
+                institutionName: INITIAL_USER_PROFILE.institutionName,
+                countryIso2: INITIAL_USER_PROFILE.countryIso2,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              },
+              { merge: true }
+            );
+          } else {
+            await setDoc(
+              userRef,
+              {
+                uid: user.uid,
+                displayName: user.displayName || "Koordinatör",
+                email: user.email || "",
+                photoURL: user.photoURL || "",
+                updatedAt: serverTimestamp(),
+              },
+              { merge: true }
+            );
+          }
+        } catch (err) {
+          console.warn(
+            "[ErasMoveL] Failed to upsert user profile in Firestore:",
+            err
           );
-        } catch {
-          // Firestore kuralları henüz deploy edilmemişse uygulamayı kırma
         }
       } else {
         setAuthUser(null);
@@ -595,12 +621,18 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
 
     // 3b. Gerçek Zamanlı Ortak Proje Odası (projects/{activeRoomCode})
     let unsubProject: (() => void) | null = null;
+    activeProjectOwnerUidRef.current = null;
     if (authUser?.isFirebaseAuth && activeRoomCode) {
       unsubProject = onSnapshot(
         doc(fb.db, "projects", activeRoomCode),
         (docSnap) => {
-          if (!docSnap.exists()) return;
+          if (!docSnap.exists()) {
+            activeProjectOwnerUidRef.current = null;
+            return;
+          }
           const data = docSnap.data();
+          activeProjectOwnerUidRef.current =
+            typeof data.ownerUid === "string" ? data.ownerUid : null;
           if (data.draft && data.updatedByUid !== authUser.uid) {
             setDraft(
               normalizeProjectDraft(
@@ -616,7 +648,12 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
             setActiveEditors(list);
           }
         },
-        () => {}
+        (err) => {
+          console.warn(
+            "[ErasMoveL] Failed to subscribe to project room:",
+            err
+          );
+        }
       );
     }
 
@@ -630,35 +667,52 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
       unsubFriends = onSnapshot(
         fQ,
         (snap) => {
-          if (snap.empty) return;
-          const mapped: ColleagueConnection[] = snap.docs.map((d) => {
-            const data = d.data();
-            const isRequester = data.requesterUid === authUser.uid;
-            return {
-              id: d.id,
-              name: isRequester
-                ? String(data.recipientName || "Koordinatör")
-                : String(data.requesterName || "Koordinatör"),
-              countryIso2: isRequester
-                ? String(data.recipientCountry || "EU")
-                : String(data.requesterCountry || "EU"),
-              institution: isRequester
-                ? String(data.recipientOrg || "Ortak Kurum")
-                : String(data.requesterOrg || "Ortak Kurum"),
-              city: "Avrupa",
-              roleTitle: "Erasmus+ İrtibat Kişisi",
-              availability: "online",
-              relationStatus:
-                data.status === "accepted"
-                  ? "connected"
-                  : isRequester
-                  ? "pending_outgoing"
-                  : "pending_incoming",
-            };
+          const mapped: ColleagueConnection[] = snap.docs
+            .filter((d) => d.data().status !== "declined")
+            .map((d) => {
+              const data = d.data();
+              const isRequester = data.requesterUid === authUser.uid;
+              return {
+                id: d.id,
+                name: isRequester
+                  ? String(data.recipientName || "Koordinatör")
+                  : String(data.requesterName || "Koordinatör"),
+                countryIso2: isRequester
+                  ? String(data.recipientCountry || "EU")
+                  : String(data.requesterCountry || "EU"),
+                institution: isRequester
+                  ? String(data.recipientOrg || "Ortak Kurum")
+                  : String(data.requesterOrg || "Ortak Kurum"),
+                city: "Avrupa",
+                roleTitle: "Erasmus+ İrtibat Kişisi",
+                availability: "online",
+                relationStatus:
+                  data.status === "accepted"
+                    ? "connected"
+                    : isRequester
+                    ? "pending_outgoing"
+                    : "pending_incoming",
+              };
+            });
+          setColleagues((prev) => {
+            const localInvites = prev.filter(
+              (c) =>
+                c.id.startsWith("c-") &&
+                !INITIAL_COLLEAGUES.some((ic) => ic.id === c.id) &&
+                !removedColleagueIdsRef.current.has(c.id)
+            );
+            const demoColleagues = INITIAL_COLLEAGUES.filter(
+              (ic) => !removedColleagueIdsRef.current.has(ic.id)
+            );
+            return [...mapped, ...localInvites, ...demoColleagues];
           });
-          setColleagues([...mapped, ...INITIAL_COLLEAGUES]);
         },
-        () => {}
+        (err) => {
+          console.warn(
+            "[ErasMoveL] Failed to subscribe to friendships:",
+            err
+          );
+        }
       );
     }
 
@@ -828,24 +882,83 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
 
       const fb = getFirebaseClient();
       if (fb && authUser?.isFirebaseAuth) {
-        void setDoc(
-          doc(fb.db, "projects", cleaned),
-          {
-            ownerUid: authUser.uid,
-            memberUids: arrayUnion(authUser.uid),
-            title: draft.title,
-            actionCode: draft.actionCode,
-            callYear: draft.callYear,
-            durationMonths: draft.durationMonths,
-            draft,
-            updatedByUid: authUser.uid,
-            updatedAt: serverTimestamp(),
-          },
-          { merge: true }
-        ).catch(() => {});
+        const projectRef = doc(fb.db, "projects", cleaned);
+        void (async () => {
+          try {
+            const snap = await getDoc(projectRef);
+            if (!snap.exists()) {
+              activeProjectOwnerUidRef.current = authUser.uid;
+              await setDoc(
+                projectRef,
+                {
+                  ownerUid: authUser.uid,
+                  memberUids: [authUser.uid],
+                  title: draft.title,
+                  actionCode: draft.actionCode,
+                  callYear: draft.callYear,
+                  durationMonths: draft.durationMonths,
+                  draft,
+                  updatedByUid: authUser.uid,
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp(),
+                },
+                { merge: true }
+              );
+            } else {
+              const data = snap.data();
+              const existingOwnerUid =
+                typeof data.ownerUid === "string" ? data.ownerUid : null;
+              activeProjectOwnerUidRef.current = existingOwnerUid;
+              const isOwner = existingOwnerUid === authUser.uid;
+              const isMember =
+                Array.isArray(data.memberUids) &&
+                data.memberUids.includes(authUser.uid);
+
+              if (isOwner) {
+                await updateDoc(projectRef, {
+                  memberUids: arrayUnion(authUser.uid),
+                  title: draft.title,
+                  actionCode: draft.actionCode,
+                  callYear: draft.callYear,
+                  durationMonths: draft.durationMonths,
+                  draft,
+                  updatedByUid: authUser.uid,
+                  updatedAt: serverTimestamp(),
+                });
+              } else if (isMember) {
+                await updateDoc(projectRef, {
+                  activeEditors: {
+                    ...(data.activeEditors &&
+                    typeof data.activeEditors === "object"
+                      ? data.activeEditors
+                      : {}),
+                    [authUser.uid]: {
+                      uid: authUser.uid,
+                      name: profile.coordinatorName,
+                      countryIso2: profile.countryIso2,
+                      section: "Proje Düzenleme",
+                      lastActiveIso: new Date().toISOString(),
+                    },
+                  },
+                  updatedByUid: authUser.uid,
+                  updatedAt: serverTimestamp(),
+                });
+              } else {
+                console.warn(
+                  `[ErasMoveL] Cannot join project room "${cleaned}" without being a member.`
+                );
+              }
+            }
+          } catch (err) {
+            console.warn(
+              "[ErasMoveL] Failed to join collaborative project room:",
+              err
+            );
+          }
+        })();
       }
     },
-    [authUser, draft]
+    [authUser, draft, profile.coordinatorName, profile.countryIso2]
   );
 
   const updateProfile = (patch: Partial<InstitutionProfile>) => {
@@ -1020,7 +1133,13 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         contactPerson: newItem.contactPerson,
         contactEmail: newItem.contactEmail,
         createdAt: serverTimestamp(),
-      }).catch(() => {});
+        updatedAt: serverTimestamp(),
+      }).catch((err) => {
+        console.warn(
+          "[ErasMoveL] Failed to publish announcement to Firestore:",
+          err
+        );
+      });
     }
 
     setNotifications((prev) => [
@@ -1105,30 +1224,57 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
       if (fb && authUser?.isFirebaseAuth && activeRoomCode) {
         if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
         syncTimerRef.current = setTimeout(() => {
-          void setDoc(
-            doc(fb.db, "projects", activeRoomCode),
-            {
-              ownerUid: authUser.uid,
-              memberUids: arrayUnion(authUser.uid),
+          const projectRef = doc(fb.db, "projects", activeRoomCode);
+          const editorEntry = {
+            uid: authUser.uid,
+            name: profile.coordinatorName,
+            countryIso2: profile.countryIso2,
+            section: "Proje Düzenleme",
+            lastActiveIso: new Date().toISOString(),
+          };
+          const knownOwnerUid = activeProjectOwnerUidRef.current;
+
+          if (knownOwnerUid && knownOwnerUid !== authUser.uid) {
+            void updateDoc(projectRef, {
               title: next.title,
               actionCode: next.actionCode,
               callYear: next.callYear,
               durationMonths: next.durationMonths,
               draft: next,
-              activeEditors: {
-                [authUser.uid]: {
-                  uid: authUser.uid,
-                  name: profile.coordinatorName,
-                  countryIso2: profile.countryIso2,
-                  section: "Proje Düzenleme",
-                  lastActiveIso: new Date().toISOString(),
-                },
-              },
+              [`activeEditors.${authUser.uid}`]: editorEntry,
               updatedByUid: authUser.uid,
               updatedAt: serverTimestamp(),
-            },
-            { merge: true }
-          ).catch(() => {});
+            }).catch((err) => {
+              console.warn(
+                "[ErasMoveL] Failed to update shared project draft:",
+                err
+              );
+            });
+          } else {
+            void setDoc(
+              projectRef,
+              {
+                ownerUid: authUser.uid,
+                memberUids: arrayUnion(authUser.uid),
+                title: next.title,
+                actionCode: next.actionCode,
+                callYear: next.callYear,
+                durationMonths: next.durationMonths,
+                draft: next,
+                activeEditors: {
+                  [authUser.uid]: editorEntry,
+                },
+                updatedByUid: authUser.uid,
+                updatedAt: serverTimestamp(),
+              },
+              { merge: true }
+            ).catch((err) => {
+              console.warn(
+                "[ErasMoveL] Failed to sync project draft to Firestore:",
+                err
+              );
+            });
+          }
         }, 450);
       }
       return next;
@@ -1637,10 +1783,20 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     const fb = getFirebaseClient();
     if (fb && authUser?.isFirebaseAuth && activeRoomCode) {
       void addDoc(collection(fb.db, "projects", activeRoomCode, "versions"), {
-        ...snap,
+        versionLabel: snap.versionLabel,
         authorUid: authUser.uid,
+        author: snap.author,
+        note: snap.note,
+        actionCode: snap.actionCode,
+        callYear: snap.callYear,
+        draftSnapshot: snap.snapshotDraft,
         createdAt: serverTimestamp(),
-      }).catch(() => {});
+      }).catch((err) => {
+        console.warn(
+          "[ErasMoveL] Failed to save version snapshot to Firestore:",
+          err
+        );
+      });
     }
   };
 
@@ -1737,13 +1893,23 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
   };
 
   const declineOrRemoveColleague = (id: string) => {
+    const target = colleagues.find((c) => c.id === id);
+    removedColleagueIdsRef.current.add(id);
     setColleagues((prev) => prev.filter((c) => c.id !== id));
     const fb = getFirebaseClient();
     if (fb && authUser?.isFirebaseAuth && !id.startsWith("c-")) {
-      void updateDoc(doc(fb.db, "friendships", id), {
-        status: "declined",
-        updatedAt: serverTimestamp(),
-      }).catch(() => {});
+      if (target?.relationStatus === "pending_incoming") {
+        void updateDoc(doc(fb.db, "friendships", id), {
+          status: "declined",
+          updatedAt: serverTimestamp(),
+        }).catch((err) => {
+          console.warn("[ErasMoveL] Failed to decline friendship invite:", err);
+        });
+      } else {
+        void deleteDoc(doc(fb.db, "friendships", id)).catch((err) => {
+          console.warn("[ErasMoveL] Failed to delete friendship:", err);
+        });
+      }
     }
   };
 

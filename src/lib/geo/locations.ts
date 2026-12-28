@@ -1000,7 +1000,7 @@ export const EU_CITIES_BY_COUNTRY: Record<string, GeoDistrictRecord[]> = {
     { name: "Cork", coordinates: [-8.4756, 51.8985] },
     { name: "Galway", coordinates: [-9.0568, 53.2707] },
   ],
-  EL: [
+  GR: [
     { name: "Athina", coordinates: [23.7275, 37.9838] },
     { name: "Thessaloniki", coordinates: [22.9444, 40.6401] },
     { name: "Patra", coordinates: [21.7346, 38.2466] },
@@ -1077,6 +1077,7 @@ export const COUNTRY_DEFAULT_COORDINATES: Record<string, [number, number]> = {
   NO: [10.7522, 59.9139],
   DK: [12.5683, 55.6761],
   IE: [-6.2603, 53.3498],
+  GR: [23.7275, 37.9838],
   EL: [23.7275, 37.9838],
   CZ: [14.4378, 50.0755],
   HU: [19.0402, 47.4979],
@@ -1095,6 +1096,14 @@ export const COUNTRY_DEFAULT_COORDINATES: Record<string, [number, number]> = {
   LI: [9.5554, 47.166],
   MK: [21.4254, 41.9981],
   RS: [20.4489, 44.7866],
+  GB: [-0.1276, 51.5072],
+  CH: [7.4474, 46.948],
+  AL: [19.8187, 41.3275],
+  BA: [18.4131, 43.8563],
+  ME: [19.2594, 42.4304],
+  UA: [30.5234, 50.4501],
+  MD: [28.8638, 47.0105],
+  GE: [44.8271, 41.7151],
 };
 
 // Hızlı arama dizinleri
@@ -1150,8 +1159,20 @@ export function getDistrictsForCountryCity(
   return [];
 }
 
+function canonicalCountryIso2(iso2: string): string {
+  const upper = (iso2 || "").trim().toUpperCase();
+  return upper === "EL" ? "GR" : upper;
+}
+
+function containsWordPhrase(haystack: string, needle: string): boolean {
+  if (!haystack || !needle) return false;
+  if (haystack === needle) return true;
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:^|[\\s/-])${escaped}(?:$|[\\s/-])`).test(haystack);
+}
+
 export function getCitiesForCountry(countryIso2: string): GeoDistrictRecord[] {
-  const iso = countryIso2.toUpperCase();
+  const iso = canonicalCountryIso2(countryIso2);
   if (iso === "TR") {
     return TR_PROVINCES_SORTED.map((p) => ({
       name: p.name,
@@ -1168,7 +1189,7 @@ function isDefaultAnkaraCentroid(coords?: [number, number] | null): boolean {
   if (!coords || coords.length !== 2) return true;
   const [lon, lat] = coords;
   if (!Number.isFinite(lon) || !Number.isFinite(lat)) return true;
-  return Math.abs(lon - 32.8597) < 0.04 && Math.abs(lat - 39.9334) < 0.04;
+  return Math.abs(lon - 32.8597) < 0.002 && Math.abs(lat - 39.9334) < 0.002;
 }
 
 /**
@@ -1186,16 +1207,32 @@ export function resolveRealCoordinates(params: {
   institutionName?: string;
   explicitCoordinates?: [number, number] | null;
 }): ResolvedGeoLocation {
-  const iso = (params.countryIso2 || "TR").trim().toUpperCase();
+  const iso = canonicalCountryIso2(params.countryIso2 || "TR");
   const rawCity = (params.city || "").trim();
   const rawDistrict = (params.district || "").trim();
   const normCity = normalizePlaceKey(rawCity);
   const normDistrict = normalizePlaceKey(rawDistrict);
   const normInst = normalizePlaceKey(params.institutionName || "");
+  const hasExplicitNonDefaultCoords = Boolean(
+    params.explicitCoordinates &&
+      params.explicitCoordinates.length === 2 &&
+      Number.isFinite(params.explicitCoordinates[0]) &&
+      Number.isFinite(params.explicitCoordinates[1]) &&
+      !(
+        iso === "TR" &&
+        normCity &&
+        normCity !== "ankara" &&
+        isDefaultAnkaraCentroid(params.explicitCoordinates)
+      ) &&
+      !isDefaultAnkaraCentroid(params.explicitCoordinates)
+  );
 
   // 1. Türkiye İl & İlçe Çözümlemesi
   if (iso === "TR") {
     const matchedProvince = findTrProvince(rawCity);
+    const isExactProvinceMatch =
+      matchedProvince !== null &&
+      normalizePlaceKey(matchedProvince.name) === normCity;
 
     // 1a. Açıkça seçilmiş/yazılmış ilçe varsa
     if (normDistrict && normDistrict !== "merkez") {
@@ -1230,30 +1267,36 @@ export function resolveRealCoordinates(params: {
     }
 
     // 1b. Şehir alanına doğrudan bir ilçe adı yazılmış olabilir (örn. "Çerkezköy" veya "Tekirdağ Çerkezköy")
-    for (const item of districtLookupList) {
-      if (item.normDistrict === "merkez" || item.normDistrict.length < 3) continue;
-      if (
-        normCity === item.normDistrict ||
-        normCity.includes(item.normDistrict)
-      ) {
-        if (!matchedProvince || matchedProvince.plate === item.province.plate) {
-          return {
-            countryIso2: "TR",
-            city: item.province.name,
-            district: item.district.name,
-            displayLabel: `${item.district.name} / ${item.province.name}`,
-            coordinates: item.district.coordinates,
-            matchedBy: "district",
-          };
+    if (!isExactProvinceMatch) {
+      for (const item of districtLookupList) {
+        if (item.normDistrict === "merkez" || item.normDistrict.length < 3) continue;
+        if (
+          normCity === item.normDistrict ||
+          containsWordPhrase(normCity, item.normDistrict)
+        ) {
+          if (!matchedProvince || matchedProvince.plate === item.province.plate) {
+            return {
+              countryIso2: "TR",
+              city: item.province.name,
+              district: item.district.name,
+              displayLabel: `${item.district.name} / ${item.province.name}`,
+              coordinates: item.district.coordinates,
+              matchedBy: "district",
+            };
+          }
         }
       }
     }
 
     // 1c. Kurum adında ilçe ipucu geçiyorsa (örn: "Çerkezköy Halk Eğitimi Merkezi" + city: "TEKİRDAĞ")
-    if (matchedProvince && normInst) {
+    if (matchedProvince && normInst && !hasExplicitNonDefaultCoords) {
       for (const dist of matchedProvince.districts) {
         const dKey = normalizePlaceKey(dist.name);
-        if (dKey !== "merkez" && dKey.length >= 3 && normInst.includes(dKey)) {
+        if (
+          dKey !== "merkez" &&
+          dKey.length >= 3 &&
+          containsWordPhrase(normInst, dKey)
+        ) {
           return {
             countryIso2: "TR",
             city: matchedProvince.name,
@@ -1267,7 +1310,7 @@ export function resolveRealCoordinates(params: {
     }
 
     // 1d. İl merkezi eşleşmesi (81 ilin tamamı)
-    if (matchedProvince) {
+    if (matchedProvince && !hasExplicitNonDefaultCoords) {
       return {
         countryIso2: "TR",
         city: matchedProvince.name,
@@ -1284,7 +1327,10 @@ export function resolveRealCoordinates(params: {
     const countryCities = EU_CITIES_BY_COUNTRY[iso] || [];
     for (const c of countryCities) {
       const cKey = normalizePlaceKey(c.name);
-      if (cKey === normCity || (cKey.length >= 3 && normCity.includes(cKey))) {
+      if (
+        cKey === normCity ||
+        (cKey.length >= 3 && containsWordPhrase(normCity, cKey))
+      ) {
         return {
           countryIso2: iso,
           city: c.name,
@@ -1462,9 +1508,33 @@ export function searchLocalLocations(
   const out: LocalSearchSuggestion[] = [];
 
   if (!isoFilter || isoFilter === "TR") {
+    for (const prov of TR_PROVINCES) {
+      const pNorm = normalizePlaceKey(prov.name);
+      if (
+        pNorm.includes(normQ) &&
+        !out.some((x) => x.city === prov.name && !x.district)
+      ) {
+        out.push({
+          id: `tr-prov-${prov.plate}`,
+          countryIso2: "TR",
+          city: prov.name,
+          displayName: `${prov.name}, Türkiye (TR)`,
+          coordinates: prov.coordinates,
+          source: "local",
+        });
+        if (out.length >= limit) return out;
+      }
+    }
+
     for (const item of districtLookupList) {
       const fullNorm = `${item.normDistrict} ${item.normProvince}`;
       const revNorm = `${item.normProvince} ${item.normDistrict}`;
+      if (
+        item.district.name === "Merkez" &&
+        out.some((x) => x.city === item.province.name && !x.district)
+      ) {
+        continue;
+      }
       if (
         item.normDistrict.includes(normQ) ||
         fullNorm.includes(normQ) ||
@@ -1480,24 +1550,6 @@ export function searchLocalLocations(
               ? `${item.province.name} (İl Merkezi), TR`
               : `${item.district.name}, ${item.province.name}, TR`,
           coordinates: item.district.coordinates,
-          source: "local",
-        });
-        if (out.length >= limit) return out;
-      }
-    }
-
-    for (const prov of TR_PROVINCES) {
-      const pNorm = normalizePlaceKey(prov.name);
-      if (
-        pNorm.includes(normQ) &&
-        !out.some((x) => x.city === prov.name && !x.district)
-      ) {
-        out.push({
-          id: `tr-prov-${prov.plate}`,
-          countryIso2: "TR",
-          city: prov.name,
-          displayName: `${prov.name}, Türkiye (TR)`,
-          coordinates: prov.coordinates,
           source: "local",
         });
         if (out.length >= limit) return out;

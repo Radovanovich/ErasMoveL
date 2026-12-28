@@ -359,6 +359,45 @@ const WELCOME_PROJECT_GROUPS: {
   },
 ];
 
+const PARTICIPANTS_STORAGE_KEY = "erasmovel_studio_participants_v1";
+
+const DEFAULT_STUDIO_PARTICIPANTS: {
+  id: string;
+  name: string;
+  country: string;
+  role: string;
+  color: string;
+}[] = [
+  {
+    id: "pt-1",
+    name: "Elif Yılmaz",
+    country: "TR",
+    role: "Koordinatör",
+    color: "bg-light-primary",
+  },
+  {
+    id: "pt-2",
+    name: "Marco Rossi",
+    country: "IT",
+    role: "Öğretmen",
+    color: "bg-light-secondary",
+  },
+  {
+    id: "pt-3",
+    name: "Sofia García",
+    country: "ES",
+    role: "Öğretmen",
+    color: "bg-light-tertiary",
+  },
+  {
+    id: "pt-4",
+    name: "Piotr Kowalski",
+    country: "PL",
+    role: "Uzman",
+    color: "bg-light-primary",
+  },
+];
+
 function InfoCircleButton({
   label,
   onClick,
@@ -413,36 +452,8 @@ export default function ProjectStudioPage() {
   // Katılımcı Ekle state
   const [participants, setParticipants] = useState<
     { id: string; name: string; country: string; role: string; color: string }[]
-  >([
-    {
-      id: "pt-1",
-      name: "Elif Yılmaz",
-      country: "TR",
-      role: "Koordinatör",
-      color: "bg-light-primary",
-    },
-    {
-      id: "pt-2",
-      name: "Marco Rossi",
-      country: "IT",
-      role: "Öğretmen",
-      color: "bg-light-secondary",
-    },
-    {
-      id: "pt-3",
-      name: "Sofia García",
-      country: "ES",
-      role: "Öğretmen",
-      color: "bg-light-tertiary",
-    },
-    {
-      id: "pt-4",
-      name: "Piotr Kowalski",
-      country: "PL",
-      role: "Uzman",
-      color: "bg-light-primary",
-    },
-  ]);
+  >(DEFAULT_STUDIO_PARTICIPANTS);
+  const [participantsLoaded, setParticipantsLoaded] = useState(false);
   const [participantListOpen, setParticipantListOpen] = useState(false);
   const [newParticipantName, setNewParticipantName] = useState("");
   const [newParticipantCountry, setNewParticipantCountry] = useState("TR");
@@ -484,24 +495,65 @@ export default function ProjectStudioPage() {
     setExampleDrawerKey(key);
   };
 
+  // URL ?q= arama parametresini ve kayıtlı katılımcıları yükle
+  useEffect(() => {
+    try {
+      const qParam = new URLSearchParams(window.location.search).get("q");
+      if (qParam && qParam.trim()) {
+        setSearchQuery(qParam.trim());
+      }
+    } catch {
+      // URL okunamazsa sessizce geç
+    }
+    try {
+      const raw = window.localStorage.getItem(PARTICIPANTS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          setParticipants(parsed);
+        }
+      }
+    } catch {
+      // Depolama erişilemezse varsayılanlarla devam et
+    } finally {
+      setParticipantsLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!participantsLoaded) return;
+    try {
+      window.localStorage.setItem(
+        PARTICIPANTS_STORAGE_KEY,
+        JSON.stringify(participants)
+      );
+    } catch {
+      // Depolama kotası aşılırsa geç
+    }
+  }, [participants, participantsLoaded]);
+
   useEffect(() => {
     if (PROJECT_TYPES.some((pt) => pt.actionCode === draft.actionCode)) {
       setSelectedTypeCode(draft.actionCode);
     }
   }, [draft.actionCode]);
 
+  const [extBridgeStatus, setExtBridgeStatus] = useState<string | null>(null);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+
   useEffect(() => {
     if (!activeModal && !reviewModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (exampleDrawerKey) return; // StepExampleDrawer kendi Esc'ini yönetir
+        if (shareModalOpen) return; // ProjectShareModal kendi Esc'ini yönetir
         if (reviewModalOpen) setReviewModalOpen(false);
         if (activeModal) setActiveModal(null);
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [activeModal, reviewModalOpen, exampleDrawerKey]);
+  }, [activeModal, reviewModalOpen, exampleDrawerKey, shareModalOpen]);
 
   const handleSelectProjectType = (code: string, actionCode: ActionCode) => {
     setSelectedTypeCode(code);
@@ -699,8 +751,6 @@ export default function ProjectStudioPage() {
   };
 
   const previewDraft = generatedFullProject?.fullDraft ?? null;
-  const [extBridgeStatus, setExtBridgeStatus] = useState<string | null>(null);
-  const [shareModalOpen, setShareModalOpen] = useState(false);
   const [regeneratingSectionKey, setRegeneratingSectionKey] =
     useState<FormSectionKey | null>(null);
 
@@ -966,24 +1016,30 @@ export default function ProjectStudioPage() {
               </div>
 
               <div className="flex flex-col gap-gutter-xs">
-                {newsItems.map((item, idx) => (
-                  <article
-                    key={idx}
-                    className="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-gutter-xs"
-                  >
-                    <div className="flex items-center justify-between gap-gutter-xs">
-                      <span className={`font-mono text-mono-sm ${item.tagColor}`}>
-                        {item.tag}
-                      </span>
-                      <span className="text-body-sm text-light-on-surface-variant">
-                        {item.time}
-                      </span>
-                    </div>
-                    <p className="text-body-sm text-light-on-surface font-medium">
-                      {item.text}
-                    </p>
-                  </article>
-                ))}
+                {newsItems.length === 0 ? (
+                  <p className="px-gutter-sm py-gutter-sm text-body-sm text-light-on-surface-variant rounded-sm bg-light-surface-container-lowest border border-light-outline-variant">
+                    Aramanızla eşleşen güncel haber bulunamadı.
+                  </p>
+                ) : (
+                  newsItems.map((item, idx) => (
+                    <article
+                      key={idx}
+                      className="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-gutter-xs"
+                    >
+                      <div className="flex items-center justify-between gap-gutter-xs">
+                        <span className={`font-mono text-mono-sm ${item.tagColor}`}>
+                          {item.tag}
+                        </span>
+                        <span className="text-body-sm text-light-on-surface-variant">
+                          {item.time}
+                        </span>
+                      </div>
+                      <p className="text-body-sm text-light-on-surface font-medium">
+                        {item.text}
+                      </p>
+                    </article>
+                  ))
+                )}
               </div>
             </div>
           </div>
@@ -1364,27 +1420,33 @@ export default function ProjectStudioPage() {
 
               {/* Katılımcı Rozetleri */}
               <div className="flex flex-wrap items-center gap-gutter-xs">
-                {participants.map((pt) => {
-                  const ptInit = pt.name
-                    .split(/\s+/)
-                    .map((s) => s[0])
-                    .join("")
-                    .slice(0, 2)
-                    .toUpperCase();
-                  return (
-                    <span
-                      key={pt.id}
-                      className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-container border border-light-outline-variant text-label-sm text-light-on-surface"
-                    >
+                {participants.length === 0 ? (
+                  <p className="text-body-sm text-light-on-surface-variant">
+                    Henüz katılımcı eklenmedi. Aşağıdaki alandan ekip üyesi ekleyebilirsiniz.
+                  </p>
+                ) : (
+                  participants.map((pt) => {
+                    const ptInit = pt.name
+                      .split(/\s+/)
+                      .map((s) => s[0])
+                      .join("")
+                      .slice(0, 2)
+                      .toUpperCase();
+                    return (
                       <span
-                        className={`w-5 h-5 rounded-full ${pt.color} text-white flex items-center justify-center font-label text-[10px]`}
+                        key={pt.id}
+                        className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-container border border-light-outline-variant text-label-sm text-light-on-surface"
                       >
-                        {ptInit}
+                        <span
+                          className={`w-5 h-5 rounded-full ${pt.color} text-white flex items-center justify-center font-label text-[10px]`}
+                        >
+                          {ptInit}
+                        </span>
+                        {pt.name} ({pt.country})
                       </span>
-                      {pt.name} ({pt.country})
-                    </span>
-                  );
-                })}
+                    );
+                  })
+                )}
               </div>
 
               {/* Katılımcı Ekleme Satırı */}
@@ -1458,23 +1520,29 @@ export default function ProjectStudioPage() {
 
               {participantListOpen && (
                 <div className="flex flex-col border border-light-outline-variant rounded-sm bg-light-surface-container-low/50 divide-y divide-light-outline-variant">
-                  {participants.map((pt) => (
-                    <div
-                      key={pt.id}
-                      className="flex items-center justify-between px-gutter-sm py-gutter-xs"
-                    >
-                      <span className="text-body-sm text-light-on-surface">
-                        {pt.name} ({pt.country}) · {pt.role}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveParticipant(pt.id)}
-                        className="text-label-sm text-light-error hover:underline"
+                  {participants.length === 0 ? (
+                    <p className="px-gutter-sm py-gutter-sm text-body-sm text-light-on-surface-variant">
+                      Katılımcı listesi boş. Yeni bir katılımcı ekleyerek ekibinizi oluşturun.
+                    </p>
+                  ) : (
+                    participants.map((pt) => (
+                      <div
+                        key={pt.id}
+                        className="flex items-center justify-between px-gutter-sm py-gutter-xs"
                       >
-                        {t.remove}
-                      </button>
-                    </div>
-                  ))}
+                        <span className="text-body-sm text-light-on-surface">
+                          {pt.name} ({pt.country}) · {pt.role}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveParticipant(pt.id)}
+                          className="text-label-sm text-light-error hover:underline"
+                        >
+                          {t.remove}
+                        </button>
+                      </div>
+                    ))
+                  )}
                 </div>
               )}
             </section>

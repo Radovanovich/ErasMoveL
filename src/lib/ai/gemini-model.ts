@@ -29,6 +29,25 @@ export function getGeminiModelCandidates(tier: GeminiModelTier = "standard"): st
   return ordered;
 }
 
+function isNonTransientError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const errObj = err as { status?: unknown; code?: unknown; message?: unknown };
+  const status = Number(errObj.status ?? errObj.code);
+  const message = typeof errObj.message === "string" ? errObj.message : "";
+
+  if (status === 401 || status === 403) return true;
+  if (status === 400 && !/model.*(not found|not supported)/i.test(message)) {
+    return true;
+  }
+  if (
+    /\b(API_KEY_INVALID|PERMISSION_DENIED|UNAUTHENTICATED)\b/i.test(message) ||
+    (/\bINVALID_ARGUMENT\b/i.test(message) && !/model.*(not found|not supported)/i.test(message))
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export async function generateContentWithFallback(
   ai: GoogleGenAI,
   params: Omit<GenerateContentParameters, "model">,
@@ -43,9 +62,15 @@ export async function generateContentWithFallback(
         ...params,
         model,
       });
+      if (!response.text || !response.text.trim()) {
+        throw new Error(`Gemini model "${model}" returned an empty response.`);
+      }
       return { response, modelUsed: model };
     } catch (err) {
       lastError = err;
+      if (isNonTransientError(err)) {
+        break;
+      }
     }
   }
 

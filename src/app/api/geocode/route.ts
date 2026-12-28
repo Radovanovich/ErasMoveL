@@ -9,6 +9,7 @@ import {
 export const dynamic = "force-dynamic";
 
 const GEOCODE_CACHE = new Map<string, LocalSearchSuggestion[]>();
+const MAX_GEOCODE_CACHE_SIZE = 500;
 
 interface NominatimSearchItem {
   place_id?: number | string;
@@ -41,18 +42,33 @@ export async function GET(req: NextRequest) {
   const lonParam = searchParams.get("lon");
 
   // 1. Ters Coğrafi Kodlama (Haritadan tıklanan [lon, lat] noktası için)
-  if (latParam !== null && lonParam !== null) {
+  if (latParam !== null || lonParam !== null) {
+    if (
+      latParam === null ||
+      lonParam === null ||
+      latParam.trim() === "" ||
+      lonParam.trim() === ""
+    ) {
+      return NextResponse.json({ error: "INVALID_COORDINATES" }, { status: 400 });
+    }
     const lat = Number(latParam);
     const lon = Number(lonParam);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lon) ||
+      lat < -90 ||
+      lat > 90 ||
+      lon < -180 ||
+      lon > 180
+    ) {
       return NextResponse.json({ error: "INVALID_COORDINATES" }, { status: 400 });
     }
 
     const nearest = findNearestKnownLocation([lon, lat]);
 
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2500);
     try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 2500);
       const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
         lat.toFixed(5)
       )}&lon=${encodeURIComponent(lon.toFixed(5))}&accept-language=tr,en`;
@@ -62,7 +78,6 @@ export async function GET(req: NextRequest) {
         },
         signal: ctrl.signal,
       });
-      clearTimeout(timer);
 
       if (res.ok) {
         const data = (await res.json()) as NominatimReverseItem;
@@ -100,6 +115,8 @@ export async function GET(req: NextRequest) {
       }
     } catch {
       // Çevrimdışı veya zaman aşımında yerel en yakın yerleşimi döndür
+    } finally {
+      clearTimeout(timer);
     }
 
     return NextResponse.json({
@@ -133,10 +150,11 @@ export async function GET(req: NextRequest) {
 
   const localMatches = searchLocalLocations(q, country || undefined, 8);
   const combined: LocalSearchSuggestion[] = [...localMatches];
+  let upstreamOk = false;
 
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 2800);
   try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 2800);
     const countryParam =
       country && country.length === 2
         ? `&countrycodes=${encodeURIComponent(country.toLowerCase())}`
@@ -151,10 +169,10 @@ export async function GET(req: NextRequest) {
       },
       signal: ctrl.signal,
     });
-    clearTimeout(timer);
 
     if (res.ok) {
       const items = (await res.json()) as NominatimSearchItem[];
+      upstreamOk = true;
       if (Array.isArray(items)) {
         for (const item of items) {
           const lat = Number(item.lat);
@@ -198,9 +216,19 @@ export async function GET(req: NextRequest) {
     }
   } catch {
     // Çevrimdışıysa yerel gazetteer sonuçlarıyla kesintisiz devam et
+  } finally {
+    clearTimeout(timer);
   }
 
   const finalResults = combined.slice(0, 10);
-  GEOCODE_CACHE.set(cacheKey, finalResults);
+  if (upstreamOk) {
+    if (GEOCODE_CACHE.size >= MAX_GEOCODE_CACHE_SIZE) {
+      const oldestKey = GEOCODE_CACHE.keys().next().value;
+      if (oldestKey !== undefined) {
+        GEOCODE_CACHE.delete(oldestKey);
+      }
+    }
+    GEOCODE_CACHE.set(cacheKey, finalResults);
+  }
   return NextResponse.json({ results: finalResults });
 }

@@ -120,26 +120,32 @@ function PartnersPageContent() {
           className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-gutter-sm flex flex-wrap items-center justify-between gap-2"
         >
           <div className="flex flex-wrap items-center gap-1.5">
-            {announcements.map((item) => {
-              const active = activeSchool?.id === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedId(item.id);
-                    setAddedToDraftNote(null);
-                  }}
-                  className={`px-3 py-1.5 rounded-sm font-label text-label-sm transition-colors ${
-                    active
-                      ? "bg-light-primary text-light-on-primary"
-                      : "bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container"
-                  }`}
-                >
-                  {item.institutionName} ({item.countryIso2})
-                </button>
-              );
-            })}
+            {announcements.length === 0 ? (
+              <p className="text-body-sm text-light-on-surface-variant px-2 py-1">
+                Henüz yayınlanmış bir ortaklık duyurusu bulunmuyor.
+              </p>
+            ) : (
+              announcements.map((item) => {
+                const active = activeSchool?.id === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedId(item.id);
+                      setAddedToDraftNote(null);
+                    }}
+                    className={`px-3 py-1.5 rounded-sm font-label text-label-sm transition-colors ${
+                      active
+                        ? "bg-light-primary text-light-on-primary"
+                        : "bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container"
+                    }`}
+                  >
+                    {item.institutionName} ({item.countryIso2})
+                  </button>
+                );
+              })
+            )}
           </div>
           <Link
             href="/harita"
@@ -150,6 +156,23 @@ function PartnersPageContent() {
         </section>
 
         {/* Seçili Kurum Ayrıntısı + İletişim / Davet Akışı */}
+        {!activeSchool && (
+          <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-gutter-xl text-center flex flex-col items-center gap-2">
+            <Building2 className="w-8 h-8 text-light-primary" />
+            <h2 className="font-title text-title-md text-light-on-surface">
+              Henüz gösterilecek ortak kurum duyurusu yok
+            </h2>
+            <p className="text-body-sm text-light-on-surface-variant max-w-md">
+              Avrupa haritasından yeni bir ortaklık duyurusu yayınladığınızda veya filtreleri temizlediğinizde kurum profilleri burada listelenir.
+            </p>
+            <Link
+              href="/harita"
+              className="mt-1 px-4 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm"
+            >
+              Haritaya Git
+            </Link>
+          </section>
+        )}
         {activeSchool && (
           <section className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-gutter-md items-start">
             <div className="flex flex-col gap-gutter-md">
@@ -365,48 +388,54 @@ function PartnersPageContent() {
                 </div>
 
                 <div className="flex flex-col gap-2 max-h-[240px] overflow-y-auto pr-1">
-                  {colleagues.map((col) => (
-                    <div
-                      key={col.id}
-                      className="p-2.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-2 text-body-sm"
-                    >
-                      <div className="min-w-0">
-                        <div className="font-label text-label-md truncate">
-                          {col.name} ({col.countryIso2})
+                  {colleagues.length === 0 ? (
+                    <p className="p-3 rounded-sm bg-light-surface-container-low border border-light-outline-variant text-body-sm text-light-on-surface-variant text-center">
+                      Henüz kayıtlı meslektaş veya bekleyen davet bulunmuyor. Aşağıdaki formdan yeni ekip üyesi davet edebilirsiniz.
+                    </p>
+                  ) : (
+                    colleagues.map((col) => (
+                      <div
+                        key={col.id}
+                        className="p-2.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-2 text-body-sm"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-label text-label-md truncate">
+                            {col.name} ({col.countryIso2})
+                          </div>
+                          <div className="text-[11px] text-light-on-surface-variant truncate">
+                            {col.institution} · {col.city}
+                          </div>
                         </div>
-                        <div className="text-[11px] text-light-on-surface-variant truncate">
-                          {col.institution} · {col.city}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {col.relationStatus === "pending_incoming" ? (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {col.relationStatus === "pending_incoming" ? (
+                            <button
+                              type="button"
+                              onClick={() => acceptColleagueInvite(col.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Kabul Et</span>
+                            </button>
+                          ) : (
+                            <span className="font-mono text-[11px] text-light-on-surface-variant">
+                              {col.relationStatus === "pending_outgoing"
+                                ? "Davet Gönderildi"
+                                : "Bağlı"}
+                            </span>
+                          )}
                           <button
                             type="button"
-                            onClick={() => acceptColleagueInvite(col.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm"
+                            onClick={() => declineOrRemoveColleague(col.id)}
+                            aria-label={`${col.name} bağlantısını kaldır veya reddet`}
+                            title="Kaldır / Reddet"
+                            className="inline-flex items-center justify-center w-7 h-7 rounded-sm border border-light-outline-variant text-light-on-surface-variant hover:text-light-error hover:border-light-error"
                           >
-                            <Check className="w-3.5 h-3.5" />
-                            <span>Kabul Et</span>
+                            <X className="w-3.5 h-3.5" />
                           </button>
-                        ) : (
-                          <span className="font-mono text-[11px] text-light-on-surface-variant">
-                            {col.relationStatus === "pending_outgoing"
-                              ? "Davet Gönderildi"
-                              : "Bağlı"}
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => declineOrRemoveColleague(col.id)}
-                          aria-label={`${col.name} bağlantısını kaldır veya reddet`}
-                          title="Kaldır / Reddet"
-                          className="inline-flex items-center justify-center w-7 h-7 rounded-sm border border-light-outline-variant text-light-on-surface-variant hover:text-light-error hover:border-light-error"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
 
                 <form

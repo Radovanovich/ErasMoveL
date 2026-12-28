@@ -12,7 +12,7 @@ export function MiniEuropeMapCard() {
   const t = getUiStrings(locale);
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
 
-  const schoolCount = announcements.length > 0 ? announcements.length : 6;
+  const schoolCount = announcements.length;
   const selectedSchool =
     announcements.find((a) => a.id === selectedPinId) ?? null;
 

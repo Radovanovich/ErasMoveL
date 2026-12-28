@@ -262,7 +262,7 @@ export function EuropeVectorMap({
   };
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (mode === "mini") return;
+    if (mode === "mini" || e.button !== 0) return;
     dragRef.current = {
       dragging: true,
       startX: e.clientX,
@@ -590,8 +590,8 @@ export function EuropeVectorMap({
               <g
                 key={ann.id}
                 transform={`translate(${x}, ${y})`}
-                role={!isMini ? "button" : undefined}
-                tabIndex={!isMini ? 0 : undefined}
+                role={!pickLocationMode && onSelectPin ? "button" : undefined}
+                tabIndex={!pickLocationMode && onSelectPin ? 0 : undefined}
                 aria-label={`${ann.institutionName} (${
                   ann.district ? `${ann.district}, ` : ""
                 }${ann.city}, ${ann.countryIso2}) - ${ann.actionCode}`}
@@ -605,7 +605,7 @@ export function EuropeVectorMap({
                     : undefined
                 }
                 onKeyDown={
-                  !isMini && !pickLocationMode && onSelectPin
+                  !pickLocationMode && onSelectPin
                     ? (e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();

@@ -82,22 +82,41 @@ export function generateInviteToken(): string {
   return randomToken(10);
 }
 
+export function timingSafeEqualStr(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 function readAllFromDisk(): Record<string, SharedProjectRecord> {
-  try {
-    if (!fs.existsSync(STORE_FILE)) return {};
-    const raw = fs.readFileSync(STORE_FILE, "utf8");
-    const parsed = JSON.parse(raw) as Record<string, SharedProjectRecord>;
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
+  if (!fs.existsSync(STORE_FILE)) return {};
+  const raw = fs.readFileSync(STORE_FILE, "utf8");
+  if (!raw.trim()) return {};
+  const parsed = JSON.parse(raw) as unknown;
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Shared projects store format is invalid.");
   }
+  return parsed as Record<string, SharedProjectRecord>;
 }
 
 function writeAllToDisk(map: Record<string, SharedProjectRecord>): void {
+  const dir = path.dirname(STORE_FILE);
+  const tmpFile = path.join(
+    dir,
+    `.erasmovel-shared-projects.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`
+  );
   try {
-    fs.writeFileSync(STORE_FILE, JSON.stringify(map, null, 2), "utf8");
+    fs.writeFileSync(tmpFile, JSON.stringify(map, null, 2), "utf8");
+    fs.renameSync(tmpFile, STORE_FILE);
   } catch (err) {
-    console.warn("[ErasMoveL Collab] Disk persistence warning:", err);
+    try {
+      if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+    } catch {
+      // ignore temp cleanup errors
+    }
+    console.warn("[ErasMoveL Collab] Disk persistence error:", err);
+    throw err;
   }
 }
 
@@ -132,22 +151,30 @@ export function deleteSharedProject(shareId: string): boolean {
 export function resolveAccessRole(
   project: SharedProjectRecord,
   token?: string | null
-): { role: CollaboratorRole | null; actor: { name: string; email: string } | null } {
+): {
+  role: CollaboratorRole | null;
+  actor: { name: string; email: string } | null;
+  isAnonymousLink: boolean;
+} {
   const cleanToken = (token || "").trim();
 
-  if (cleanToken && cleanToken === project.ownerToken) {
+  if (cleanToken && timingSafeEqualStr(cleanToken, project.ownerToken)) {
     return {
       role: "owner",
       actor: { name: project.ownerName, email: project.ownerEmail },
+      isAnonymousLink: false,
     };
   }
 
   if (cleanToken) {
-    const member = project.collaborators.find((c) => c.inviteToken === cleanToken);
+    const member = project.collaborators.find((c) =>
+      timingSafeEqualStr(c.inviteToken, cleanToken)
+    );
     if (member) {
       return {
         role: member.role,
         actor: { name: member.name, email: member.email },
+        isAnonymousLink: false,
       };
     }
   }
@@ -156,30 +183,34 @@ export function resolveAccessRole(
     return {
       role: "editor",
       actor: { name: "Bağlantılı Düzenleyici", email: "link-editor@erasmovel.local" },
+      isAnonymousLink: true,
     };
   }
   if (project.linkAccess === "viewer_link") {
     return {
       role: "viewer",
       actor: { name: "Bağlantılı Okuyucu", email: "link-viewer@erasmovel.local" },
+      isAnonymousLink: true,
     };
   }
 
-  return { role: null, actor: null };
+  return { role: null, actor: null, isAnonymousLink: false };
 }
 
 export function toPublicProjectView(
   project: SharedProjectRecord,
-  role: CollaboratorRole
+  role: CollaboratorRole,
+  options?: { isAnonymousLink?: boolean }
 ): PublicSharedProjectView {
   const canManageMembers = role === "owner";
   const canEdit = role === "owner" || role === "editor";
   const canComment = role === "owner" || role === "editor" || role === "commenter";
+  const redactEmails = Boolean(options?.isAnonymousLink);
 
   return {
     shareId: project.shareId,
     ownerName: project.ownerName,
-    ownerEmail: project.ownerEmail,
+    ownerEmail: redactEmails ? "" : project.ownerEmail,
     linkAccess: project.linkAccess,
     version: project.version,
     updatedAt: project.updatedAt,
@@ -188,14 +219,16 @@ export function toPublicProjectView(
     collaborators: project.collaborators.map((c) => ({
       id: c.id,
       name: c.name,
-      email: c.email,
+      email: redactEmails ? "" : c.email,
       role: c.role,
       // Only owner sees personal invite tokens
       inviteToken: canManageMembers ? c.inviteToken : undefined,
       addedAt: c.addedAt,
       lastActiveAt: c.lastActiveAt,
     })),
-    comments: project.comments,
+    comments: redactEmails
+      ? project.comments.map((cm) => ({ ...cm, authorEmail: "" }))
+      : project.comments,
     resolvedRole: role,
     canEdit,
     canComment,
