@@ -7,6 +7,8 @@
  * - Eski "Ankara merkezine sabitlenmiş" kayıtları il/ilçe/kurum adına göre otomatik düzeltme (auto-heal)
  */
 
+import trProvincesFullRaw from "./tr-provinces-full.json";
+
 export interface GeoDistrictRecord {
   name: string;
   coordinates: [number, number]; // [lon, lat]
@@ -898,6 +900,24 @@ export const TR_PROVINCES: TrProvinceRecord[] = [
     ],
   },
 ];
+
+/**
+ * Tüm 81 il için 973 resmî ilçeyi eksik bırakmadan birleştir (yerel öncelikli + Türkçe alfabetik).
+ */
+const fullProvincesList = trProvincesFullRaw as TrProvinceRecord[];
+for (const prov of TR_PROVINCES) {
+  const fullMatch = fullProvincesList.find((fp) => fp.plate === prov.plate);
+  if (!fullMatch) continue;
+  const seen = new Set(prov.districts.map((d) => normalizePlaceKey(d.name)));
+  for (const dist of fullMatch.districts) {
+    const key = normalizePlaceKey(dist.name);
+    if (!seen.has(key)) {
+      seen.add(key);
+      prov.districts.push(dist);
+    }
+  }
+  prov.districts.sort((a, b) => a.name.localeCompare(b.name, "tr"));
+}
 
 /**
  * Türkçe alfabetik sıralı 81 il listesi.

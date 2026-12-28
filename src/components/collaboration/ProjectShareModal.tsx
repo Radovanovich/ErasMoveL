@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { ProjectPreparationDraft } from "@/lib/erasmus/consistency";
+import { useErasMoveL } from "@/context/ErasMoveLContext";
 import type {
   CollaboratorRole,
   LinkAccessMode,
@@ -56,8 +57,8 @@ export function ProjectShareModal({
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const [inviteName, setInviteName] = useState("");
-  const [inviteEmail, setInviteEmail] = useState("");
+  const { colleagues } = useErasMoveL();
+  const [selectedFriendId, setSelectedFriendId] = useState("");
   const [inviteRole, setInviteRole] = useState<"viewer" | "commenter" | "editor">("editor");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -191,9 +192,16 @@ export function ProjectShareModal({
 
   const handleAddCollaborator = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!session || !inviteEmail.trim()) return;
+    const chosen = colleagues.find((c) => c.id === selectedFriendId);
+    if (!session || !chosen) return;
     setError(null);
     setToast(null);
+    const derivedEmail = `${chosen.name
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, ".")
+      .replace(/^\.+|\.+$/g, "")}@${chosen.countryIso2.toLowerCase()}.erasmovel.local`;
     try {
       const res = await fetch(`/api/collab/projects/${encodeURIComponent(session.shareId)}`, {
         method: "PATCH",
@@ -202,23 +210,22 @@ export function ProjectShareModal({
           token: session.ownerToken,
           action: "add_collaborator",
           collaborator: {
-            name: inviteName.trim() || inviteEmail.trim().split("@")[0],
-            email: inviteEmail.trim(),
+            name: chosen.name,
+            email: derivedEmail,
             role: inviteRole,
           },
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.messageTr || "Kişi eklenemedi.");
+        setError(data.messageTr || "Katılımcı eklenemedi.");
         return;
       }
       setProject(data.project as PublicSharedProjectView);
-      setInviteName("");
-      setInviteEmail("");
-      setToast(`Kişi "${ROLE_LABELS[inviteRole]}" olarak projeye dahil edildi.`);
+      setSelectedFriendId("");
+      setToast(`${chosen.name} "${ROLE_LABELS[inviteRole]}" olarak projeye dahil edildi.`);
     } catch {
-      setError("Kişi eklenirken bağlantı hatası oluştu.");
+      setError("Katılımcı eklenirken bağlantı hatası oluştu.");
     }
   };
 
@@ -354,50 +361,53 @@ export function ProjectShareModal({
             </div>
           )}
 
-          {/* Kişi Ekleme Formu */}
+          {/* Arkadaşlardan Seçerek Projeye Dahil Et */}
           <form onSubmit={handleAddCollaborator} className="flex flex-col gap-2">
             <label className="font-label text-label-sm text-light-on-surface">
-              E-posta ile Projeye Dahil Et
+              Arkadaşlarınızdan Seçerek Projeye Katılımcı Ekle
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.2fr_130px_auto] gap-2">
-              <input
-                type="text"
-                value={inviteName}
-                onChange={(e) => setInviteName(e.target.value)}
-                placeholder="Ad Soyad"
-                aria-label="Davet edilen ad soyad"
-                className="px-2.5 py-2 rounded-sm border border-light-outline-variant bg-white text-[12.5px]"
-              />
-              <input
-                type="email"
-                required
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                placeholder="ornek@kurum.edu.tr"
-                aria-label="Davet edilen e-posta"
-                className="px-2.5 py-2 rounded-sm border border-light-outline-variant bg-white text-[12.5px]"
-              />
-              <select
-                value={inviteRole}
-                onChange={(e) =>
-                  setInviteRole(e.target.value as "viewer" | "commenter" | "editor")
-                }
-                aria-label="Üye rolü"
-                className="px-2 py-2 rounded-sm border border-light-outline-variant bg-white text-[12.5px]"
-              >
-                <option value="editor">Düzenleyici</option>
-                <option value="commenter">Yorumcu</option>
-                <option value="viewer">Okuyucu</option>
-              </select>
-              <button
-                type="submit"
-                disabled={!session || loading}
-                className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-sm disabled:opacity-50"
-              >
-                <UserPlus className="w-4 h-4" aria-hidden="true" />
-                <span>Dahil Et</span>
-              </button>
-            </div>
+            {colleagues.length === 0 ? (
+              <p className="p-2.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant text-[12px] text-light-on-surface-variant">
+                Henüz arkadaşınız bulunmuyor. Önce <strong>Arkadaşlarım</strong> bölümünden arkadaş ekleyin; eklediğiniz arkadaşlar burada seçilebilir olacaktır.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_140px_auto] gap-2">
+                <select
+                  required
+                  value={selectedFriendId}
+                  onChange={(e) => setSelectedFriendId(e.target.value)}
+                  aria-label="Arkadaş seçin"
+                  className="px-2.5 py-2 rounded-sm border border-light-outline-variant bg-white text-[12.5px]"
+                >
+                  <option value="">Arkadaş seçin...</option>
+                  {colleagues.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.countryIso2}) — {c.institution}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={inviteRole}
+                  onChange={(e) =>
+                    setInviteRole(e.target.value as "viewer" | "commenter" | "editor")
+                  }
+                  aria-label="Üye rolü"
+                  className="px-2 py-2 rounded-sm border border-light-outline-variant bg-white text-[12.5px]"
+                >
+                  <option value="editor">Düzenleyici</option>
+                  <option value="commenter">Yorumcu</option>
+                  <option value="viewer">Okuyucu</option>
+                </select>
+                <button
+                  type="submit"
+                  disabled={!session || loading || !selectedFriendId}
+                  className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-sm disabled:opacity-50"
+                >
+                  <UserPlus className="w-4 h-4" aria-hidden="true" />
+                  <span>Dahil Et</span>
+                </button>
+              </div>
+            )}
           </form>
 
           {/* Erişimi Olan Kişiler */}

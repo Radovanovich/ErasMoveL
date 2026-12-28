@@ -12,7 +12,6 @@ import {
   Search,
   ShieldCheck,
   Trash2,
-  UserCheck,
   UserPlus,
   Users,
   X,
@@ -178,7 +177,6 @@ interface FriendsAndGroupsModalProps {
   ) => { ok: boolean; reason?: string };
   onAcceptColleague: (id: string) => void;
   onRemoveColleague: (id: string) => void;
-  onAddParticipant: (p: { name: string; country: string; role: string }) => void;
   myGroups: CustomProjectGroup[];
   onJoinGroup: (group: CustomProjectGroup) => void;
   onUpdateGroup: (group: CustomProjectGroup) => void;
@@ -186,7 +184,6 @@ interface FriendsAndGroupsModalProps {
   onCreateGroup: (group: CustomProjectGroup) => void;
   onJoinRoomCode: (code: string) => void;
   onOpenGroupInEditor: (group: CustomProjectGroup) => void;
-  onOpenShareForProject: () => void;
 }
 
 export function FriendsAndGroupsModal({
@@ -200,7 +197,6 @@ export function FriendsAndGroupsModal({
   onInviteColleague,
   onAcceptColleague,
   onRemoveColleague,
-  onAddParticipant,
   myGroups,
   onJoinGroup,
   onUpdateGroup,
@@ -208,7 +204,6 @@ export function FriendsAndGroupsModal({
   onCreateGroup,
   onJoinRoomCode,
   onOpenGroupInEditor,
-  onOpenShareForProject,
 }: FriendsAndGroupsModalProps) {
   const [mode, setMode] = useState<SocialModalMode>(initialMode);
   const [searchTerm, setSearchTerm] = useState("");
@@ -623,18 +618,6 @@ export function FriendsAndGroupsModal({
               </button>
             </>
           )}
-
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenShareForProject();
-            }}
-            className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-primary text-light-primary bg-light-primary/5 hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors"
-          >
-            <UserCheck className="w-3.5 h-3.5" />
-            <span>Projeye Katılımcı Ekle</span>
-          </button>
         </div>
 
         {/* Arama Çubuğu */}
@@ -721,23 +704,6 @@ export function FriendsAndGroupsModal({
                         </>
                       ) : (
                         <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onAddParticipant({
-                                name: c.name,
-                                country: c.countryIso2,
-                                role: "Teacher / Öğretmen",
-                              });
-                              setFeedback({
-                                type: "ok",
-                                text: `${c.name} proje katılımcı ekibine eklendi.`,
-                              });
-                            }}
-                            className="px-2 py-1 rounded-sm bg-light-primary/10 text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-[11px]"
-                          >
-                            + Katılımcı
-                          </button>
                           <Link
                             href="/mesajlar"
                             onClick={onClose}
@@ -940,17 +906,6 @@ export function FriendsAndGroupsModal({
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          onClose();
-                          onOpenShareForProject();
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm border border-light-primary text-light-primary bg-white font-label text-[11px]"
-                      >
-                        <UserPlus className="w-3 h-3" />
-                        <span>Düzenleyici/Okuyucu Ekle</span>
-                      </button>
-                      <button
-                        type="button"
                         onClick={() => onLeaveGroup(g.id)}
                         className="ml-auto px-2 py-1 rounded-sm border border-light-outline-variant bg-white text-light-error font-label text-[11px]"
                       >
@@ -980,34 +935,46 @@ export function FriendsAndGroupsModal({
                 </span>
               </div>
 
-              {/* Üye Ekleme (İsme göre arama) */}
+              {/* Üye Ekleme (Yalnızca mevcut arkadaşlardan seç) */}
               <div className="p-3 rounded-sm bg-light-surface-container-low/60 border border-light-outline-variant flex flex-col gap-2">
-                <span className="font-label text-label-sm">Gruba Üye Ekle (İsme Göre Ara)</span>
-                <input
-                  type="search"
-                  value={memberSearch}
-                  onChange={(e) => setMemberSearch(e.target.value)}
-                  placeholder="Kişi adı yazın..."
-                  className="px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-white text-[12px]"
-                />
-                {memberSearch.trim() && (
-                  <div className="flex flex-col gap-1">
-                    {DIRECTORY_PROFILES.filter((p) =>
-                      p.name.toLowerCase().includes(memberSearch.trim().toLowerCase()) ||
-                      p.institution.toLowerCase().includes(memberSearch.trim().toLowerCase())
-                    ).map((p) => (
-                      <div key={p.id} className="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-sm border border-light-outline-variant text-[12px]">
-                        <span>{p.name} ({p.countryIso2}) · {p.institution}</span>
-                        <button
-                          type="button"
-                          onClick={() => addMemberToGroup(activeGroup, p)}
-                          className="px-2 py-0.5 rounded-sm bg-light-primary text-light-on-primary text-[11px]"
-                        >
-                          + Ekle
-                        </button>
-                      </div>
-                    ))}
-                  </div>
+                <span className="font-label text-label-sm">
+                  Gruba Üye Ekle (Arkadaşlarınızdan Seçin)
+                </span>
+                {colleagues.length === 0 ? (
+                  <p className="text-[12px] text-light-on-surface-variant">
+                    Henüz arkadaşınız yok. Önce &ldquo;Arkadaşlarım &rarr; İsme Göre Arkadaş Ara&rdquo; bölümünden arkadaş ekleyin.
+                  </p>
+                ) : (
+                  <>
+                    <input
+                      type="search"
+                      value={memberSearch}
+                      onChange={(e) => setMemberSearch(e.target.value)}
+                      placeholder="Arkadaşlarınız arasında isim ara..."
+                      className="px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-white text-[12px]"
+                    />
+                    <div className="flex flex-col gap-1 max-h-40 overflow-y-auto">
+                      {colleagues
+                        .filter(
+                          (c) =>
+                            !memberSearch.trim() ||
+                            c.name.toLowerCase().includes(memberSearch.trim().toLowerCase()) ||
+                            c.institution.toLowerCase().includes(memberSearch.trim().toLowerCase())
+                        )
+                        .map((c) => (
+                          <div key={c.id} className="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-sm border border-light-outline-variant text-[12px]">
+                            <span>{c.name} ({c.countryIso2}) · {c.institution}</span>
+                            <button
+                              type="button"
+                              onClick={() => addMemberToGroup(activeGroup, c)}
+                              className="px-2 py-0.5 rounded-sm bg-light-primary text-light-on-primary text-[11px]"
+                            >
+                              + Ekle
+                            </button>
+                          </div>
+                        ))}
+                    </div>
+                  </>
                 )}
               </div>
 

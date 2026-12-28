@@ -527,8 +527,11 @@ export default function ProjectStudioPage() {
   const [mobileDrawer, setMobileDrawer] = useState<
     "map" | "group" | "calendar" | null
   >(null);
+  const [centerView, setCenterView] = useState<
+    "builder" | "projects" | "samples"
+  >("builder");
   const [activeModal, setActiveModal] = useState<
-    "friends" | "groups" | "samples" | "projects" | null
+    "friends" | "groups" | null
   >(null);
 
   // Her aşamada "i" Ara Paneli state
@@ -974,8 +977,15 @@ export default function ProjectStudioPage() {
 
               <button
                 type="button"
-                onClick={() => handleScrollToSection("proje-olustur")}
-                className="w-full text-left flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm text-light-primary bg-light-surface-container transition-colors duration-state-change"
+                onClick={() => {
+                  setCenterView("builder");
+                  handleScrollToSection("proje-olustur");
+                }}
+                className={`w-full text-left flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm transition-colors duration-state-change ${
+                  centerView === "builder"
+                    ? "text-light-primary bg-light-surface-container"
+                    : "text-light-on-surface hover:bg-light-surface-container"
+                }`}
               >
                 <Sparkles
                   className="w-4 h-4 shrink-0 text-light-primary"
@@ -999,8 +1009,12 @@ export default function ProjectStudioPage() {
 
               <button
                 type="button"
-                onClick={() => setActiveModal("projects")}
-                className="w-full text-left flex items-center justify-between px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change"
+                onClick={() => setCenterView("projects")}
+                className={`w-full text-left flex items-center justify-between px-gutter-sm py-gutter-xs rounded-sm transition-colors duration-state-change ${
+                  centerView === "projects"
+                    ? "text-light-primary bg-light-surface-container"
+                    : "text-light-on-surface hover:bg-light-surface-container"
+                }`}
               >
                 <span className="flex items-center gap-gutter-sm">
                   <svg
@@ -1024,8 +1038,12 @@ export default function ProjectStudioPage() {
 
               <button
                 type="button"
-                onClick={() => setActiveModal("samples")}
-                className="w-full text-left flex items-center justify-between px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change"
+                onClick={() => setCenterView("samples")}
+                className={`w-full text-left flex items-center justify-between px-gutter-sm py-gutter-xs rounded-sm transition-colors duration-state-change ${
+                  centerView === "samples"
+                    ? "text-light-primary bg-light-surface-container"
+                    : "text-light-on-surface hover:bg-light-surface-container"
+                }`}
               >
                 <span className="flex items-center gap-gutter-sm">
                   <FileText
@@ -1036,20 +1054,6 @@ export default function ProjectStudioPage() {
                 </span>
                 <span className="font-mono text-mono-sm text-light-primary tabular-nums">
                   {SAMPLE_DRAFTS.length}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleScrollToSection("takvim")}
-                className="w-full text-left flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change"
-              >
-                <Calendar
-                  className="w-4 h-4 text-light-primary shrink-0"
-                  aria-hidden="true"
-                />
-                <span className="font-label text-label-md">
-                  {t.mobilityCalendar}
                 </span>
               </button>
             </nav>
@@ -1097,9 +1101,162 @@ export default function ProjectStudioPage() {
 
         {/* ORTA BÖLÜM: Proje Kurulum Kartı + Katılımcılar + Konu Seçimi + Yapay Zeka ile Tam Proje Oluştur */}
         <main className="min-w-0 relative flex flex-col items-center justify-start py-gutter-md sm:py-gutter-xl px-gutter-sm sm:px-gutter-lg lg:px-gutter-xl">
+          {centerView === "projects" && (
+            <section
+              aria-label="Projelerim ve Kayıtlı Taslaklar"
+              className="relative z-10 w-full max-w-[780px] min-w-0 flex flex-col gap-gutter-md"
+            >
+              <div className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-gutter-sm border-b border-light-outline-variant">
+                  <div>
+                    <span className="font-mono text-mono-sm text-light-primary uppercase">
+                      {versions.length} Kayıtlı Proje
+                    </span>
+                    <h1 className="font-headline text-title-lg text-light-on-surface">
+                      Projelerim &amp; Kayıtlı Taslaklar
+                    </h1>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCenterView("builder")}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low hover:border-light-primary font-label text-label-sm"
+                  >
+                    <Sparkles className="w-4 h-4 text-light-primary" />
+                    <span>{t.createWithAi}</span>
+                  </button>
+                </div>
+
+                <div className="p-4 rounded-sm bg-light-surface-container-low border-2 border-light-primary/40 flex flex-col gap-2">
+                  <span className="font-mono text-[11px] font-bold text-light-primary">
+                    AKTİF ÇALIŞMA TASLAĞI · {draft.actionCode} ({draft.callYear})
+                  </span>
+                  <strong className="text-body-md text-light-on-surface">
+                    {draft.title || "İsimsiz Taslak"}
+                  </strong>
+                  <div className="flex justify-end pt-1">
+                    <Link
+                      href="/gelistirme?mode=manual"
+                      className="px-3.5 py-1.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm"
+                    >
+                      Düzenleme Sayfasında Aç →
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2.5">
+                  {versions.map((ver) => (
+                    <div
+                      key={ver.id}
+                      className="p-3.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-mono-sm text-light-primary font-bold">
+                          {ver.versionLabel} · {ver.actionCode} ({ver.callYear})
+                        </span>
+                        <span className="text-[11px] text-light-on-surface-variant">
+                          {ver.createdAt}
+                        </span>
+                      </div>
+                      {ver.title && (
+                        <strong className="text-body-sm text-light-on-surface">
+                          {ver.title}
+                        </strong>
+                      )}
+                      <span className="text-body-sm text-light-on-surface-variant">
+                        {ver.note}
+                      </span>
+                      <div className="flex justify-end pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            restoreVersionSnapshot(ver.id);
+                            router.push("/gelistirme?mode=manual");
+                          }}
+                          className="px-3 py-1 rounded-sm border border-light-primary text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors"
+                        >
+                          Yükle ve Düzenle →
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {centerView === "samples" && (
+            <section
+              aria-label="Örnek Proje Taslakları"
+              className="relative z-10 w-full max-w-[780px] min-w-0 flex flex-col gap-gutter-md"
+            >
+              <div className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-gutter-sm border-b border-light-outline-variant">
+                  <div>
+                    <span className="font-mono text-mono-sm text-light-secondary uppercase">
+                      {SAMPLE_DRAFTS.length} Örnek Taslak
+                    </span>
+                    <h1 className="font-headline text-title-lg text-light-on-surface">
+                      Örnek Proje Taslakları
+                    </h1>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCenterView("builder")}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low hover:border-light-primary font-label text-label-sm"
+                  >
+                    <Sparkles className="w-4 h-4 text-light-primary" />
+                    <span>{t.createWithAi}</span>
+                  </button>
+                </div>
+
+                <div className="flex flex-col gap-3">
+                  {SAMPLE_DRAFTS.map((s) => (
+                    <div
+                      key={s.title}
+                      className="p-4 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-2"
+                    >
+                      <div className="flex items-center justify-between w-full gap-2">
+                        <span className="font-label text-label-md text-light-on-surface">
+                          {s.title}
+                        </span>
+                        <span className="font-mono text-mono-sm text-light-primary shrink-0">
+                          {s.code}
+                        </span>
+                      </div>
+                      <span className="text-body-sm text-light-on-surface-variant">
+                        {s.meta}
+                      </span>
+                      <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleOpenSampleInEditor(s, false);
+                            setCenterView("builder");
+                          }}
+                          className="px-2.5 py-1 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest hover:border-light-primary font-label text-label-sm"
+                        >
+                          Kuruluma Seç
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenSampleInEditor(s, true)}
+                          className="px-3 py-1 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-sm"
+                        >
+                          Düzenleme Sayfasında Aç →
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
+
           <section
             id="proje-olustur"
-            className="relative z-10 w-full max-w-[780px] min-w-0 flex flex-col gap-gutter-md"
+            className={`relative z-10 w-full max-w-[780px] min-w-0 flex-col gap-gutter-md ${
+              centerView === "builder" ? "flex" : "hidden"
+            }`}
           >
             {/* Üst Arama Kutusu Canlı Sonuçları */}
             {normalizedQuery && (
@@ -1246,7 +1403,10 @@ export default function ProjectStudioPage() {
                     </Link>
                     <button
                       type="button"
-                      onClick={() => setActiveModal("projects")}
+                      onClick={() => {
+                        setCenterView("projects");
+                        setMobileDrawer(null);
+                      }}
                       className="flex-1 py-1.5 rounded-sm border border-light-primary text-light-primary font-label text-label-sm"
                     >
                       Projelerim ({versions.length})
@@ -2773,21 +2933,13 @@ export default function ProjectStudioPage() {
               <div className="flex flex-col">
                 <span className="font-mono text-mono-sm text-light-primary uppercase">
                   {activeModal === "friends"
-                    ? `Ara Panel · ${WELCOME_FRIENDS.length} Kişi`
-                    : activeModal === "groups"
-                    ? `Ara Panel · ${WELCOME_PROJECT_GROUPS.length} Proje Grubu`
-                    : activeModal === "projects"
-                    ? `Ara Panel · ${versions.length} Kayıtlı Proje`
-                    : `Ara Panel · ${SAMPLE_DRAFTS.length} Örnek Taslak`}
+                    ? `Ara Panel · ${colleagues.length} Kişi`
+                    : `Ara Panel · ${allGroups.length} Proje Grubu`}
                 </span>
                 <h3 className="font-headline text-title-md text-light-on-surface">
                   {activeModal === "friends"
                     ? t.allFriends
-                    : activeModal === "groups"
-                    ? t.myProjectGroups
-                    : activeModal === "projects"
-                    ? "Projelerim & Kayıtlı Taslaklar"
-                    : "Örnek Proje Taslakları (4)"}
+                    : t.myProjectGroups}
                 </h3>
               </div>
               <button
@@ -2799,67 +2951,6 @@ export default function ProjectStudioPage() {
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
-
-            {activeModal === "projects" && (
-              <div className="flex flex-col gap-2.5 max-h-[380px] overflow-y-auto pr-1">
-                <div className="p-3 rounded-sm bg-light-surface-container-low border-2 border-light-primary/40 flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] font-bold text-light-primary">
-                      AKTİF ÇALIŞMA TASLAĞI · {draft.actionCode} ({draft.callYear})
-                    </span>
-                  </div>
-                  <strong className="text-body-md text-light-on-surface">
-                    {draft.title}
-                  </strong>
-                  <div className="flex justify-end pt-1">
-                    <Link
-                      href="/gelistirme?mode=manual"
-                      onClick={() => setActiveModal(null)}
-                      className="px-3 py-1.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm"
-                    >
-                      Düzenleme Sayfasında Aç →
-                    </Link>
-                  </div>
-                </div>
-
-                {versions.map((ver) => (
-                  <div
-                    key={ver.id}
-                    className="p-3 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-mono-sm text-light-primary font-bold">
-                        {ver.versionLabel} · {ver.actionCode} ({ver.callYear})
-                      </span>
-                      <span className="text-[11px] text-light-on-surface-variant">
-                        {ver.createdAt}
-                      </span>
-                    </div>
-                    {ver.title && (
-                      <strong className="text-body-sm text-light-on-surface">
-                        {ver.title}
-                      </strong>
-                    )}
-                    <span className="text-body-sm text-light-on-surface-variant">
-                      {ver.note}
-                    </span>
-                    <div className="flex justify-end pt-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          restoreVersionSnapshot(ver.id);
-                          setActiveModal(null);
-                          router.push("/gelistirme?mode=manual");
-                        }}
-                        className="px-3 py-1 rounded-sm border border-light-primary text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors"
-                      >
-                        Yükle ve Düzenle →
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
 
             {activeModal === "friends" && (
               <div className="flex flex-col gap-2 max-h-[360px] overflow-y-auto pr-1">
@@ -2938,45 +3029,6 @@ export default function ProjectStudioPage() {
                 ))}
               </div>
             )}
-
-            {activeModal === "samples" && (
-              <div className="flex flex-col gap-gutter-xs max-h-[360px] overflow-y-auto pr-1">
-                {SAMPLE_DRAFTS.map((s) => (
-                  <div
-                    key={s.title}
-                    className="p-3 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-2"
-                  >
-                    <div className="flex items-center justify-between w-full gap-2">
-                      <span className="font-label text-label-md text-light-on-surface">
-                        {s.title}
-                      </span>
-                      <span className="font-mono text-mono-sm text-light-primary shrink-0">
-                        {s.code}
-                      </span>
-                    </div>
-                    <span className="text-body-sm text-light-on-surface-variant">
-                      {s.meta}
-                    </span>
-                    <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenSampleInEditor(s, false)}
-                        className="px-2.5 py-1 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest hover:border-light-primary font-label text-label-sm"
-                      >
-                        Kuruluma Seç
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenSampleInEditor(s, true)}
-                        className="px-3 py-1 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-sm"
-                      >
-                        Düzenleme Sayfasında Aç →
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
           </article>
         </div>
       )}
@@ -3010,7 +3062,6 @@ export default function ProjectStudioPage() {
         onInviteColleague={inviteColleague}
         onAcceptColleague={acceptColleagueInvite}
         onRemoveColleague={declineOrRemoveColleague}
-        onAddParticipant={handleAddParticipant}
         myGroups={allGroups}
         onJoinGroup={(grp) =>
           setCustomGroups((prev) =>
@@ -3040,7 +3091,6 @@ export default function ProjectStudioPage() {
             router.push("/gelistirme?mode=manual");
           }
         }}
-        onOpenShareForProject={() => setShareModalOpen(true)}
       />
 
       <ProjectShareModal

@@ -1,0 +1,7623 @@
+[
+  {
+    "plate": "01",
+    "name": "Adana",
+    "coordinates": [
+      35.3194,
+      37.0029
+    ],
+    "districts": [
+      {
+        "name": "Aladağ",
+        "coordinates": [
+          35.3951,
+          37.5468
+        ]
+      },
+      {
+        "name": "Ceyhan",
+        "coordinates": [
+          35.8178,
+          37.0289
+        ]
+      },
+      {
+        "name": "Çukurova",
+        "coordinates": [
+          35.2805,
+          37.0485
+        ]
+      },
+      {
+        "name": "Feke",
+        "coordinates": [
+          35.9125,
+          37.8149
+        ]
+      },
+      {
+        "name": "İmamoğlu",
+        "coordinates": [
+          35.662,
+          37.2571
+        ]
+      },
+      {
+        "name": "Karaisalı",
+        "coordinates": [
+          35.0587,
+          37.2571
+        ]
+      },
+      {
+        "name": "Karataş",
+        "coordinates": [
+          35.3851,
+          36.5627
+        ]
+      },
+      {
+        "name": "Kozan",
+        "coordinates": [
+          35.8256,
+          37.4635
+        ]
+      },
+      {
+        "name": "Pozantı",
+        "coordinates": [
+          34.8724,
+          37.4231
+        ]
+      },
+      {
+        "name": "Saimbeyli",
+        "coordinates": [
+          36.0901,
+          37.9914
+        ]
+      },
+      {
+        "name": "Sarıçam",
+        "coordinates": [
+          35.4124,
+          37.0332
+        ]
+      },
+      {
+        "name": "Seyhan",
+        "coordinates": [
+          35.3013,
+          36.9976
+        ]
+      },
+      {
+        "name": "Tufanbeyli",
+        "coordinates": [
+          36.2213,
+          38.2613
+        ]
+      },
+      {
+        "name": "Yumurtalık",
+        "coordinates": [
+          35.7917,
+          36.7674
+        ]
+      },
+      {
+        "name": "Yüreğir",
+        "coordinates": [
+          35.3581,
+          36.9971
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "02",
+    "name": "Adıyaman",
+    "coordinates": [
+      38.2772,
+      37.7636
+    ],
+    "districts": [
+      {
+        "name": "Besni",
+        "coordinates": [
+          37.8616,
+          37.694
+        ]
+      },
+      {
+        "name": "Çelikhan",
+        "coordinates": [
+          38.2423,
+          38.0332
+        ]
+      },
+      {
+        "name": "Gerger",
+        "coordinates": [
+          39.0332,
+          38.0294
+        ]
+      },
+      {
+        "name": "Gölbaşı",
+        "coordinates": [
+          37.6437,
+          37.7847
+        ]
+      },
+      {
+        "name": "Kahta",
+        "coordinates": [
+          38.6215,
+          37.786
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          38.2772,
+          37.7636
+        ]
+      },
+      {
+        "name": "Samsat",
+        "coordinates": [
+          38.4826,
+          37.5794
+        ]
+      },
+      {
+        "name": "Sincik",
+        "coordinates": [
+          38.6194,
+          38.0292
+        ]
+      },
+      {
+        "name": "Tut",
+        "coordinates": [
+          37.9137,
+          37.7953
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "03",
+    "name": "Afyonkarahisar",
+    "coordinates": [
+      30.5387,
+      38.7568
+    ],
+    "districts": [
+      {
+        "name": "Başmakçı",
+        "coordinates": [
+          30.01,
+          37.8974
+        ]
+      },
+      {
+        "name": "Bayat",
+        "coordinates": [
+          30.924,
+          38.9841
+        ]
+      },
+      {
+        "name": "Bolvadin",
+        "coordinates": [
+          31.0478,
+          38.7105
+        ]
+      },
+      {
+        "name": "Çay",
+        "coordinates": [
+          31.0273,
+          38.5925
+        ]
+      },
+      {
+        "name": "Çobanlar",
+        "coordinates": [
+          30.7815,
+          38.7015
+        ]
+      },
+      {
+        "name": "Dazkırı",
+        "coordinates": [
+          29.8606,
+          37.9193
+        ]
+      },
+      {
+        "name": "Dinar",
+        "coordinates": [
+          30.1678,
+          38.067
+        ]
+      },
+      {
+        "name": "Emirdağ",
+        "coordinates": [
+          31.1503,
+          39.0196
+        ]
+      },
+      {
+        "name": "Evciler",
+        "coordinates": [
+          29.8884,
+          38.0389
+        ]
+      },
+      {
+        "name": "Hocalar",
+        "coordinates": [
+          29.9669,
+          38.5728
+        ]
+      },
+      {
+        "name": "İhasaniye",
+        "coordinates": [
+          30.4168,
+          39.032
+        ]
+      },
+      {
+        "name": "İscehisar",
+        "coordinates": [
+          30.7509,
+          38.862
+        ]
+      },
+      {
+        "name": "Kızılören",
+        "coordinates": [
+          30.1491,
+          38.2578
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          30.5387,
+          38.7568
+        ]
+      },
+      {
+        "name": "Sandıklı",
+        "coordinates": [
+          30.2693,
+          38.4649
+        ]
+      },
+      {
+        "name": "Sinanpaşa",
+        "coordinates": [
+          30.2455,
+          38.7452
+        ]
+      },
+      {
+        "name": "Şuhut",
+        "coordinates": [
+          30.5503,
+          38.5357
+        ]
+      },
+      {
+        "name": "Sultandağı",
+        "coordinates": [
+          31.2294,
+          38.5302
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "04",
+    "name": "Ağrı",
+    "coordinates": [
+      43.0488,
+      39.7081
+    ],
+    "districts": [
+      {
+        "name": "Diyadin",
+        "coordinates": [
+          43.6712,
+          39.5398
+        ]
+      },
+      {
+        "name": "Doğubayazit",
+        "coordinates": [
+          44.0811,
+          39.5484
+        ]
+      },
+      {
+        "name": "Eleşkirt",
+        "coordinates": [
+          42.6773,
+          39.7983
+        ]
+      },
+      {
+        "name": "Hamur",
+        "coordinates": [
+          42.9883,
+          39.6094
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          43.0494,
+          39.7078
+        ]
+      },
+      {
+        "name": "Patnos",
+        "coordinates": [
+          42.8629,
+          39.2395
+        ]
+      },
+      {
+        "name": "Taşlıçay",
+        "coordinates": [
+          43.3761,
+          39.6348
+        ]
+      },
+      {
+        "name": "Tutak",
+        "coordinates": [
+          42.7729,
+          39.5394
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "05",
+    "name": "Amasya",
+    "coordinates": [
+      35.8341,
+      40.6522
+    ],
+    "districts": [
+      {
+        "name": "Göynücek",
+        "coordinates": [
+          35.5237,
+          40.3976
+        ]
+      },
+      {
+        "name": "Gümüşhacıköy",
+        "coordinates": [
+          35.2157,
+          40.8737
+        ]
+      },
+      {
+        "name": "Hamamözü",
+        "coordinates": [
+          35.0231,
+          40.7829
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          35.8345,
+          40.6518
+        ]
+      },
+      {
+        "name": "Merzifon",
+        "coordinates": [
+          35.4636,
+          40.8725
+        ]
+      },
+      {
+        "name": "Suluova",
+        "coordinates": [
+          35.6452,
+          40.8345
+        ]
+      },
+      {
+        "name": "Taşova",
+        "coordinates": [
+          36.3219,
+          40.7604
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "06",
+    "name": "Ankara",
+    "coordinates": [
+      32.854,
+      39.9207
+    ],
+    "districts": [
+      {
+        "name": "Akyurt",
+        "coordinates": [
+          33.0865,
+          40.1309
+        ]
+      },
+      {
+        "name": "Altındağ",
+        "coordinates": [
+          32.8517,
+          39.9351
+        ]
+      },
+      {
+        "name": "Ayaş",
+        "coordinates": [
+          32.3326,
+          40.0196
+        ]
+      },
+      {
+        "name": "Bala",
+        "coordinates": [
+          33.1239,
+          39.5531
+        ]
+      },
+      {
+        "name": "Beypazarı",
+        "coordinates": [
+          31.9207,
+          40.168
+        ]
+      },
+      {
+        "name": "Çamlıdere",
+        "coordinates": [
+          32.476,
+          40.4914
+        ]
+      },
+      {
+        "name": "Çankaya",
+        "coordinates": [
+          32.8534,
+          39.92
+        ]
+      },
+      {
+        "name": "Çubuk",
+        "coordinates": [
+          33.0326,
+          40.2387
+        ]
+      },
+      {
+        "name": "Elmadağ",
+        "coordinates": [
+          33.2265,
+          39.9227
+        ]
+      },
+      {
+        "name": "Etimesgut",
+        "coordinates": [
+          32.66,
+          39.9471
+        ]
+      },
+      {
+        "name": "Evren",
+        "coordinates": [
+          33.807,
+          39.0226
+        ]
+      },
+      {
+        "name": "Gölbaşı",
+        "coordinates": [
+          32.8036,
+          39.7899
+        ]
+      },
+      {
+        "name": "Güdül",
+        "coordinates": [
+          32.2433,
+          40.2102
+        ]
+      },
+      {
+        "name": "Haymana",
+        "coordinates": [
+          32.5014,
+          39.4341
+        ]
+      },
+      {
+        "name": "Kahramankazan",
+        "coordinates": [
+          32.6806,
+          40.2053
+        ]
+      },
+      {
+        "name": "Kalecik",
+        "coordinates": [
+          33.409,
+          40.097
+        ]
+      },
+      {
+        "name": "Keçiören",
+        "coordinates": [
+          32.8678,
+          39.9778
+        ]
+      },
+      {
+        "name": "Kızılcahamam",
+        "coordinates": [
+          32.6482,
+          40.4719
+        ]
+      },
+      {
+        "name": "Mamak",
+        "coordinates": [
+          32.8953,
+          39.9349
+        ]
+      },
+      {
+        "name": "Nallıhan",
+        "coordinates": [
+          31.3503,
+          40.1887
+        ]
+      },
+      {
+        "name": "Polatlı",
+        "coordinates": [
+          32.1421,
+          39.5848
+        ]
+      },
+      {
+        "name": "Pursaklar",
+        "coordinates": [
+          32.8839,
+          40.1052
+        ]
+      },
+      {
+        "name": "Şereflikoçhisar",
+        "coordinates": [
+          33.5439,
+          38.9389
+        ]
+      },
+      {
+        "name": "Sincan",
+        "coordinates": [
+          32.5802,
+          39.9624
+        ]
+      },
+      {
+        "name": "Yenimahalle",
+        "coordinates": [
+          32.8102,
+          39.9623
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "07",
+    "name": "Antalya",
+    "coordinates": [
+      30.7032,
+      36.8871
+    ],
+    "districts": [
+      {
+        "name": "Akseki",
+        "coordinates": [
+          31.79,
+          37.0458
+        ]
+      },
+      {
+        "name": "Aksu",
+        "coordinates": [
+          30.8474,
+          36.9486
+        ]
+      },
+      {
+        "name": "Alanya",
+        "coordinates": [
+          31.9987,
+          36.5365
+        ]
+      },
+      {
+        "name": "Demre",
+        "coordinates": [
+          29.9858,
+          36.2419
+        ]
+      },
+      {
+        "name": "Döşemealtı",
+        "coordinates": [
+          30.6012,
+          37.0229
+        ]
+      },
+      {
+        "name": "Elmalı",
+        "coordinates": [
+          29.9167,
+          36.7377
+        ]
+      },
+      {
+        "name": "Finike",
+        "coordinates": [
+          30.1468,
+          36.2984
+        ]
+      },
+      {
+        "name": "Gazipaşa",
+        "coordinates": [
+          32.3145,
+          36.2684
+        ]
+      },
+      {
+        "name": "Gündoğmuş",
+        "coordinates": [
+          31.9996,
+          36.8129
+        ]
+      },
+      {
+        "name": "İbradı",
+        "coordinates": [
+          31.5955,
+          37.0957
+        ]
+      },
+      {
+        "name": "Kaş",
+        "coordinates": [
+          29.6413,
+          36.1993
+        ]
+      },
+      {
+        "name": "Kemer",
+        "coordinates": [
+          30.5592,
+          36.6019
+        ]
+      },
+      {
+        "name": "Kepez",
+        "coordinates": [
+          30.7158,
+          36.9152
+        ]
+      },
+      {
+        "name": "Konyaaltı",
+        "coordinates": [
+          30.6422,
+          36.8649
+        ]
+      },
+      {
+        "name": "Korkuteli",
+        "coordinates": [
+          30.1961,
+          37.0652
+        ]
+      },
+      {
+        "name": "Kumluca",
+        "coordinates": [
+          30.2858,
+          36.3669
+        ]
+      },
+      {
+        "name": "Manavgat",
+        "coordinates": [
+          31.4468,
+          36.7865
+        ]
+      },
+      {
+        "name": "Muratpaşa",
+        "coordinates": [
+          30.7573,
+          36.852
+        ]
+      },
+      {
+        "name": "Serik",
+        "coordinates": [
+          31.1044,
+          36.9172
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "08",
+    "name": "Artvin",
+    "coordinates": [
+      41.821,
+      41.1817
+    ],
+    "districts": [
+      {
+        "name": "Ardanuç",
+        "coordinates": [
+          42.067,
+          41.1214
+        ]
+      },
+      {
+        "name": "Arhavi",
+        "coordinates": [
+          41.3054,
+          41.35
+        ]
+      },
+      {
+        "name": "Borçka",
+        "coordinates": [
+          41.6765,
+          41.3584
+        ]
+      },
+      {
+        "name": "Hopa",
+        "coordinates": [
+          41.4229,
+          41.3923
+        ]
+      },
+      {
+        "name": "Kemalpaşa",
+        "coordinates": [
+          41.5263,
+          41.4813
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          41.8158,
+          41.1824
+        ]
+      },
+      {
+        "name": "Murgul",
+        "coordinates": [
+          41.5617,
+          41.2783
+        ]
+      },
+      {
+        "name": "Şavşat",
+        "coordinates": [
+          42.3556,
+          41.2528
+        ]
+      },
+      {
+        "name": "Yusufeli",
+        "coordinates": [
+          41.5271,
+          40.8107
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "09",
+    "name": "Aydın",
+    "coordinates": [
+      27.8454,
+      37.847
+    ],
+    "districts": [
+      {
+        "name": "Bozdağan",
+        "coordinates": [
+          28.3087,
+          37.6711
+        ]
+      },
+      {
+        "name": "Buharkent",
+        "coordinates": [
+          28.7425,
+          37.9649
+        ]
+      },
+      {
+        "name": "Çine",
+        "coordinates": [
+          28.0594,
+          37.6105
+        ]
+      },
+      {
+        "name": "Didim",
+        "coordinates": [
+          27.2771,
+          37.3552
+        ]
+      },
+      {
+        "name": "Efeler",
+        "coordinates": [
+          27.9004,
+          37.8676
+        ]
+      },
+      {
+        "name": "Germencik",
+        "coordinates": [
+          27.5982,
+          37.8728
+        ]
+      },
+      {
+        "name": "İncirliova",
+        "coordinates": [
+          27.7235,
+          37.8534
+        ]
+      },
+      {
+        "name": "Karacasu",
+        "coordinates": [
+          28.6037,
+          37.7265
+        ]
+      },
+      {
+        "name": "Karpuzlu",
+        "coordinates": [
+          27.8367,
+          37.5614
+        ]
+      },
+      {
+        "name": "Koçarlı",
+        "coordinates": [
+          27.7064,
+          37.7607
+        ]
+      },
+      {
+        "name": "Köşk",
+        "coordinates": [
+          28.0522,
+          37.8535
+        ]
+      },
+      {
+        "name": "Kuşadası",
+        "coordinates": [
+          27.2645,
+          37.8695
+        ]
+      },
+      {
+        "name": "Kuyucak",
+        "coordinates": [
+          28.4602,
+          37.9141
+        ]
+      },
+      {
+        "name": "Nazilli",
+        "coordinates": [
+          28.3242,
+          37.9097
+        ]
+      },
+      {
+        "name": "Söke",
+        "coordinates": [
+          27.4113,
+          37.7504
+        ]
+      },
+      {
+        "name": "Sultanhisar",
+        "coordinates": [
+          28.1542,
+          37.89
+        ]
+      },
+      {
+        "name": "Yenipazar",
+        "coordinates": [
+          28.1957,
+          37.8233
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "10",
+    "name": "Balıkesir",
+    "coordinates": [
+      27.8879,
+      39.6474
+    ],
+    "districts": [
+      {
+        "name": "Altıeylül",
+        "coordinates": [
+          27.8879,
+          39.6316
+        ]
+      },
+      {
+        "name": "Ayvalık",
+        "coordinates": [
+          26.6915,
+          39.318
+        ]
+      },
+      {
+        "name": "Balya",
+        "coordinates": [
+          27.5788,
+          39.7498
+        ]
+      },
+      {
+        "name": "Bandırma",
+        "coordinates": [
+          27.9624,
+          40.2885
+        ]
+      },
+      {
+        "name": "Bigadiç",
+        "coordinates": [
+          28.1312,
+          39.3929
+        ]
+      },
+      {
+        "name": "Burhaniye",
+        "coordinates": [
+          26.9804,
+          39.5028
+        ]
+      },
+      {
+        "name": "Dursunbey",
+        "coordinates": [
+          28.6268,
+          39.585
+        ]
+      },
+      {
+        "name": "Edremit",
+        "coordinates": [
+          27.0202,
+          39.592
+        ]
+      },
+      {
+        "name": "Erdek",
+        "coordinates": [
+          27.7912,
+          40.3953
+        ]
+      },
+      {
+        "name": "Gömeç",
+        "coordinates": [
+          26.8686,
+          39.365
+        ]
+      },
+      {
+        "name": "Gönen",
+        "coordinates": [
+          27.6523,
+          40.1046
+        ]
+      },
+      {
+        "name": "Havran",
+        "coordinates": [
+          27.097,
+          39.559
+        ]
+      },
+      {
+        "name": "İvrindi",
+        "coordinates": [
+          27.4853,
+          39.5819
+        ]
+      },
+      {
+        "name": "Karesi",
+        "coordinates": [
+          27.8849,
+          39.6609
+        ]
+      },
+      {
+        "name": "Kepsut",
+        "coordinates": [
+          28.1599,
+          39.6853
+        ]
+      },
+      {
+        "name": "Manyas",
+        "coordinates": [
+          27.9697,
+          40.0467
+        ]
+      },
+      {
+        "name": "Marmara",
+        "coordinates": [
+          27.5534,
+          40.5871
+        ]
+      },
+      {
+        "name": "Savaştepe",
+        "coordinates": [
+          27.6502,
+          39.3826
+        ]
+      },
+      {
+        "name": "Sındırgı",
+        "coordinates": [
+          28.1749,
+          39.2391
+        ]
+      },
+      {
+        "name": "Susurluk",
+        "coordinates": [
+          28.1578,
+          39.9189
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "11",
+    "name": "Bilecik",
+    "coordinates": [
+      29.9763,
+      40.1392
+    ],
+    "districts": [
+      {
+        "name": "Bozüyük",
+        "coordinates": [
+          30.0346,
+          39.9068
+        ]
+      },
+      {
+        "name": "Gölpazarı",
+        "coordinates": [
+          30.3155,
+          40.2836
+        ]
+      },
+      {
+        "name": "İnhisar",
+        "coordinates": [
+          30.3854,
+          40.0498
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          29.9763,
+          40.1392
+        ]
+      },
+      {
+        "name": "Osmaneli",
+        "coordinates": [
+          30.0155,
+          40.3581
+        ]
+      },
+      {
+        "name": "Pazaryeri",
+        "coordinates": [
+          29.9034,
+          39.9954
+        ]
+      },
+      {
+        "name": "Söğüt",
+        "coordinates": [
+          30.1819,
+          40.0151
+        ]
+      },
+      {
+        "name": "Yenipazar",
+        "coordinates": [
+          30.5192,
+          40.1771
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "12",
+    "name": "Bingöl",
+    "coordinates": [
+      40.4977,
+      38.8846
+    ],
+    "districts": [
+      {
+        "name": "Adaklı",
+        "coordinates": [
+          40.4828,
+          39.2287
+        ]
+      },
+      {
+        "name": "Genç",
+        "coordinates": [
+          40.5533,
+          38.7483
+        ]
+      },
+      {
+        "name": "Karlıova",
+        "coordinates": [
+          41.0101,
+          39.2945
+        ]
+      },
+      {
+        "name": "Kiğı",
+        "coordinates": [
+          40.349,
+          39.31
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          40.4977,
+          38.8846
+        ]
+      },
+      {
+        "name": "Solhan",
+        "coordinates": [
+          41.0542,
+          38.9669
+        ]
+      },
+      {
+        "name": "Yayladere",
+        "coordinates": [
+          40.0685,
+          39.2275
+        ]
+      },
+      {
+        "name": "Yedisu",
+        "coordinates": [
+          40.5452,
+          39.4339
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "13",
+    "name": "Bitlis",
+    "coordinates": [
+      42.107,
+      38.398
+    ],
+    "districts": [
+      {
+        "name": "Adilcevaz",
+        "coordinates": [
+          42.7514,
+          38.7947
+        ]
+      },
+      {
+        "name": "Ahlat",
+        "coordinates": [
+          42.4937,
+          38.7524
+        ]
+      },
+      {
+        "name": "Güroymak",
+        "coordinates": [
+          42.0253,
+          38.5741
+        ]
+      },
+      {
+        "name": "Hizan",
+        "coordinates": [
+          42.4236,
+          38.2215
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          42.1071,
+          38.3972
+        ]
+      },
+      {
+        "name": "Mutki",
+        "coordinates": [
+          41.9184,
+          38.4097
+        ]
+      },
+      {
+        "name": "Tatvan",
+        "coordinates": [
+          42.28,
+          38.5044
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "14",
+    "name": "Bolu",
+    "coordinates": [
+      31.6085,
+      40.7328
+    ],
+    "districts": [
+      {
+        "name": "Dörtdivan",
+        "coordinates": [
+          32.0626,
+          40.7207
+        ]
+      },
+      {
+        "name": "Gerede",
+        "coordinates": [
+          32.2017,
+          40.7974
+        ]
+      },
+      {
+        "name": "Göynük",
+        "coordinates": [
+          30.7859,
+          40.3988
+        ]
+      },
+      {
+        "name": "Kıbrıscık",
+        "coordinates": [
+          31.848,
+          40.4099
+        ]
+      },
+      {
+        "name": "Mengen",
+        "coordinates": [
+          32.0733,
+          40.9389
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          31.6085,
+          40.7328
+        ]
+      },
+      {
+        "name": "Mudurnu",
+        "coordinates": [
+          31.2113,
+          40.4661
+        ]
+      },
+      {
+        "name": "Seben",
+        "coordinates": [
+          31.5735,
+          40.4116
+        ]
+      },
+      {
+        "name": "Yeniçağa",
+        "coordinates": [
+          32.0298,
+          40.7713
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "15",
+    "name": "Burdur",
+    "coordinates": [
+      30.2819,
+      37.7181
+    ],
+    "districts": [
+      {
+        "name": "Ağlasun",
+        "coordinates": [
+          30.5339,
+          37.6493
+        ]
+      },
+      {
+        "name": "Altınyayla",
+        "coordinates": [
+          29.5468,
+          36.9983
+        ]
+      },
+      {
+        "name": "Bucak",
+        "coordinates": [
+          30.588,
+          37.4565
+        ]
+      },
+      {
+        "name": "Çavdır",
+        "coordinates": [
+          29.6906,
+          37.1555
+        ]
+      },
+      {
+        "name": "Çeltikçi",
+        "coordinates": [
+          30.4826,
+          37.5338
+        ]
+      },
+      {
+        "name": "Gölhisar",
+        "coordinates": [
+          29.5107,
+          37.1511
+        ]
+      },
+      {
+        "name": "Karamanlı",
+        "coordinates": [
+          29.8279,
+          37.3726
+        ]
+      },
+      {
+        "name": "Kemer",
+        "coordinates": [
+          30.0611,
+          37.3533
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          30.2827,
+          37.7146
+        ]
+      },
+      {
+        "name": "Tefenni",
+        "coordinates": [
+          29.7721,
+          37.3078
+        ]
+      },
+      {
+        "name": "Yeşilova",
+        "coordinates": [
+          29.7533,
+          37.5061
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "16",
+    "name": "Bursa",
+    "coordinates": [
+      29.0608,
+      40.1885
+    ],
+    "districts": [
+      {
+        "name": "Büyükorhan",
+        "coordinates": [
+          28.8861,
+          39.7708
+        ]
+      },
+      {
+        "name": "Gemlik",
+        "coordinates": [
+          29.1521,
+          40.4344
+        ]
+      },
+      {
+        "name": "Gürsu",
+        "coordinates": [
+          29.1921,
+          40.2182
+        ]
+      },
+      {
+        "name": "Harmancık",
+        "coordinates": [
+          29.1547,
+          39.6768
+        ]
+      },
+      {
+        "name": "İnegöl",
+        "coordinates": [
+          29.5096,
+          40.08
+        ]
+      },
+      {
+        "name": "İznik",
+        "coordinates": [
+          29.7197,
+          40.4294
+        ]
+      },
+      {
+        "name": "Karacabey",
+        "coordinates": [
+          28.3586,
+          40.216
+        ]
+      },
+      {
+        "name": "Keles",
+        "coordinates": [
+          29.2335,
+          39.9125
+        ]
+      },
+      {
+        "name": "Kestel",
+        "coordinates": [
+          29.2126,
+          40.2006
+        ]
+      },
+      {
+        "name": "Mudanya",
+        "coordinates": [
+          28.8884,
+          40.3734
+        ]
+      },
+      {
+        "name": "Mustafakemalpaşa",
+        "coordinates": [
+          28.4083,
+          40.0377
+        ]
+      },
+      {
+        "name": "Nilüfer",
+        "coordinates": [
+          28.9771,
+          40.2164
+        ]
+      },
+      {
+        "name": "Orhaneli",
+        "coordinates": [
+          28.9867,
+          39.9038
+        ]
+      },
+      {
+        "name": "Orhangazi",
+        "coordinates": [
+          29.3085,
+          40.4906
+        ]
+      },
+      {
+        "name": "Osmangazi",
+        "coordinates": [
+          29.0602,
+          40.1961
+        ]
+      },
+      {
+        "name": "Yenişehir",
+        "coordinates": [
+          29.6506,
+          40.2642
+        ]
+      },
+      {
+        "name": "Yıldırım",
+        "coordinates": [
+          29.1272,
+          40.1915
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "17",
+    "name": "Çanakkale",
+    "coordinates": [
+      26.4086,
+      40.1466
+    ],
+    "districts": [
+      {
+        "name": "Ayvacık",
+        "coordinates": [
+          26.3996,
+          39.6019
+        ]
+      },
+      {
+        "name": "Bayramiç",
+        "coordinates": [
+          26.6118,
+          39.8094
+        ]
+      },
+      {
+        "name": "Biga",
+        "coordinates": [
+          27.2465,
+          40.2259
+        ]
+      },
+      {
+        "name": "Bozcaada",
+        "coordinates": [
+          26.0325,
+          39.8223
+        ]
+      },
+      {
+        "name": "Çan",
+        "coordinates": [
+          27.0491,
+          40.0282
+        ]
+      },
+      {
+        "name": "Eeceabat",
+        "coordinates": [
+          26.3592,
+          40.1843
+        ]
+      },
+      {
+        "name": "Ezine",
+        "coordinates": [
+          26.3351,
+          39.7872
+        ]
+      },
+      {
+        "name": "Gelibolu",
+        "coordinates": [
+          26.6703,
+          40.4141
+        ]
+      },
+      {
+        "name": "Gökçeada",
+        "coordinates": [
+          25.8397,
+          40.1614
+        ]
+      },
+      {
+        "name": "Lapseki",
+        "coordinates": [
+          26.6835,
+          40.3441
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          26.4086,
+          40.1466
+        ]
+      },
+      {
+        "name": "Yenice",
+        "coordinates": [
+          27.2594,
+          39.9296
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "18",
+    "name": "Çankırı",
+    "coordinates": [
+      33.6153,
+      40.5972
+    ],
+    "districts": [
+      {
+        "name": "Atkaracalar",
+        "coordinates": [
+          33.0754,
+          40.8161
+        ]
+      },
+      {
+        "name": "Bayramören",
+        "coordinates": [
+          33.204,
+          40.9431
+        ]
+      },
+      {
+        "name": "Çerkeş",
+        "coordinates": [
+          32.8918,
+          40.8122
+        ]
+      },
+      {
+        "name": "Eldivan",
+        "coordinates": [
+          33.4971,
+          40.5303
+        ]
+      },
+      {
+        "name": "Ilgaz",
+        "coordinates": [
+          33.6253,
+          40.9249
+        ]
+      },
+      {
+        "name": "Kızılırmak",
+        "coordinates": [
+          33.985,
+          40.3445
+        ]
+      },
+      {
+        "name": "Korgun",
+        "coordinates": [
+          33.5184,
+          40.7346
+        ]
+      },
+      {
+        "name": "Kurşunlu",
+        "coordinates": [
+          33.2634,
+          40.843
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          33.6153,
+          40.5972
+        ]
+      },
+      {
+        "name": "Orta",
+        "coordinates": [
+          33.1077,
+          40.627
+        ]
+      },
+      {
+        "name": "Şabanözü",
+        "coordinates": [
+          33.2825,
+          40.4833
+        ]
+      },
+      {
+        "name": "Yapraklı",
+        "coordinates": [
+          33.7787,
+          40.7572
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "19",
+    "name": "Çorum",
+    "coordinates": [
+      34.954,
+      40.5498
+    ],
+    "districts": [
+      {
+        "name": "Alaca",
+        "coordinates": [
+          34.8412,
+          40.1684
+        ]
+      },
+      {
+        "name": "Bayat",
+        "coordinates": [
+          34.2585,
+          40.6425
+        ]
+      },
+      {
+        "name": "Boğazkale",
+        "coordinates": [
+          34.608,
+          40.022
+        ]
+      },
+      {
+        "name": "Dodurga",
+        "coordinates": [
+          34.8107,
+          40.8576
+        ]
+      },
+      {
+        "name": "İskilip",
+        "coordinates": [
+          34.4748,
+          40.7286
+        ]
+      },
+      {
+        "name": "Kargı",
+        "coordinates": [
+          34.4871,
+          41.1345
+        ]
+      },
+      {
+        "name": "Laçin",
+        "coordinates": [
+          34.8865,
+          40.7717
+        ]
+      },
+      {
+        "name": "Mecitözü",
+        "coordinates": [
+          35.2953,
+          40.5206
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          34.9536,
+          40.5499
+        ]
+      },
+      {
+        "name": "Oğuzlar",
+        "coordinates": [
+          34.7036,
+          40.756
+        ]
+      },
+      {
+        "name": "Ortaköy",
+        "coordinates": [
+          35.251,
+          40.2729
+        ]
+      },
+      {
+        "name": "Osmancık",
+        "coordinates": [
+          34.8009,
+          40.9714
+        ]
+      },
+      {
+        "name": "Sungurlu",
+        "coordinates": [
+          34.3754,
+          40.1666
+        ]
+      },
+      {
+        "name": "Uğurludağ",
+        "coordinates": [
+          34.4516,
+          40.4455
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "20",
+    "name": "Denizli",
+    "coordinates": [
+      29.0965,
+      37.783
+    ],
+    "districts": [
+      {
+        "name": "Acıpayam",
+        "coordinates": [
+          29.3494,
+          37.4272
+        ]
+      },
+      {
+        "name": "Babadağ",
+        "coordinates": [
+          28.8572,
+          37.8078
+        ]
+      },
+      {
+        "name": "Baklan",
+        "coordinates": [
+          29.6068,
+          37.9767
+        ]
+      },
+      {
+        "name": "Bekilli",
+        "coordinates": [
+          29.4218,
+          38.2267
+        ]
+      },
+      {
+        "name": "Beyağaç",
+        "coordinates": [
+          28.896,
+          37.2356
+        ]
+      },
+      {
+        "name": "Bozkurt",
+        "coordinates": [
+          29.6081,
+          37.8237
+        ]
+      },
+      {
+        "name": "Buldan",
+        "coordinates": [
+          28.826,
+          38.0466
+        ]
+      },
+      {
+        "name": "Çal",
+        "coordinates": [
+          29.3973,
+          38.0823
+        ]
+      },
+      {
+        "name": "Çameli",
+        "coordinates": [
+          29.344,
+          37.0757
+        ]
+      },
+      {
+        "name": "Çardak",
+        "coordinates": [
+          29.662,
+          37.829
+        ]
+      },
+      {
+        "name": "Çivril",
+        "coordinates": [
+          29.7387,
+          38.3013
+        ]
+      },
+      {
+        "name": "Güney",
+        "coordinates": [
+          29.0642,
+          38.154
+        ]
+      },
+      {
+        "name": "Honaz",
+        "coordinates": [
+          29.2674,
+          37.755
+        ]
+      },
+      {
+        "name": "Kale",
+        "coordinates": [
+          28.8451,
+          37.4434
+        ]
+      },
+      {
+        "name": "Merkezefendi",
+        "coordinates": [
+          29.0371,
+          37.7874
+        ]
+      },
+      {
+        "name": "Pamukkale",
+        "coordinates": [
+          29.1033,
+          37.7625
+        ]
+      },
+      {
+        "name": "Sarayköy",
+        "coordinates": [
+          28.9254,
+          37.9241
+        ]
+      },
+      {
+        "name": "Serinhisar",
+        "coordinates": [
+          29.2636,
+          37.5807
+        ]
+      },
+      {
+        "name": "Tavas",
+        "coordinates": [
+          29.0712,
+          37.5729
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "21",
+    "name": "Diyarbakır",
+    "coordinates": [
+      40.1836,
+      37.9305
+    ],
+    "districts": [
+      {
+        "name": "Bağlar",
+        "coordinates": [
+          40.1935,
+          37.9234
+        ]
+      },
+      {
+        "name": "Bismil",
+        "coordinates": [
+          40.6639,
+          37.8517
+        ]
+      },
+      {
+        "name": "Çermik",
+        "coordinates": [
+          39.4501,
+          38.1358
+        ]
+      },
+      {
+        "name": "Çınar",
+        "coordinates": [
+          40.4135,
+          37.7241
+        ]
+      },
+      {
+        "name": "Çüngüş",
+        "coordinates": [
+          39.2884,
+          38.2123
+        ]
+      },
+      {
+        "name": "Dicle",
+        "coordinates": [
+          40.0722,
+          38.3678
+        ]
+      },
+      {
+        "name": "Eğil",
+        "coordinates": [
+          40.0844,
+          38.2575
+        ]
+      },
+      {
+        "name": "Ergani",
+        "coordinates": [
+          39.7592,
+          38.2648
+        ]
+      },
+      {
+        "name": "Hani",
+        "coordinates": [
+          40.3981,
+          38.4095
+        ]
+      },
+      {
+        "name": "Hazro",
+        "coordinates": [
+          40.7815,
+          38.254
+        ]
+      },
+      {
+        "name": "Kayapınar",
+        "coordinates": [
+          40.1807,
+          37.9398
+        ]
+      },
+      {
+        "name": "Kocaköy",
+        "coordinates": [
+          40.5028,
+          38.29
+        ]
+      },
+      {
+        "name": "Kulp",
+        "coordinates": [
+          41.0122,
+          38.5018
+        ]
+      },
+      {
+        "name": "Lice",
+        "coordinates": [
+          40.6476,
+          38.4602
+        ]
+      },
+      {
+        "name": "Silvan",
+        "coordinates": [
+          41.0005,
+          38.1423
+        ]
+      },
+      {
+        "name": "Sur",
+        "coordinates": [
+          40.2367,
+          37.911
+        ]
+      },
+      {
+        "name": "Yenişehir",
+        "coordinates": [
+          40.226,
+          37.9409
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "22",
+    "name": "Edirne",
+    "coordinates": [
+      26.5556,
+      41.6771
+    ],
+    "districts": [
+      {
+        "name": "Enez",
+        "coordinates": [
+          26.0845,
+          40.725
+        ]
+      },
+      {
+        "name": "Havsa",
+        "coordinates": [
+          26.8217,
+          41.5492
+        ]
+      },
+      {
+        "name": "İpsala",
+        "coordinates": [
+          26.3841,
+          40.922
+        ]
+      },
+      {
+        "name": "Keşan",
+        "coordinates": [
+          26.6301,
+          40.8554
+        ]
+      },
+      {
+        "name": "Lalapaşa",
+        "coordinates": [
+          26.736,
+          41.839
+        ]
+      },
+      {
+        "name": "Meriç",
+        "coordinates": [
+          26.4201,
+          41.1915
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          26.5556,
+          41.6771
+        ]
+      },
+      {
+        "name": "Süloğlu",
+        "coordinates": [
+          26.9074,
+          41.7647
+        ]
+      },
+      {
+        "name": "Uzunköprü",
+        "coordinates": [
+          26.6877,
+          41.2669
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "23",
+    "name": "Elâzığ",
+    "coordinates": [
+      39.2125,
+      38.675
+    ],
+    "districts": [
+      {
+        "name": "Ağın",
+        "coordinates": [
+          38.7143,
+          38.9437
+        ]
+      },
+      {
+        "name": "Alacakaya",
+        "coordinates": [
+          39.851,
+          38.4527
+        ]
+      },
+      {
+        "name": "Arıcak",
+        "coordinates": [
+          40.1389,
+          38.5643
+        ]
+      },
+      {
+        "name": "Baskil",
+        "coordinates": [
+          38.8248,
+          38.5689
+        ]
+      },
+      {
+        "name": "Karakoçan",
+        "coordinates": [
+          40.0373,
+          38.954
+        ]
+      },
+      {
+        "name": "Keban",
+        "coordinates": [
+          38.7404,
+          38.7943
+        ]
+      },
+      {
+        "name": "Kovancılar",
+        "coordinates": [
+          39.8723,
+          38.7206
+        ]
+      },
+      {
+        "name": "Maden",
+        "coordinates": [
+          39.6736,
+          38.3937
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          39.2125,
+          38.675
+        ]
+      },
+      {
+        "name": "Palu",
+        "coordinates": [
+          39.931,
+          38.6946
+        ]
+      },
+      {
+        "name": "Sivrice",
+        "coordinates": [
+          39.3075,
+          38.4485
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "24",
+    "name": "Erzincan",
+    "coordinates": [
+      39.491,
+      39.7467
+    ],
+    "districts": [
+      {
+        "name": "Çayırlı",
+        "coordinates": [
+          40.0368,
+          39.8041
+        ]
+      },
+      {
+        "name": "İliç",
+        "coordinates": [
+          38.5645,
+          39.4563
+        ]
+      },
+      {
+        "name": "Kemah",
+        "coordinates": [
+          39.0349,
+          39.6022
+        ]
+      },
+      {
+        "name": "Kemaliye",
+        "coordinates": [
+          38.4965,
+          39.2619
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          39.4904,
+          39.7463
+        ]
+      },
+      {
+        "name": "Otlukbeli",
+        "coordinates": [
+          40.0233,
+          39.974
+        ]
+      },
+      {
+        "name": "Refahiye",
+        "coordinates": [
+          38.768,
+          39.8996
+        ]
+      },
+      {
+        "name": "Tercan",
+        "coordinates": [
+          40.3829,
+          39.7765
+        ]
+      },
+      {
+        "name": "Üzümlü",
+        "coordinates": [
+          39.701,
+          39.7099
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "25",
+    "name": "Erzurum",
+    "coordinates": [
+      41.2659,
+      39.9003
+    ],
+    "districts": [
+      {
+        "name": "Aşkale",
+        "coordinates": [
+          40.6975,
+          39.9207
+        ]
+      },
+      {
+        "name": "Aziziye",
+        "coordinates": [
+          41.112,
+          39.9432
+        ]
+      },
+      {
+        "name": "Çat",
+        "coordinates": [
+          40.9774,
+          39.6119
+        ]
+      },
+      {
+        "name": "Hınıs",
+        "coordinates": [
+          41.7017,
+          39.3577
+        ]
+      },
+      {
+        "name": "Horasan",
+        "coordinates": [
+          42.1738,
+          40.0427
+        ]
+      },
+      {
+        "name": "İspir",
+        "coordinates": [
+          40.9998,
+          40.4831
+        ]
+      },
+      {
+        "name": "Karaçoban",
+        "coordinates": [
+          42.1026,
+          39.3468
+        ]
+      },
+      {
+        "name": "Karayazı",
+        "coordinates": [
+          42.1455,
+          39.7027
+        ]
+      },
+      {
+        "name": "Köprüköy",
+        "coordinates": [
+          41.9204,
+          39.902
+        ]
+      },
+      {
+        "name": "Narman",
+        "coordinates": [
+          41.8711,
+          40.3451
+        ]
+      },
+      {
+        "name": "Oltu",
+        "coordinates": [
+          41.9961,
+          40.5459
+        ]
+      },
+      {
+        "name": "Olur",
+        "coordinates": [
+          42.1285,
+          40.8277
+        ]
+      },
+      {
+        "name": "Palandöken",
+        "coordinates": [
+          41.2716,
+          39.8887
+        ]
+      },
+      {
+        "name": "Pasinler",
+        "coordinates": [
+          41.6733,
+          39.9789
+        ]
+      },
+      {
+        "name": "Pazaryolu",
+        "coordinates": [
+          40.7717,
+          40.4173
+        ]
+      },
+      {
+        "name": "Şenkaya",
+        "coordinates": [
+          42.342,
+          40.5601
+        ]
+      },
+      {
+        "name": "Tekman",
+        "coordinates": [
+          41.505,
+          39.6457
+        ]
+      },
+      {
+        "name": "Tortum",
+        "coordinates": [
+          41.5508,
+          40.2972
+        ]
+      },
+      {
+        "name": "Uzundere",
+        "coordinates": [
+          41.548,
+          40.5328
+        ]
+      },
+      {
+        "name": "Yakutiye",
+        "coordinates": [
+          41.2729,
+          39.9065
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "26",
+    "name": "Eskişehir",
+    "coordinates": [
+      30.5113,
+      39.7806
+    ],
+    "districts": [
+      {
+        "name": "Alpu",
+        "coordinates": [
+          30.9586,
+          39.7657
+        ]
+      },
+      {
+        "name": "Beylikova",
+        "coordinates": [
+          31.2074,
+          39.6872
+        ]
+      },
+      {
+        "name": "Çifteler",
+        "coordinates": [
+          31.0383,
+          39.3771
+        ]
+      },
+      {
+        "name": "Günyüzü",
+        "coordinates": [
+          31.8093,
+          39.3841
+        ]
+      },
+      {
+        "name": "Han",
+        "coordinates": [
+          30.8619,
+          39.1586
+        ]
+      },
+      {
+        "name": "İnönü",
+        "coordinates": [
+          30.143,
+          39.8164
+        ]
+      },
+      {
+        "name": "Mahmudiye",
+        "coordinates": [
+          30.9863,
+          39.4943
+        ]
+      },
+      {
+        "name": "Mihalgazi",
+        "coordinates": [
+          30.577,
+          40.0262
+        ]
+      },
+      {
+        "name": "Mihalıççık",
+        "coordinates": [
+          31.4952,
+          39.8661
+        ]
+      },
+      {
+        "name": "Odunpazarı",
+        "coordinates": [
+          30.5433,
+          39.7665
+        ]
+      },
+      {
+        "name": "Sarıcakaya",
+        "coordinates": [
+          30.6207,
+          40.0376
+        ]
+      },
+      {
+        "name": "Seyitgazi",
+        "coordinates": [
+          30.6961,
+          39.4437
+        ]
+      },
+      {
+        "name": "Sivrihisar",
+        "coordinates": [
+          31.5362,
+          39.4475
+        ]
+      },
+      {
+        "name": "Tepebaşı",
+        "coordinates": [
+          30.5013,
+          39.7836
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "27",
+    "name": "Gaziantep",
+    "coordinates": [
+      37.3795,
+      37.0626
+    ],
+    "districts": [
+      {
+        "name": "Araban",
+        "coordinates": [
+          37.6885,
+          37.4252
+        ]
+      },
+      {
+        "name": "İslahiye",
+        "coordinates": [
+          36.6301,
+          37.0225
+        ]
+      },
+      {
+        "name": "Karkamış",
+        "coordinates": [
+          37.9979,
+          36.8337
+        ]
+      },
+      {
+        "name": "Nizip",
+        "coordinates": [
+          37.7971,
+          37.0101
+        ]
+      },
+      {
+        "name": "Nurdağı",
+        "coordinates": [
+          36.7407,
+          37.1756
+        ]
+      },
+      {
+        "name": "Oğuzeli",
+        "coordinates": [
+          37.515,
+          36.9624
+        ]
+      },
+      {
+        "name": "Şahinbey",
+        "coordinates": [
+          37.3697,
+          37.0457
+        ]
+      },
+      {
+        "name": "Şehitkamil",
+        "coordinates": [
+          37.3912,
+          37.0881
+        ]
+      },
+      {
+        "name": "Yavuzeli",
+        "coordinates": [
+          37.5664,
+          37.316
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "28",
+    "name": "Giresun",
+    "coordinates": [
+      38.3817,
+      40.9166
+    ],
+    "districts": [
+      {
+        "name": "Alucra",
+        "coordinates": [
+          38.7641,
+          40.3202
+        ]
+      },
+      {
+        "name": "Bulancak",
+        "coordinates": [
+          38.2317,
+          40.9382
+        ]
+      },
+      {
+        "name": "Çamoluk",
+        "coordinates": [
+          38.7348,
+          40.1344
+        ]
+      },
+      {
+        "name": "Çanakçı",
+        "coordinates": [
+          39.0095,
+          40.9167
+        ]
+      },
+      {
+        "name": "Dereli",
+        "coordinates": [
+          38.4507,
+          40.7379
+        ]
+      },
+      {
+        "name": "Doğankent",
+        "coordinates": [
+          38.9164,
+          40.81
+        ]
+      },
+      {
+        "name": "Espiye",
+        "coordinates": [
+          38.7064,
+          40.9493
+        ]
+      },
+      {
+        "name": "Eynesil",
+        "coordinates": [
+          39.1401,
+          41.0638
+        ]
+      },
+      {
+        "name": "Görele",
+        "coordinates": [
+          39.0019,
+          41.0316
+        ]
+      },
+      {
+        "name": "Güce",
+        "coordinates": [
+          38.8075,
+          40.8931
+        ]
+      },
+      {
+        "name": "Keşap",
+        "coordinates": [
+          38.5129,
+          40.9171
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          38.3817,
+          40.9166
+        ]
+      },
+      {
+        "name": "Piraziz",
+        "coordinates": [
+          38.1247,
+          40.9527
+        ]
+      },
+      {
+        "name": "Şebinkarahisar",
+        "coordinates": [
+          38.4208,
+          40.2883
+        ]
+      },
+      {
+        "name": "Tirebolu",
+        "coordinates": [
+          38.8138,
+          41.0073
+        ]
+      },
+      {
+        "name": "Yağlıdere",
+        "coordinates": [
+          38.6254,
+          40.8617
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "29",
+    "name": "Gümüşhane",
+    "coordinates": [
+      39.4786,
+      40.4582
+    ],
+    "districts": [
+      {
+        "name": "Kelkit",
+        "coordinates": [
+          39.4363,
+          40.1294
+        ]
+      },
+      {
+        "name": "Köse",
+        "coordinates": [
+          39.6528,
+          40.2115
+        ]
+      },
+      {
+        "name": "Kürtün",
+        "coordinates": [
+          39.0862,
+          40.7019
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          39.4782,
+          40.4585
+        ]
+      },
+      {
+        "name": "Şiran",
+        "coordinates": [
+          39.1265,
+          40.1895
+        ]
+      },
+      {
+        "name": "Torul",
+        "coordinates": [
+          39.2927,
+          40.5566
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "30",
+    "name": "Hakkari",
+    "coordinates": [
+      43.74,
+      37.5693
+    ],
+    "districts": [
+      {
+        "name": "Çukurca",
+        "coordinates": [
+          43.611,
+          37.2468
+        ]
+      },
+      {
+        "name": "Derecik",
+        "coordinates": [
+          44.3113,
+          37.0817
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          43.7352,
+          37.5738
+        ]
+      },
+      {
+        "name": "Şemdinli",
+        "coordinates": [
+          44.5746,
+          37.3042
+        ]
+      },
+      {
+        "name": "Yüksekova",
+        "coordinates": [
+          44.2807,
+          37.573
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "31",
+    "name": "Hatay",
+    "coordinates": [
+      36.1602,
+      36.2025
+    ],
+    "districts": [
+      {
+        "name": "Altınözü",
+        "coordinates": [
+          36.248,
+          36.1156
+        ]
+      },
+      {
+        "name": "Antakya",
+        "coordinates": [
+          36.1602,
+          36.2025
+        ]
+      },
+      {
+        "name": "Arsuz",
+        "coordinates": [
+          35.8973,
+          36.4163
+        ]
+      },
+      {
+        "name": "Belen",
+        "coordinates": [
+          36.1955,
+          36.4914
+        ]
+      },
+      {
+        "name": "Defne",
+        "coordinates": [
+          36.1477,
+          36.1953
+        ]
+      },
+      {
+        "name": "Dörtyol",
+        "coordinates": [
+          36.2218,
+          36.84
+        ]
+      },
+      {
+        "name": "Erzin",
+        "coordinates": [
+          36.1979,
+          36.9524
+        ]
+      },
+      {
+        "name": "Hassa",
+        "coordinates": [
+          36.522,
+          36.7986
+        ]
+      },
+      {
+        "name": "İskenderun",
+        "coordinates": [
+          36.1756,
+          36.5846
+        ]
+      },
+      {
+        "name": "Kırıkhan",
+        "coordinates": [
+          36.3622,
+          36.4982
+        ]
+      },
+      {
+        "name": "Kumlu",
+        "coordinates": [
+          36.4541,
+          36.3647
+        ]
+      },
+      {
+        "name": "Payas",
+        "coordinates": [
+          36.2272,
+          36.7612
+        ]
+      },
+      {
+        "name": "Reyhanlı",
+        "coordinates": [
+          36.5674,
+          36.2685
+        ]
+      },
+      {
+        "name": "Samandağ",
+        "coordinates": [
+          35.977,
+          36.0837
+        ]
+      },
+      {
+        "name": "Yayladağı",
+        "coordinates": [
+          36.0638,
+          35.9025
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "32",
+    "name": "Isparta",
+    "coordinates": [
+      30.5551,
+      37.7635
+    ],
+    "districts": [
+      {
+        "name": "Aksu",
+        "coordinates": [
+          31.0711,
+          37.799
+        ]
+      },
+      {
+        "name": "Atabey",
+        "coordinates": [
+          30.6374,
+          37.9509
+        ]
+      },
+      {
+        "name": "Eğirdir",
+        "coordinates": [
+          30.8482,
+          37.8739
+        ]
+      },
+      {
+        "name": "Gelendost",
+        "coordinates": [
+          31.015,
+          38.1212
+        ]
+      },
+      {
+        "name": "Gönen",
+        "coordinates": [
+          30.5146,
+          37.9548
+        ]
+      },
+      {
+        "name": "Keçiborlu",
+        "coordinates": [
+          30.297,
+          37.9463
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          30.5551,
+          37.7635
+        ]
+      },
+      {
+        "name": "Şarkikaraağaç",
+        "coordinates": [
+          31.3583,
+          38.0792
+        ]
+      },
+      {
+        "name": "Senirkent",
+        "coordinates": [
+          30.5505,
+          38.1084
+        ]
+      },
+      {
+        "name": "Sütçüler",
+        "coordinates": [
+          30.9811,
+          37.4955
+        ]
+      },
+      {
+        "name": "Uluborlu",
+        "coordinates": [
+          30.4485,
+          38.0782
+        ]
+      },
+      {
+        "name": "Yalvaç",
+        "coordinates": [
+          31.1788,
+          38.2972
+        ]
+      },
+      {
+        "name": "Yenişarbademli",
+        "coordinates": [
+          31.3896,
+          37.7097
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "33",
+    "name": "Mersin",
+    "coordinates": [
+      34.6228,
+      36.7895
+    ],
+    "districts": [
+      {
+        "name": "Akdeniz",
+        "coordinates": [
+          34.655,
+          36.8226
+        ]
+      },
+      {
+        "name": "Anamur",
+        "coordinates": [
+          32.8667,
+          36.0702
+        ]
+      },
+      {
+        "name": "Aydıncık",
+        "coordinates": [
+          33.3383,
+          36.1525
+        ]
+      },
+      {
+        "name": "Bozyazı",
+        "coordinates": [
+          32.9757,
+          36.1017
+        ]
+      },
+      {
+        "name": "Çamlıyayla",
+        "coordinates": [
+          34.5934,
+          37.1669
+        ]
+      },
+      {
+        "name": "Erdemli",
+        "coordinates": [
+          34.3101,
+          36.6058
+        ]
+      },
+      {
+        "name": "Gülnar",
+        "coordinates": [
+          33.4015,
+          36.3381
+        ]
+      },
+      {
+        "name": "Mezitli",
+        "coordinates": [
+          34.5235,
+          36.7459
+        ]
+      },
+      {
+        "name": "Mut",
+        "coordinates": [
+          33.437,
+          36.6453
+        ]
+      },
+      {
+        "name": "Silifke",
+        "coordinates": [
+          33.9255,
+          36.3763
+        ]
+      },
+      {
+        "name": "Tarsus",
+        "coordinates": [
+          34.8956,
+          36.9166
+        ]
+      },
+      {
+        "name": "Toroslar",
+        "coordinates": [
+          34.61,
+          36.829
+        ]
+      },
+      {
+        "name": "Yenişehir",
+        "coordinates": [
+          34.5651,
+          36.7858
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "34",
+    "name": "İstanbul",
+    "coordinates": [
+      28.9781,
+      41.0112
+    ],
+    "districts": [
+      {
+        "name": "Adalar",
+        "coordinates": [
+          29.1274,
+          40.8733
+        ]
+      },
+      {
+        "name": "Arnavutköy",
+        "coordinates": [
+          28.7397,
+          41.1831
+        ]
+      },
+      {
+        "name": "Ataşehir",
+        "coordinates": [
+          29.0988,
+          40.9974
+        ]
+      },
+      {
+        "name": "Avcılar",
+        "coordinates": [
+          28.7218,
+          40.9796
+        ]
+      },
+      {
+        "name": "Bağcılar",
+        "coordinates": [
+          28.8565,
+          41.0344
+        ]
+      },
+      {
+        "name": "Bahçelievler",
+        "coordinates": [
+          28.8583,
+          40.9984
+        ]
+      },
+      {
+        "name": "Bakırköy",
+        "coordinates": [
+          28.8741,
+          40.981
+        ]
+      },
+      {
+        "name": "Başakşehir",
+        "coordinates": [
+          28.8073,
+          41.1179
+        ]
+      },
+      {
+        "name": "Bayrampaşa",
+        "coordinates": [
+          28.9109,
+          41.0354
+        ]
+      },
+      {
+        "name": "Beşiktaş",
+        "coordinates": [
+          29.0063,
+          41.0432
+        ]
+      },
+      {
+        "name": "Beykoz",
+        "coordinates": [
+          29.0978,
+          41.1262
+        ]
+      },
+      {
+        "name": "Beylikdüzü",
+        "coordinates": [
+          28.6451,
+          40.9996
+        ]
+      },
+      {
+        "name": "Beyoğlu",
+        "coordinates": [
+          28.9851,
+          41.0369
+        ]
+      },
+      {
+        "name": "Büyükçekmece",
+        "coordinates": [
+          28.5888,
+          41.017
+        ]
+      },
+      {
+        "name": "Çatalca",
+        "coordinates": [
+          28.4608,
+          41.1437
+        ]
+      },
+      {
+        "name": "Çekmeköy",
+        "coordinates": [
+          29.1906,
+          41.0157
+        ]
+      },
+      {
+        "name": "Esenler",
+        "coordinates": [
+          28.8821,
+          41.038
+        ]
+      },
+      {
+        "name": "Esenyurt",
+        "coordinates": [
+          28.6794,
+          41.0349
+        ]
+      },
+      {
+        "name": "Eyüpsultan",
+        "coordinates": [
+          28.934,
+          41.0477
+        ]
+      },
+      {
+        "name": "Fatih",
+        "coordinates": [
+          28.9491,
+          41.0204
+        ]
+      },
+      {
+        "name": "Gaziosmanpaşa",
+        "coordinates": [
+          28.9155,
+          41.057
+        ]
+      },
+      {
+        "name": "Güngören",
+        "coordinates": [
+          28.8773,
+          41.0157
+        ]
+      },
+      {
+        "name": "Kadıköy",
+        "coordinates": [
+          29.0291,
+          40.9904
+        ]
+      },
+      {
+        "name": "Kağıthane",
+        "coordinates": [
+          28.9816,
+          41.0855
+        ]
+      },
+      {
+        "name": "Kartal",
+        "coordinates": [
+          29.1862,
+          40.8877
+        ]
+      },
+      {
+        "name": "Küçükçekmece",
+        "coordinates": [
+          28.797,
+          41.0063
+        ]
+      },
+      {
+        "name": "Maltepe",
+        "coordinates": [
+          29.131,
+          40.9246
+        ]
+      },
+      {
+        "name": "Pendik",
+        "coordinates": [
+          29.2343,
+          40.876
+        ]
+      },
+      {
+        "name": "Sancaktepe",
+        "coordinates": [
+          29.2288,
+          40.9904
+        ]
+      },
+      {
+        "name": "Sarıyer",
+        "coordinates": [
+          29.0573,
+          41.1667
+        ]
+      },
+      {
+        "name": "Şile",
+        "coordinates": [
+          29.6128,
+          41.1775
+        ]
+      },
+      {
+        "name": "Silivri",
+        "coordinates": [
+          28.2556,
+          41.0725
+        ]
+      },
+      {
+        "name": "Şişli",
+        "coordinates": [
+          28.9876,
+          41.0611
+        ]
+      },
+      {
+        "name": "Sultanbeyli",
+        "coordinates": [
+          29.2552,
+          40.969
+        ]
+      },
+      {
+        "name": "Sultangazi",
+        "coordinates": [
+          28.9033,
+          41.094
+        ]
+      },
+      {
+        "name": "Tuzla",
+        "coordinates": [
+          29.3085,
+          40.8125
+        ]
+      },
+      {
+        "name": "Ümraniye",
+        "coordinates": [
+          29.097,
+          41.0258
+        ]
+      },
+      {
+        "name": "Üsküdar",
+        "coordinates": [
+          29.0138,
+          41.0261
+        ]
+      },
+      {
+        "name": "Zeytinburnu",
+        "coordinates": [
+          28.911,
+          40.9945
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "35",
+    "name": "İzmir",
+    "coordinates": [
+      27.1342,
+      38.429
+    ],
+    "districts": [
+      {
+        "name": "Aliağa",
+        "coordinates": [
+          26.9728,
+          38.8011
+        ]
+      },
+      {
+        "name": "Balçova",
+        "coordinates": [
+          27.0464,
+          38.3944
+        ]
+      },
+      {
+        "name": "Bayındır",
+        "coordinates": [
+          27.6493,
+          38.2223
+        ]
+      },
+      {
+        "name": "Bayraklı",
+        "coordinates": [
+          27.1681,
+          38.4653
+        ]
+      },
+      {
+        "name": "Bergama",
+        "coordinates": [
+          27.1773,
+          39.1189
+        ]
+      },
+      {
+        "name": "Beydağ",
+        "coordinates": [
+          28.2102,
+          38.0865
+        ]
+      },
+      {
+        "name": "Bornova",
+        "coordinates": [
+          27.2198,
+          38.4667
+        ]
+      },
+      {
+        "name": "Buca",
+        "coordinates": [
+          27.1742,
+          38.388
+        ]
+      },
+      {
+        "name": "Çeşme",
+        "coordinates": [
+          26.3024,
+          38.3229
+        ]
+      },
+      {
+        "name": "Çiğli",
+        "coordinates": [
+          27.0677,
+          38.4903
+        ]
+      },
+      {
+        "name": "Dikili",
+        "coordinates": [
+          26.8892,
+          39.0749
+        ]
+      },
+      {
+        "name": "Foça",
+        "coordinates": [
+          26.7548,
+          38.6687
+        ]
+      },
+      {
+        "name": "Gaziemir",
+        "coordinates": [
+          27.1306,
+          38.3229
+        ]
+      },
+      {
+        "name": "Güzelbahçe",
+        "coordinates": [
+          26.8838,
+          38.3773
+        ]
+      },
+      {
+        "name": "Karabağlar",
+        "coordinates": [
+          27.1203,
+          38.3827
+        ]
+      },
+      {
+        "name": "Karaburun",
+        "coordinates": [
+          26.5154,
+          38.6472
+        ]
+      },
+      {
+        "name": "Karşıyaka",
+        "coordinates": [
+          27.1083,
+          38.463
+        ]
+      },
+      {
+        "name": "Kemalpaşa",
+        "coordinates": [
+          27.4164,
+          38.4275
+        ]
+      },
+      {
+        "name": "Kınık",
+        "coordinates": [
+          27.3849,
+          39.0887
+        ]
+      },
+      {
+        "name": "Kiraz",
+        "coordinates": [
+          28.2059,
+          38.2316
+        ]
+      },
+      {
+        "name": "Konak",
+        "coordinates": [
+          27.1422,
+          38.4235
+        ]
+      },
+      {
+        "name": "Menderes",
+        "coordinates": [
+          27.1329,
+          38.2515
+        ]
+      },
+      {
+        "name": "Menemen",
+        "coordinates": [
+          27.0717,
+          38.609
+        ]
+      },
+      {
+        "name": "Narlıdere",
+        "coordinates": [
+          26.9968,
+          38.3959
+        ]
+      },
+      {
+        "name": "Ödemiş",
+        "coordinates": [
+          27.9747,
+          38.2281
+        ]
+      },
+      {
+        "name": "Seferihisar",
+        "coordinates": [
+          26.8342,
+          38.1949
+        ]
+      },
+      {
+        "name": "Selçuk",
+        "coordinates": [
+          27.3685,
+          37.9479
+        ]
+      },
+      {
+        "name": "Tire",
+        "coordinates": [
+          27.7324,
+          38.0894
+        ]
+      },
+      {
+        "name": "Torbalı",
+        "coordinates": [
+          27.3612,
+          38.1553
+        ]
+      },
+      {
+        "name": "Urla",
+        "coordinates": [
+          26.7647,
+          38.3235
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "36",
+    "name": "Kars",
+    "coordinates": [
+      43.1001,
+      40.601
+    ],
+    "districts": [
+      {
+        "name": "Akyaka",
+        "coordinates": [
+          43.6239,
+          40.7425
+        ]
+      },
+      {
+        "name": "Arpaçay",
+        "coordinates": [
+          43.3313,
+          40.8483
+        ]
+      },
+      {
+        "name": "Digor",
+        "coordinates": [
+          43.4152,
+          40.378
+        ]
+      },
+      {
+        "name": "Kağızman",
+        "coordinates": [
+          43.1205,
+          40.1407
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          43.1,
+          40.601
+        ]
+      },
+      {
+        "name": "Sarıkamış",
+        "coordinates": [
+          42.5895,
+          40.3337
+        ]
+      },
+      {
+        "name": "Selim",
+        "coordinates": [
+          42.7906,
+          40.4641
+        ]
+      },
+      {
+        "name": "Susuz",
+        "coordinates": [
+          43.1278,
+          40.7801
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "37",
+    "name": "Kastamonu",
+    "coordinates": [
+      33.7773,
+      41.3764
+    ],
+    "districts": [
+      {
+        "name": "Abana",
+        "coordinates": [
+          34.0078,
+          41.9787
+        ]
+      },
+      {
+        "name": "Ağlı",
+        "coordinates": [
+          33.5539,
+          41.6869
+        ]
+      },
+      {
+        "name": "Araç",
+        "coordinates": [
+          33.3292,
+          41.2451
+        ]
+      },
+      {
+        "name": "Azdavay",
+        "coordinates": [
+          33.3017,
+          41.6419
+        ]
+      },
+      {
+        "name": "Bozkurt",
+        "coordinates": [
+          34.0108,
+          41.9575
+        ]
+      },
+      {
+        "name": "Çatalzeytin",
+        "coordinates": [
+          34.2171,
+          41.9532
+        ]
+      },
+      {
+        "name": "Cide",
+        "coordinates": [
+          32.9846,
+          41.8976
+        ]
+      },
+      {
+        "name": "Daday",
+        "coordinates": [
+          33.4635,
+          41.4765
+        ]
+      },
+      {
+        "name": "Devrekani",
+        "coordinates": [
+          33.838,
+          41.5995
+        ]
+      },
+      {
+        "name": "Doğanyurt",
+        "coordinates": [
+          33.4604,
+          42.0042
+        ]
+      },
+      {
+        "name": "Hanönü",
+        "coordinates": [
+          34.4627,
+          41.6255
+        ]
+      },
+      {
+        "name": "İhsangazi",
+        "coordinates": [
+          33.5544,
+          41.2041
+        ]
+      },
+      {
+        "name": "İnebolu",
+        "coordinates": [
+          33.7599,
+          41.9791
+        ]
+      },
+      {
+        "name": "Küre",
+        "coordinates": [
+          33.7102,
+          41.8059
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          33.7773,
+          41.3764
+        ]
+      },
+      {
+        "name": "Pınarbaşı",
+        "coordinates": [
+          33.1109,
+          41.6038
+        ]
+      },
+      {
+        "name": "Şenpazar",
+        "coordinates": [
+          33.2328,
+          41.8084
+        ]
+      },
+      {
+        "name": "Seydiler",
+        "coordinates": [
+          33.7175,
+          41.6194
+        ]
+      },
+      {
+        "name": "Taşköprü",
+        "coordinates": [
+          34.2131,
+          41.5047
+        ]
+      },
+      {
+        "name": "Tosya",
+        "coordinates": [
+          34.0385,
+          41.0165
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "38",
+    "name": "Kayseri",
+    "coordinates": [
+      35.4873,
+      38.7218
+    ],
+    "districts": [
+      {
+        "name": "Akkışla",
+        "coordinates": [
+          36.1719,
+          39.0017
+        ]
+      },
+      {
+        "name": "Bünyan",
+        "coordinates": [
+          35.8577,
+          38.8458
+        ]
+      },
+      {
+        "name": "Develi",
+        "coordinates": [
+          35.4924,
+          38.3886
+        ]
+      },
+      {
+        "name": "Felahiye",
+        "coordinates": [
+          35.5664,
+          39.0906
+        ]
+      },
+      {
+        "name": "Hacılar",
+        "coordinates": [
+          35.4512,
+          38.6438
+        ]
+      },
+      {
+        "name": "İncesu",
+        "coordinates": [
+          35.1841,
+          38.6234
+        ]
+      },
+      {
+        "name": "Kocasinan",
+        "coordinates": [
+          35.471,
+          38.75
+        ]
+      },
+      {
+        "name": "Melikgazi",
+        "coordinates": [
+          35.4994,
+          38.7118
+        ]
+      },
+      {
+        "name": "Özvatan",
+        "coordinates": [
+          35.698,
+          39.1021
+        ]
+      },
+      {
+        "name": "Pınarbaşı",
+        "coordinates": [
+          36.3941,
+          38.7249
+        ]
+      },
+      {
+        "name": "Sarıoğlan",
+        "coordinates": [
+          35.9643,
+          39.0732
+        ]
+      },
+      {
+        "name": "Sarız",
+        "coordinates": [
+          36.4978,
+          38.4795
+        ]
+      },
+      {
+        "name": "Talas",
+        "coordinates": [
+          35.5495,
+          38.6929
+        ]
+      },
+      {
+        "name": "Tomarza",
+        "coordinates": [
+          35.7976,
+          38.4479
+        ]
+      },
+      {
+        "name": "Yahyalı",
+        "coordinates": [
+          35.3606,
+          38.1085
+        ]
+      },
+      {
+        "name": "Yeşilhisar",
+        "coordinates": [
+          35.0932,
+          38.3489
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "39",
+    "name": "Kırklareli",
+    "coordinates": [
+      27.2244,
+      41.7355
+    ],
+    "districts": [
+      {
+        "name": "Babaeski",
+        "coordinates": [
+          27.0916,
+          41.4302
+        ]
+      },
+      {
+        "name": "Demirköy",
+        "coordinates": [
+          27.7662,
+          41.8249
+        ]
+      },
+      {
+        "name": "Kofçaz",
+        "coordinates": [
+          27.157,
+          41.9429
+        ]
+      },
+      {
+        "name": "Lüleburgaz",
+        "coordinates": [
+          27.355,
+          41.402
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          27.2255,
+          41.7346
+        ]
+      },
+      {
+        "name": "Pehlivanköy",
+        "coordinates": [
+          26.9241,
+          41.3472
+        ]
+      },
+      {
+        "name": "Pınarhisar",
+        "coordinates": [
+          27.5187,
+          41.6239
+        ]
+      },
+      {
+        "name": "Vize",
+        "coordinates": [
+          27.7671,
+          41.573
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "40",
+    "name": "Kırşehir",
+    "coordinates": [
+      34.1605,
+      39.146
+    ],
+    "districts": [
+      {
+        "name": "Akçakent",
+        "coordinates": [
+          34.0962,
+          39.6249
+        ]
+      },
+      {
+        "name": "Akpınar",
+        "coordinates": [
+          33.9633,
+          39.4512
+        ]
+      },
+      {
+        "name": "Boztepe",
+        "coordinates": [
+          34.2614,
+          39.2687
+        ]
+      },
+      {
+        "name": "Çiçekdağı",
+        "coordinates": [
+          34.4168,
+          39.6035
+        ]
+      },
+      {
+        "name": "Kaman",
+        "coordinates": [
+          33.7244,
+          39.3588
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          34.1605,
+          39.146
+        ]
+      },
+      {
+        "name": "Mucur",
+        "coordinates": [
+          34.3781,
+          39.0605
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "41",
+    "name": "Kocaeli",
+    "coordinates": [
+      29.9405,
+      40.7665
+    ],
+    "districts": [
+      {
+        "name": "Başiskele",
+        "coordinates": [
+          29.9206,
+          40.7168
+        ]
+      },
+      {
+        "name": "Çayırova",
+        "coordinates": [
+          29.3801,
+          40.8305
+        ]
+      },
+      {
+        "name": "Darıca",
+        "coordinates": [
+          29.3853,
+          40.7808
+        ]
+      },
+      {
+        "name": "Derince",
+        "coordinates": [
+          29.8307,
+          40.7576
+        ]
+      },
+      {
+        "name": "Dilovası",
+        "coordinates": [
+          29.5416,
+          40.7854
+        ]
+      },
+      {
+        "name": "Gebze",
+        "coordinates": [
+          29.4322,
+          40.7992
+        ]
+      },
+      {
+        "name": "Gölcük",
+        "coordinates": [
+          29.792,
+          40.664
+        ]
+      },
+      {
+        "name": "İzmit",
+        "coordinates": [
+          29.9411,
+          40.7663
+        ]
+      },
+      {
+        "name": "Kandıra",
+        "coordinates": [
+          30.1527,
+          41.0694
+        ]
+      },
+      {
+        "name": "Karamürsel",
+        "coordinates": [
+          29.6168,
+          40.6917
+        ]
+      },
+      {
+        "name": "Kartepe",
+        "coordinates": [
+          30.0219,
+          40.7433
+        ]
+      },
+      {
+        "name": "Körfez",
+        "coordinates": [
+          29.7683,
+          40.7685
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "42",
+    "name": "Konya",
+    "coordinates": [
+      32.4921,
+      37.8749
+    ],
+    "districts": [
+      {
+        "name": "Ahırlı",
+        "coordinates": [
+          32.1204,
+          37.2389
+        ]
+      },
+      {
+        "name": "Akören",
+        "coordinates": [
+          32.37,
+          37.4512
+        ]
+      },
+      {
+        "name": "Akşehir",
+        "coordinates": [
+          31.4115,
+          38.359
+        ]
+      },
+      {
+        "name": "Altınekin",
+        "coordinates": [
+          32.8687,
+          38.3081
+        ]
+      },
+      {
+        "name": "Beyşehir",
+        "coordinates": [
+          31.7277,
+          37.6795
+        ]
+      },
+      {
+        "name": "Bozkır",
+        "coordinates": [
+          32.2455,
+          37.1888
+        ]
+      },
+      {
+        "name": "Çeltik",
+        "coordinates": [
+          31.7905,
+          39.0237
+        ]
+      },
+      {
+        "name": "Cihanbeyli",
+        "coordinates": [
+          32.9228,
+          38.6559
+        ]
+      },
+      {
+        "name": "Çumra",
+        "coordinates": [
+          32.7803,
+          37.5732
+        ]
+      },
+      {
+        "name": "Derbent",
+        "coordinates": [
+          32.0186,
+          38.0156
+        ]
+      },
+      {
+        "name": "Derebucak",
+        "coordinates": [
+          31.5106,
+          37.3913
+        ]
+      },
+      {
+        "name": "Doğanhisar",
+        "coordinates": [
+          31.6775,
+          38.145
+        ]
+      },
+      {
+        "name": "Emirgazi",
+        "coordinates": [
+          33.8354,
+          37.9037
+        ]
+      },
+      {
+        "name": "Ereğli",
+        "coordinates": [
+          34.0462,
+          37.5174
+        ]
+      },
+      {
+        "name": "Güneysınır",
+        "coordinates": [
+          32.7177,
+          37.2979
+        ]
+      },
+      {
+        "name": "Hadim",
+        "coordinates": [
+          32.4558,
+          36.9862
+        ]
+      },
+      {
+        "name": "Halkapınar",
+        "coordinates": [
+          34.1867,
+          37.4337
+        ]
+      },
+      {
+        "name": "Hüyük",
+        "coordinates": [
+          31.5982,
+          37.9519
+        ]
+      },
+      {
+        "name": "Ilgın",
+        "coordinates": [
+          31.9148,
+          38.2802
+        ]
+      },
+      {
+        "name": "Kadınhanı",
+        "coordinates": [
+          32.2131,
+          38.2393
+        ]
+      },
+      {
+        "name": "Karapınar",
+        "coordinates": [
+          33.5506,
+          37.7159
+        ]
+      },
+      {
+        "name": "Karatay",
+        "coordinates": [
+          32.526,
+          37.87
+        ]
+      },
+      {
+        "name": "Kulu",
+        "coordinates": [
+          33.0802,
+          39.0904
+        ]
+      },
+      {
+        "name": "Meram",
+        "coordinates": [
+          32.4735,
+          37.8606
+        ]
+      },
+      {
+        "name": "Sarayönü",
+        "coordinates": [
+          32.4069,
+          38.2642
+        ]
+      },
+      {
+        "name": "Selçuklu",
+        "coordinates": [
+          32.477,
+          37.8923
+        ]
+      },
+      {
+        "name": "Seydişehir",
+        "coordinates": [
+          31.8525,
+          37.4187
+        ]
+      },
+      {
+        "name": "Taşkent",
+        "coordinates": [
+          32.4929,
+          36.9236
+        ]
+      },
+      {
+        "name": "Tuzlukçu",
+        "coordinates": [
+          31.6289,
+          38.4746
+        ]
+      },
+      {
+        "name": "Yalıhüyük",
+        "coordinates": [
+          32.0854,
+          37.3005
+        ]
+      },
+      {
+        "name": "Yunak",
+        "coordinates": [
+          31.7348,
+          38.8144
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "43",
+    "name": "Kütahya",
+    "coordinates": [
+      29.9852,
+      39.4192
+    ],
+    "districts": [
+      {
+        "name": "Altıntaş",
+        "coordinates": [
+          30.1093,
+          39.0595
+        ]
+      },
+      {
+        "name": "Aslanapa",
+        "coordinates": [
+          29.8703,
+          39.2147
+        ]
+      },
+      {
+        "name": "Çavdarhisar",
+        "coordinates": [
+          29.6126,
+          39.2003
+        ]
+      },
+      {
+        "name": "Domaniç",
+        "coordinates": [
+          29.6127,
+          39.8023
+        ]
+      },
+      {
+        "name": "Dumlupınar",
+        "coordinates": [
+          29.9802,
+          38.8524
+        ]
+      },
+      {
+        "name": "Emet",
+        "coordinates": [
+          29.2573,
+          39.3402
+        ]
+      },
+      {
+        "name": "Gediz",
+        "coordinates": [
+          29.3926,
+          38.9904
+        ]
+      },
+      {
+        "name": "Hisarcık",
+        "coordinates": [
+          29.2308,
+          39.2504
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          29.9852,
+          39.4192
+        ]
+      },
+      {
+        "name": "Pazarlar",
+        "coordinates": [
+          29.1231,
+          38.9945
+        ]
+      },
+      {
+        "name": "Şaphane",
+        "coordinates": [
+          29.2197,
+          39.0248
+        ]
+      },
+      {
+        "name": "Simav",
+        "coordinates": [
+          28.9772,
+          39.0888
+        ]
+      },
+      {
+        "name": "Tavşanlı",
+        "coordinates": [
+          29.4873,
+          39.5468
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "44",
+    "name": "Malatya",
+    "coordinates": [
+      38.3146,
+      38.3517
+    ],
+    "districts": [
+      {
+        "name": "Akçadağ",
+        "coordinates": [
+          37.9684,
+          38.3443
+        ]
+      },
+      {
+        "name": "Arapgir",
+        "coordinates": [
+          38.4888,
+          39.0387
+        ]
+      },
+      {
+        "name": "Arguvan",
+        "coordinates": [
+          38.2642,
+          38.7828
+        ]
+      },
+      {
+        "name": "Battalgazi",
+        "coordinates": [
+          38.3335,
+          38.3553
+        ]
+      },
+      {
+        "name": "Darende",
+        "coordinates": [
+          37.5117,
+          38.5465
+        ]
+      },
+      {
+        "name": "Doğanşehir",
+        "coordinates": [
+          37.8791,
+          38.0948
+        ]
+      },
+      {
+        "name": "Doğanyol",
+        "coordinates": [
+          39.0361,
+          38.3101
+        ]
+      },
+      {
+        "name": "Hekimhan",
+        "coordinates": [
+          37.9312,
+          38.8158
+        ]
+      },
+      {
+        "name": "Kale",
+        "coordinates": [
+          38.7462,
+          38.4013
+        ]
+      },
+      {
+        "name": "Kuluncak",
+        "coordinates": [
+          37.6703,
+          38.8847
+        ]
+      },
+      {
+        "name": "Pütürge",
+        "coordinates": [
+          38.869,
+          38.1966
+        ]
+      },
+      {
+        "name": "Yazıhan",
+        "coordinates": [
+          38.18,
+          38.5956
+        ]
+      },
+      {
+        "name": "Yeşilyurt",
+        "coordinates": [
+          38.286,
+          38.3475
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "45",
+    "name": "Manisa",
+    "coordinates": [
+      27.4194,
+      38.6181
+    ],
+    "districts": [
+      {
+        "name": "Ahmetli",
+        "coordinates": [
+          27.9379,
+          38.5137
+        ]
+      },
+      {
+        "name": "Akhisar",
+        "coordinates": [
+          27.8345,
+          38.9254
+        ]
+      },
+      {
+        "name": "Alaşehir",
+        "coordinates": [
+          28.5164,
+          38.3546
+        ]
+      },
+      {
+        "name": "Demirci",
+        "coordinates": [
+          28.6584,
+          39.0474
+        ]
+      },
+      {
+        "name": "Gölmarmara",
+        "coordinates": [
+          27.9183,
+          38.7135
+        ]
+      },
+      {
+        "name": "Gördes",
+        "coordinates": [
+          28.2896,
+          38.9352
+        ]
+      },
+      {
+        "name": "Kırkağaç",
+        "coordinates": [
+          27.686,
+          39.1152
+        ]
+      },
+      {
+        "name": "Köprübaşı",
+        "coordinates": [
+          28.4031,
+          38.7474
+        ]
+      },
+      {
+        "name": "Kula",
+        "coordinates": [
+          28.6415,
+          38.5403
+        ]
+      },
+      {
+        "name": "Salihli",
+        "coordinates": [
+          28.139,
+          38.4861
+        ]
+      },
+      {
+        "name": "Sarıgöl",
+        "coordinates": [
+          28.6992,
+          38.2367
+        ]
+      },
+      {
+        "name": "Saruhanlı",
+        "coordinates": [
+          27.5591,
+          38.733
+        ]
+      },
+      {
+        "name": "Şehzadeler",
+        "coordinates": [
+          27.4305,
+          38.6153
+        ]
+      },
+      {
+        "name": "Selendi",
+        "coordinates": [
+          28.8702,
+          38.7434
+        ]
+      },
+      {
+        "name": "Soma",
+        "coordinates": [
+          27.6088,
+          39.1852
+        ]
+      },
+      {
+        "name": "Turgutlu",
+        "coordinates": [
+          27.6995,
+          38.4987
+        ]
+      },
+      {
+        "name": "Yunusemre",
+        "coordinates": [
+          27.4027,
+          38.6172
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "46",
+    "name": "Kahramanmaraş",
+    "coordinates": [
+      36.9237,
+      37.5777
+    ],
+    "districts": [
+      {
+        "name": "Afşin",
+        "coordinates": [
+          36.9153,
+          38.2437
+        ]
+      },
+      {
+        "name": "Andırın",
+        "coordinates": [
+          36.3536,
+          37.5733
+        ]
+      },
+      {
+        "name": "Çağlayancerit",
+        "coordinates": [
+          37.2924,
+          37.7494
+        ]
+      },
+      {
+        "name": "Dulkadiroğlu",
+        "coordinates": [
+          36.9457,
+          37.5817
+        ]
+      },
+      {
+        "name": "Ekinözü",
+        "coordinates": [
+          37.1887,
+          38.0592
+        ]
+      },
+      {
+        "name": "Elbistan",
+        "coordinates": [
+          37.1876,
+          38.2057
+        ]
+      },
+      {
+        "name": "Göksun",
+        "coordinates": [
+          36.5042,
+          38.0224
+        ]
+      },
+      {
+        "name": "Nurhak",
+        "coordinates": [
+          37.4462,
+          37.9657
+        ]
+      },
+      {
+        "name": "Onikişubat",
+        "coordinates": [
+          36.8978,
+          37.5865
+        ]
+      },
+      {
+        "name": "Pazarcık",
+        "coordinates": [
+          37.2918,
+          37.4886
+        ]
+      },
+      {
+        "name": "Türkoğlu",
+        "coordinates": [
+          36.8462,
+          37.3846
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "47",
+    "name": "Mardin",
+    "coordinates": [
+      40.7349,
+      37.3132
+    ],
+    "districts": [
+      {
+        "name": "Artuklu",
+        "coordinates": [
+          40.7216,
+          37.3225
+        ]
+      },
+      {
+        "name": "Dargeçit",
+        "coordinates": [
+          41.7222,
+          37.545
+        ]
+      },
+      {
+        "name": "Derik",
+        "coordinates": [
+          40.2686,
+          37.3668
+        ]
+      },
+      {
+        "name": "Kızıltepe",
+        "coordinates": [
+          40.5841,
+          37.1875
+        ]
+      },
+      {
+        "name": "Mazıdağı",
+        "coordinates": [
+          40.4865,
+          37.4776
+        ]
+      },
+      {
+        "name": "Midyat",
+        "coordinates": [
+          41.3526,
+          37.4198
+        ]
+      },
+      {
+        "name": "Nusaybin",
+        "coordinates": [
+          41.2152,
+          37.0776
+        ]
+      },
+      {
+        "name": "Ömerli",
+        "coordinates": [
+          40.9544,
+          37.4028
+        ]
+      },
+      {
+        "name": "Savur",
+        "coordinates": [
+          40.888,
+          37.536
+        ]
+      },
+      {
+        "name": "Yeşilli",
+        "coordinates": [
+          40.8201,
+          37.3389
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "48",
+    "name": "Muğla",
+    "coordinates": [
+      28.3637,
+      37.2151
+    ],
+    "districts": [
+      {
+        "name": "Bodrum",
+        "coordinates": [
+          27.43,
+          37.0345
+        ]
+      },
+      {
+        "name": "Dalaman",
+        "coordinates": [
+          28.8066,
+          36.7659
+        ]
+      },
+      {
+        "name": "Datça",
+        "coordinates": [
+          27.6875,
+          36.7263
+        ]
+      },
+      {
+        "name": "Fethiye",
+        "coordinates": [
+          29.1126,
+          36.6235
+        ]
+      },
+      {
+        "name": "Kavaklıdere",
+        "coordinates": [
+          28.363,
+          37.4461
+        ]
+      },
+      {
+        "name": "Köyceğiz",
+        "coordinates": [
+          28.6893,
+          36.9565
+        ]
+      },
+      {
+        "name": "Marmaris",
+        "coordinates": [
+          28.2706,
+          36.853
+        ]
+      },
+      {
+        "name": "Menteşe",
+        "coordinates": [
+          28.3649,
+          37.2167
+        ]
+      },
+      {
+        "name": "Milas",
+        "coordinates": [
+          27.7837,
+          37.3139
+        ]
+      },
+      {
+        "name": "Ortaca",
+        "coordinates": [
+          28.7692,
+          36.844
+        ]
+      },
+      {
+        "name": "Seydikemer",
+        "coordinates": [
+          29.3624,
+          36.6474
+        ]
+      },
+      {
+        "name": "Ula",
+        "coordinates": [
+          28.4183,
+          37.1014
+        ]
+      },
+      {
+        "name": "Yatağan",
+        "coordinates": [
+          28.1453,
+          37.3416
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "49",
+    "name": "Muş",
+    "coordinates": [
+      41.495,
+      38.7376
+    ],
+    "districts": [
+      {
+        "name": "Bulanık",
+        "coordinates": [
+          42.2716,
+          39.0981
+        ]
+      },
+      {
+        "name": "Hasköy",
+        "coordinates": [
+          41.6872,
+          38.6817
+        ]
+      },
+      {
+        "name": "Korkut",
+        "coordinates": [
+          41.7854,
+          38.7421
+        ]
+      },
+      {
+        "name": "Malazgirt",
+        "coordinates": [
+          42.541,
+          39.1461
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          41.4946,
+          38.7377
+        ]
+      },
+      {
+        "name": "Varto",
+        "coordinates": [
+          41.4547,
+          39.1685
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "50",
+    "name": "Nevşehir",
+    "coordinates": [
+      34.7199,
+      38.6267
+    ],
+    "districts": [
+      {
+        "name": "Acıgöl",
+        "coordinates": [
+          34.509,
+          38.55
+        ]
+      },
+      {
+        "name": "Avanos",
+        "coordinates": [
+          34.8472,
+          38.7192
+        ]
+      },
+      {
+        "name": "Derinkuyu",
+        "coordinates": [
+          34.736,
+          38.3687
+        ]
+      },
+      {
+        "name": "Gülşehir",
+        "coordinates": [
+          34.6161,
+          38.7404
+        ]
+      },
+      {
+        "name": "Hacıbektaş",
+        "coordinates": [
+          34.5635,
+          38.9443
+        ]
+      },
+      {
+        "name": "Kozaklı",
+        "coordinates": [
+          34.8509,
+          39.2096
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          34.7199,
+          38.6267
+        ]
+      },
+      {
+        "name": "Ürgüp",
+        "coordinates": [
+          34.9121,
+          38.6331
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "51",
+    "name": "Niğde",
+    "coordinates": [
+      34.6757,
+      37.9694
+    ],
+    "districts": [
+      {
+        "name": "Altunhisar",
+        "coordinates": [
+          34.3682,
+          37.9958
+        ]
+      },
+      {
+        "name": "Bor",
+        "coordinates": [
+          34.5634,
+          37.8939
+        ]
+      },
+      {
+        "name": "Çamardı",
+        "coordinates": [
+          34.9899,
+          37.8366
+        ]
+      },
+      {
+        "name": "Çiftlik",
+        "coordinates": [
+          34.4847,
+          38.1749
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          34.6757,
+          37.9694
+        ]
+      },
+      {
+        "name": "Ulukışla",
+        "coordinates": [
+          34.4848,
+          37.5477
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "52",
+    "name": "Ordu",
+    "coordinates": [
+      37.9011,
+      40.9752
+    ],
+    "districts": [
+      {
+        "name": "Akkuş",
+        "coordinates": [
+          37.0177,
+          40.7918
+        ]
+      },
+      {
+        "name": "Altınordu",
+        "coordinates": [
+          37.8964,
+          40.9786
+        ]
+      },
+      {
+        "name": "Aybastı",
+        "coordinates": [
+          37.3999,
+          40.6845
+        ]
+      },
+      {
+        "name": "Çamaş",
+        "coordinates": [
+          37.5273,
+          40.9031
+        ]
+      },
+      {
+        "name": "Çatalpınar",
+        "coordinates": [
+          37.4535,
+          40.8787
+        ]
+      },
+      {
+        "name": "Çaybaşı",
+        "coordinates": [
+          37.0991,
+          41.0174
+        ]
+      },
+      {
+        "name": "Fatsa",
+        "coordinates": [
+          37.5009,
+          41.0313
+        ]
+      },
+      {
+        "name": "Gölkoy",
+        "coordinates": [
+          37.6183,
+          40.6871
+        ]
+      },
+      {
+        "name": "Gülyalı",
+        "coordinates": [
+          38.0611,
+          40.9664
+        ]
+      },
+      {
+        "name": "Gürgentepe",
+        "coordinates": [
+          37.6005,
+          40.7893
+        ]
+      },
+      {
+        "name": "İkizce",
+        "coordinates": [
+          37.0777,
+          41.0532
+        ]
+      },
+      {
+        "name": "Kabadüz",
+        "coordinates": [
+          37.8903,
+          40.8594
+        ]
+      },
+      {
+        "name": "Kabataş",
+        "coordinates": [
+          37.4507,
+          40.7512
+        ]
+      },
+      {
+        "name": "Korgan",
+        "coordinates": [
+          37.3444,
+          40.8291
+        ]
+      },
+      {
+        "name": "Kumru",
+        "coordinates": [
+          37.2644,
+          40.8736
+        ]
+      },
+      {
+        "name": "Mesudiye",
+        "coordinates": [
+          37.7731,
+          40.4624
+        ]
+      },
+      {
+        "name": "Perşembe",
+        "coordinates": [
+          37.7737,
+          41.0669
+        ]
+      },
+      {
+        "name": "Ulubey",
+        "coordinates": [
+          37.7586,
+          40.873
+        ]
+      },
+      {
+        "name": "Ünye",
+        "coordinates": [
+          37.2866,
+          41.1315
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "53",
+    "name": "Rize",
+    "coordinates": [
+      40.5166,
+      41.0258
+    ],
+    "districts": [
+      {
+        "name": "Ardeşen",
+        "coordinates": [
+          40.9833,
+          41.1945
+        ]
+      },
+      {
+        "name": "Çamlıhemşin",
+        "coordinates": [
+          41.0036,
+          41.049
+        ]
+      },
+      {
+        "name": "Çayeli",
+        "coordinates": [
+          40.7227,
+          41.0867
+        ]
+      },
+      {
+        "name": "Derepazarı",
+        "coordinates": [
+          40.4215,
+          41.0247
+        ]
+      },
+      {
+        "name": "Fındıklı",
+        "coordinates": [
+          41.1427,
+          41.2729
+        ]
+      },
+      {
+        "name": "Güneysu",
+        "coordinates": [
+          40.6132,
+          40.9772
+        ]
+      },
+      {
+        "name": "Hemşin",
+        "coordinates": [
+          40.899,
+          41.0481
+        ]
+      },
+      {
+        "name": "İkizdere",
+        "coordinates": [
+          40.5597,
+          40.7788
+        ]
+      },
+      {
+        "name": "İyidere",
+        "coordinates": [
+          40.3665,
+          41.0158
+        ]
+      },
+      {
+        "name": "Kalkandere",
+        "coordinates": [
+          40.4424,
+          40.9287
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          40.5173,
+          41.0252
+        ]
+      },
+      {
+        "name": "Pazar",
+        "coordinates": [
+          40.8844,
+          41.1802
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "54",
+    "name": "Sakarya",
+    "coordinates": [
+      30.401,
+      40.7761
+    ],
+    "districts": [
+      {
+        "name": "Adapazarı",
+        "coordinates": [
+          30.3989,
+          40.7786
+        ]
+      },
+      {
+        "name": "Akyazı",
+        "coordinates": [
+          30.6249,
+          40.6834
+        ]
+      },
+      {
+        "name": "Arifiye",
+        "coordinates": [
+          30.3619,
+          40.7148
+        ]
+      },
+      {
+        "name": "Erenler",
+        "coordinates": [
+          30.4039,
+          40.7585
+        ]
+      },
+      {
+        "name": "Ferizli",
+        "coordinates": [
+          30.4868,
+          40.9391
+        ]
+      },
+      {
+        "name": "Geyve",
+        "coordinates": [
+          30.2903,
+          40.5086
+        ]
+      },
+      {
+        "name": "Hendek",
+        "coordinates": [
+          30.7458,
+          40.7967
+        ]
+      },
+      {
+        "name": "Karapürçek",
+        "coordinates": [
+          30.5377,
+          40.6419
+        ]
+      },
+      {
+        "name": "Karasu",
+        "coordinates": [
+          30.6927,
+          41.11
+        ]
+      },
+      {
+        "name": "Kaynarca",
+        "coordinates": [
+          30.3055,
+          41.0339
+        ]
+      },
+      {
+        "name": "Kocaali",
+        "coordinates": [
+          30.8506,
+          41.0542
+        ]
+      },
+      {
+        "name": "Pamukova",
+        "coordinates": [
+          30.1685,
+          40.5071
+        ]
+      },
+      {
+        "name": "Sapanca",
+        "coordinates": [
+          30.2694,
+          40.6973
+        ]
+      },
+      {
+        "name": "Serdivan",
+        "coordinates": [
+          30.3631,
+          40.7724
+        ]
+      },
+      {
+        "name": "Söğütlü",
+        "coordinates": [
+          30.474,
+          40.9056
+        ]
+      },
+      {
+        "name": "Taraklı",
+        "coordinates": [
+          30.4931,
+          40.3973
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "55",
+    "name": "Samsun",
+    "coordinates": [
+      36.3337,
+      41.2903
+    ],
+    "districts": [
+      {
+        "name": "19 Mayıs",
+        "coordinates": [
+          36.046,
+          41.4624
+        ]
+      },
+      {
+        "name": "Alaçam",
+        "coordinates": [
+          35.604,
+          41.6118
+        ]
+      },
+      {
+        "name": "Asarcık",
+        "coordinates": [
+          36.2345,
+          41.0363
+        ]
+      },
+      {
+        "name": "Atakum",
+        "coordinates": [
+          36.287,
+          41.3223
+        ]
+      },
+      {
+        "name": "Ayvacık",
+        "coordinates": [
+          36.6327,
+          40.9897
+        ]
+      },
+      {
+        "name": "Bafra",
+        "coordinates": [
+          35.9066,
+          41.56
+        ]
+      },
+      {
+        "name": "Canik",
+        "coordinates": [
+          36.3594,
+          41.2684
+        ]
+      },
+      {
+        "name": "Çarşamba",
+        "coordinates": [
+          36.7232,
+          41.1983
+        ]
+      },
+      {
+        "name": "Havza",
+        "coordinates": [
+          35.6652,
+          40.9684
+        ]
+      },
+      {
+        "name": "İlkadım",
+        "coordinates": [
+          36.3281,
+          41.2786
+        ]
+      },
+      {
+        "name": "Kavak",
+        "coordinates": [
+          36.029,
+          41.0701
+        ]
+      },
+      {
+        "name": "Ladik",
+        "coordinates": [
+          35.8947,
+          40.912
+        ]
+      },
+      {
+        "name": "Salıpazarı",
+        "coordinates": [
+          36.8253,
+          41.0817
+        ]
+      },
+      {
+        "name": "Tekkeköy",
+        "coordinates": [
+          36.4525,
+          41.2201
+        ]
+      },
+      {
+        "name": "Terme",
+        "coordinates": [
+          36.972,
+          41.2092
+        ]
+      },
+      {
+        "name": "Vezirköprü",
+        "coordinates": [
+          35.4605,
+          41.1434
+        ]
+      },
+      {
+        "name": "Yakakent",
+        "coordinates": [
+          35.5302,
+          41.6313
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "56",
+    "name": "Siirt",
+    "coordinates": [
+      41.9419,
+      37.9257
+    ],
+    "districts": [
+      {
+        "name": "Baykan",
+        "coordinates": [
+          41.7841,
+          38.1628
+        ]
+      },
+      {
+        "name": "Eruh",
+        "coordinates": [
+          42.1844,
+          37.7491
+        ]
+      },
+      {
+        "name": "Kurtalan",
+        "coordinates": [
+          41.6998,
+          37.9258
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          41.9415,
+          37.9255
+        ]
+      },
+      {
+        "name": "Pervari",
+        "coordinates": [
+          42.5481,
+          37.9324
+        ]
+      },
+      {
+        "name": "Şirvan",
+        "coordinates": [
+          42.0304,
+          38.0624
+        ]
+      },
+      {
+        "name": "Tillo",
+        "coordinates": [
+          42.0116,
+          37.95
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "57",
+    "name": "Sinop",
+    "coordinates": [
+      35.1511,
+      42.0265
+    ],
+    "districts": [
+      {
+        "name": "Ayancık",
+        "coordinates": [
+          34.5878,
+          41.9396
+        ]
+      },
+      {
+        "name": "Boyabat",
+        "coordinates": [
+          34.7775,
+          41.4635
+        ]
+      },
+      {
+        "name": "Dikmen",
+        "coordinates": [
+          35.264,
+          41.6515
+        ]
+      },
+      {
+        "name": "Durağan",
+        "coordinates": [
+          35.0559,
+          41.42
+        ]
+      },
+      {
+        "name": "Erfelek",
+        "coordinates": [
+          34.9069,
+          41.8798
+        ]
+      },
+      {
+        "name": "Gerze",
+        "coordinates": [
+          35.1948,
+          41.8039
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          35.1511,
+          42.0265
+        ]
+      },
+      {
+        "name": "Saraydüzü",
+        "coordinates": [
+          34.8473,
+          41.3286
+        ]
+      },
+      {
+        "name": "Türkeli",
+        "coordinates": [
+          34.3394,
+          41.9482
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "58",
+    "name": "Sivas",
+    "coordinates": [
+      37.015,
+      39.7504
+    ],
+    "districts": [
+      {
+        "name": "Akıncılar",
+        "coordinates": [
+          38.3474,
+          40.0816
+        ]
+      },
+      {
+        "name": "Altınyayla",
+        "coordinates": [
+          36.7476,
+          39.2729
+        ]
+      },
+      {
+        "name": "Divriği",
+        "coordinates": [
+          38.1136,
+          39.3679
+        ]
+      },
+      {
+        "name": "Doğanşar",
+        "coordinates": [
+          37.5332,
+          40.2145
+        ]
+      },
+      {
+        "name": "Gemerek",
+        "coordinates": [
+          36.0717,
+          39.1848
+        ]
+      },
+      {
+        "name": "Gölova",
+        "coordinates": [
+          38.6084,
+          40.0613
+        ]
+      },
+      {
+        "name": "Gürün",
+        "coordinates": [
+          37.2782,
+          38.7217
+        ]
+      },
+      {
+        "name": "Hafik",
+        "coordinates": [
+          37.3889,
+          39.8546
+        ]
+      },
+      {
+        "name": "Imranlı",
+        "coordinates": [
+          38.1118,
+          39.8738
+        ]
+      },
+      {
+        "name": "Kangal",
+        "coordinates": [
+          37.3909,
+          39.2356
+        ]
+      },
+      {
+        "name": "Koyulhisar",
+        "coordinates": [
+          37.8323,
+          40.3011
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          37.015,
+          39.7504
+        ]
+      },
+      {
+        "name": "Şarkışla",
+        "coordinates": [
+          36.4097,
+          39.3501
+        ]
+      },
+      {
+        "name": "Suşehri",
+        "coordinates": [
+          38.0849,
+          40.1749
+        ]
+      },
+      {
+        "name": "Ulaş",
+        "coordinates": [
+          37.0414,
+          39.4431
+        ]
+      },
+      {
+        "name": "Yıldızeli",
+        "coordinates": [
+          36.5997,
+          39.8718
+        ]
+      },
+      {
+        "name": "Zara",
+        "coordinates": [
+          37.759,
+          39.8971
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "59",
+    "name": "Tekirdağ",
+    "coordinates": [
+      27.5156,
+      40.9763
+    ],
+    "districts": [
+      {
+        "name": "Çerkezköy",
+        "coordinates": [
+          27.9996,
+          41.2863
+        ]
+      },
+      {
+        "name": "Çorlu",
+        "coordinates": [
+          27.8009,
+          41.1606
+        ]
+      },
+      {
+        "name": "Ergene",
+        "coordinates": [
+          27.7112,
+          41.2391
+        ]
+      },
+      {
+        "name": "Hayrabolu",
+        "coordinates": [
+          27.1068,
+          41.2136
+        ]
+      },
+      {
+        "name": "Kapaklı",
+        "coordinates": [
+          27.9868,
+          41.3307
+        ]
+      },
+      {
+        "name": "Malkara",
+        "coordinates": [
+          26.9039,
+          40.8937
+        ]
+      },
+      {
+        "name": "Marmaraereğlisi",
+        "coordinates": [
+          27.9549,
+          40.9693
+        ]
+      },
+      {
+        "name": "Muratlı",
+        "coordinates": [
+          27.4963,
+          41.1726
+        ]
+      },
+      {
+        "name": "Saray",
+        "coordinates": [
+          27.921,
+          41.4405
+        ]
+      },
+      {
+        "name": "Şarköy",
+        "coordinates": [
+          27.1123,
+          40.6102
+        ]
+      },
+      {
+        "name": "Süleymanpaşa",
+        "coordinates": [
+          27.5161,
+          40.9768
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "60",
+    "name": "Tokat",
+    "coordinates": [
+      36.5517,
+      40.3139
+    ],
+    "districts": [
+      {
+        "name": "Almus",
+        "coordinates": [
+          36.9033,
+          40.3758
+        ]
+      },
+      {
+        "name": "Artova",
+        "coordinates": [
+          36.3004,
+          40.1164
+        ]
+      },
+      {
+        "name": "Başçiftlik",
+        "coordinates": [
+          37.1684,
+          40.547
+        ]
+      },
+      {
+        "name": "Erbaa",
+        "coordinates": [
+          36.5679,
+          40.6723
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          36.5528,
+          40.3088
+        ]
+      },
+      {
+        "name": "Niksar",
+        "coordinates": [
+          36.9512,
+          40.5901
+        ]
+      },
+      {
+        "name": "Pazar",
+        "coordinates": [
+          36.2833,
+          40.2763
+        ]
+      },
+      {
+        "name": "Reşadiye",
+        "coordinates": [
+          37.3387,
+          40.3929
+        ]
+      },
+      {
+        "name": "Sulusaray",
+        "coordinates": [
+          36.0838,
+          39.9976
+        ]
+      },
+      {
+        "name": "Turhal",
+        "coordinates": [
+          36.0834,
+          40.3878
+        ]
+      },
+      {
+        "name": "Yeşilyurt",
+        "coordinates": [
+          36.2184,
+          40.0073
+        ]
+      },
+      {
+        "name": "Zile",
+        "coordinates": [
+          35.8867,
+          40.3025
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "61",
+    "name": "Trabzon",
+    "coordinates": [
+      39.7241,
+      41.0034
+    ],
+    "districts": [
+      {
+        "name": "Akçaabat",
+        "coordinates": [
+          39.5941,
+          41.0158
+        ]
+      },
+      {
+        "name": "Araklı",
+        "coordinates": [
+          40.0541,
+          40.9387
+        ]
+      },
+      {
+        "name": "Arsin",
+        "coordinates": [
+          39.9355,
+          40.9534
+        ]
+      },
+      {
+        "name": "Beşikdüzü",
+        "coordinates": [
+          39.2282,
+          41.0544
+        ]
+      },
+      {
+        "name": "Çarşıbaşı",
+        "coordinates": [
+          39.3794,
+          41.084
+        ]
+      },
+      {
+        "name": "Çaykara",
+        "coordinates": [
+          40.2423,
+          40.7461
+        ]
+      },
+      {
+        "name": "Dernekpazarı",
+        "coordinates": [
+          40.2478,
+          40.7989
+        ]
+      },
+      {
+        "name": "Düzköy",
+        "coordinates": [
+          39.4252,
+          40.874
+        ]
+      },
+      {
+        "name": "Hayrat",
+        "coordinates": [
+          40.3682,
+          40.8894
+        ]
+      },
+      {
+        "name": "Köprübaşı",
+        "coordinates": [
+          40.1234,
+          40.8085
+        ]
+      },
+      {
+        "name": "Maçka",
+        "coordinates": [
+          39.6108,
+          40.814
+        ]
+      },
+      {
+        "name": "Of",
+        "coordinates": [
+          40.2702,
+          40.9491
+        ]
+      },
+      {
+        "name": "Ortahisar",
+        "coordinates": [
+          39.7241,
+          41.0034
+        ]
+      },
+      {
+        "name": "Şalpazarı",
+        "coordinates": [
+          39.1928,
+          40.9414
+        ]
+      },
+      {
+        "name": "Sürmene",
+        "coordinates": [
+          40.1147,
+          40.9125
+        ]
+      },
+      {
+        "name": "Tonya",
+        "coordinates": [
+          39.2908,
+          40.8865
+        ]
+      },
+      {
+        "name": "Vakfıkebir",
+        "coordinates": [
+          39.2786,
+          41.0484
+        ]
+      },
+      {
+        "name": "Yomra",
+        "coordinates": [
+          39.8509,
+          40.9587
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "62",
+    "name": "Tunceli",
+    "coordinates": [
+      39.5476,
+      39.1065
+    ],
+    "districts": [
+      {
+        "name": "Çemişgezek",
+        "coordinates": [
+          38.912,
+          39.0609
+        ]
+      },
+      {
+        "name": "Hozat",
+        "coordinates": [
+          39.2193,
+          39.1076
+        ]
+      },
+      {
+        "name": "Mazgirt",
+        "coordinates": [
+          39.6041,
+          39.0203
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          39.5476,
+          39.1065
+        ]
+      },
+      {
+        "name": "Nazımiye",
+        "coordinates": [
+          39.8286,
+          39.1804
+        ]
+      },
+      {
+        "name": "Ovacık",
+        "coordinates": [
+          39.2163,
+          39.3577
+        ]
+      },
+      {
+        "name": "Pertek",
+        "coordinates": [
+          39.3245,
+          38.8677
+        ]
+      },
+      {
+        "name": "Pülümür",
+        "coordinates": [
+          39.8978,
+          39.4856
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "63",
+    "name": "Şanlıurfa",
+    "coordinates": [
+      38.7914,
+      37.1603
+    ],
+    "districts": [
+      {
+        "name": "Akçakale",
+        "coordinates": [
+          38.9484,
+          36.7137
+        ]
+      },
+      {
+        "name": "Birecik",
+        "coordinates": [
+          37.9903,
+          37.0238
+        ]
+      },
+      {
+        "name": "Bozova",
+        "coordinates": [
+          38.5229,
+          37.3621
+        ]
+      },
+      {
+        "name": "Ceylanpınar",
+        "coordinates": [
+          40.0489,
+          36.8474
+        ]
+      },
+      {
+        "name": "Eyyübiye",
+        "coordinates": [
+          38.783,
+          37.1483
+        ]
+      },
+      {
+        "name": "Halfeti",
+        "coordinates": [
+          37.8695,
+          37.2436
+        ]
+      },
+      {
+        "name": "Haliliye",
+        "coordinates": [
+          38.7954,
+          37.1674
+        ]
+      },
+      {
+        "name": "Harran",
+        "coordinates": [
+          39.0333,
+          36.8588
+        ]
+      },
+      {
+        "name": "Hilvan",
+        "coordinates": [
+          38.9543,
+          37.5878
+        ]
+      },
+      {
+        "name": "Karaköprü",
+        "coordinates": [
+          38.7969,
+          37.2158
+        ]
+      },
+      {
+        "name": "Siverek",
+        "coordinates": [
+          39.3165,
+          37.7551
+        ]
+      },
+      {
+        "name": "Suruç",
+        "coordinates": [
+          38.4229,
+          36.9737
+        ]
+      },
+      {
+        "name": "Viranşehir",
+        "coordinates": [
+          39.7613,
+          37.2275
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "64",
+    "name": "Uşak",
+    "coordinates": [
+      29.4055,
+      38.6739
+    ],
+    "districts": [
+      {
+        "name": "Banaz",
+        "coordinates": [
+          29.7531,
+          38.7399
+        ]
+      },
+      {
+        "name": "Eşme",
+        "coordinates": [
+          28.9689,
+          38.3983
+        ]
+      },
+      {
+        "name": "Karahallı",
+        "coordinates": [
+          29.5295,
+          38.3189
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          29.4056,
+          38.6738
+        ]
+      },
+      {
+        "name": "Sivaslı",
+        "coordinates": [
+          29.6839,
+          38.5001
+        ]
+      },
+      {
+        "name": "Ulubey",
+        "coordinates": [
+          29.291,
+          38.4169
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "65",
+    "name": "Van",
+    "coordinates": [
+      43.3952,
+      38.4996
+    ],
+    "districts": [
+      {
+        "name": "Bahçesaray",
+        "coordinates": [
+          42.8072,
+          38.1235
+        ]
+      },
+      {
+        "name": "Başkale",
+        "coordinates": [
+          44.0185,
+          38.0433
+        ]
+      },
+      {
+        "name": "Çaldıran",
+        "coordinates": [
+          43.9131,
+          39.1373
+        ]
+      },
+      {
+        "name": "Çatak",
+        "coordinates": [
+          43.0591,
+          38.0069
+        ]
+      },
+      {
+        "name": "Edremit",
+        "coordinates": [
+          43.2623,
+          38.4142
+        ]
+      },
+      {
+        "name": "Erciş",
+        "coordinates": [
+          43.3591,
+          39.0289
+        ]
+      },
+      {
+        "name": "Gevaş",
+        "coordinates": [
+          43.1105,
+          38.2953
+        ]
+      },
+      {
+        "name": "Gürpınar",
+        "coordinates": [
+          43.4092,
+          38.3226
+        ]
+      },
+      {
+        "name": "İpekyolu",
+        "coordinates": [
+          43.3934,
+          38.4959
+        ]
+      },
+      {
+        "name": "Muradiye",
+        "coordinates": [
+          43.7611,
+          38.9902
+        ]
+      },
+      {
+        "name": "Özalp",
+        "coordinates": [
+          43.9899,
+          38.658
+        ]
+      },
+      {
+        "name": "Saray",
+        "coordinates": [
+          44.1697,
+          38.6486
+        ]
+      },
+      {
+        "name": "Tuşba",
+        "coordinates": [
+          43.3542,
+          38.5252
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "66",
+    "name": "Yozgat",
+    "coordinates": [
+      34.8082,
+      39.8224
+    ],
+    "districts": [
+      {
+        "name": "Akdağmadeni",
+        "coordinates": [
+          35.8825,
+          39.6598
+        ]
+      },
+      {
+        "name": "Aydıncık",
+        "coordinates": [
+          35.2858,
+          40.129
+        ]
+      },
+      {
+        "name": "Boğazlıyan",
+        "coordinates": [
+          35.2461,
+          39.1928
+        ]
+      },
+      {
+        "name": "Çandır",
+        "coordinates": [
+          35.5145,
+          39.2435
+        ]
+      },
+      {
+        "name": "Çayıralan",
+        "coordinates": [
+          35.6445,
+          39.3049
+        ]
+      },
+      {
+        "name": "Çekerek",
+        "coordinates": [
+          35.4948,
+          40.0693
+        ]
+      },
+      {
+        "name": "Kadışehri",
+        "coordinates": [
+          35.7905,
+          39.995
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          34.8047,
+          39.8187
+        ]
+      },
+      {
+        "name": "Saraykent",
+        "coordinates": [
+          35.5112,
+          39.6905
+        ]
+      },
+      {
+        "name": "Sarıkaya",
+        "coordinates": [
+          35.3754,
+          39.4936
+        ]
+      },
+      {
+        "name": "Şefaatli",
+        "coordinates": [
+          34.7591,
+          39.5002
+        ]
+      },
+      {
+        "name": "Sorgun",
+        "coordinates": [
+          35.1854,
+          39.8095
+        ]
+      },
+      {
+        "name": "Yenifakılı",
+        "coordinates": [
+          35.0019,
+          39.211
+        ]
+      },
+      {
+        "name": "Yerköy",
+        "coordinates": [
+          34.4697,
+          39.6419
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "67",
+    "name": "Zonguldak",
+    "coordinates": [
+      31.7878,
+      41.4523
+    ],
+    "districts": [
+      {
+        "name": "Alaplı",
+        "coordinates": [
+          31.386,
+          41.1803
+        ]
+      },
+      {
+        "name": "Çaycuma",
+        "coordinates": [
+          32.0817,
+          41.4235
+        ]
+      },
+      {
+        "name": "Devrek",
+        "coordinates": [
+          31.956,
+          41.219
+        ]
+      },
+      {
+        "name": "Ereğli",
+        "coordinates": [
+          31.4133,
+          41.2842
+        ]
+      },
+      {
+        "name": "Gökçebey",
+        "coordinates": [
+          32.1433,
+          41.3061
+        ]
+      },
+      {
+        "name": "Kilimli",
+        "coordinates": [
+          31.8394,
+          41.4915
+        ]
+      },
+      {
+        "name": "Kozlu",
+        "coordinates": [
+          31.7445,
+          41.4352
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          31.7878,
+          41.4523
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "68",
+    "name": "Aksaray",
+    "coordinates": [
+      34.0272,
+      38.3708
+    ],
+    "districts": [
+      {
+        "name": "Ağaçören",
+        "coordinates": [
+          33.9176,
+          38.8699
+        ]
+      },
+      {
+        "name": "Eskil",
+        "coordinates": [
+          33.4129,
+          38.4015
+        ]
+      },
+      {
+        "name": "Gülağaç",
+        "coordinates": [
+          34.3468,
+          38.3937
+        ]
+      },
+      {
+        "name": "Güzelyurt",
+        "coordinates": [
+          34.3712,
+          38.2744
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          34.0272,
+          38.3708
+        ]
+      },
+      {
+        "name": "Ortaköy",
+        "coordinates": [
+          34.0392,
+          38.7366
+        ]
+      },
+      {
+        "name": "Sarıyahşi",
+        "coordinates": [
+          33.8431,
+          38.9803
+        ]
+      },
+      {
+        "name": "Sultanhanı",
+        "coordinates": [
+          33.5489,
+          38.2474
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "69",
+    "name": "Bayburt",
+    "coordinates": [
+      40.2272,
+      40.2605
+    ],
+    "districts": [
+      {
+        "name": "Aydıntepe",
+        "coordinates": [
+          40.1473,
+          40.3889
+        ]
+      },
+      {
+        "name": "Demirözü",
+        "coordinates": [
+          39.8919,
+          40.1638
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          40.2254,
+          40.2533
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "70",
+    "name": "Karaman",
+    "coordinates": [
+      33.2222,
+      37.1811
+    ],
+    "districts": [
+      {
+        "name": "Ayrancı",
+        "coordinates": [
+          33.6893,
+          37.3618
+        ]
+      },
+      {
+        "name": "Başyayla",
+        "coordinates": [
+          32.6822,
+          36.7527
+        ]
+      },
+      {
+        "name": "Ermenek",
+        "coordinates": [
+          32.8901,
+          36.6388
+        ]
+      },
+      {
+        "name": "Kazımkarabekir",
+        "coordinates": [
+          32.959,
+          37.2273
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          33.2222,
+          37.1811
+        ]
+      },
+      {
+        "name": "Sarıveliler",
+        "coordinates": [
+          32.6154,
+          36.6968
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "71",
+    "name": "Kırıkkale",
+    "coordinates": [
+      33.5061,
+      39.8393
+    ],
+    "districts": [
+      {
+        "name": "Bahşılı",
+        "coordinates": [
+          33.4718,
+          39.8133
+        ]
+      },
+      {
+        "name": "Balışeyh",
+        "coordinates": [
+          33.7211,
+          39.9102
+        ]
+      },
+      {
+        "name": "Çelebi",
+        "coordinates": [
+          33.5255,
+          39.4646
+        ]
+      },
+      {
+        "name": "Delice",
+        "coordinates": [
+          34.0326,
+          39.9435
+        ]
+      },
+      {
+        "name": "Karakeçili",
+        "coordinates": [
+          33.3781,
+          39.5932
+        ]
+      },
+      {
+        "name": "Keskin",
+        "coordinates": [
+          33.6136,
+          39.6731
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          33.5061,
+          39.8393
+        ]
+      },
+      {
+        "name": "Sulakyurt",
+        "coordinates": [
+          33.7172,
+          40.1576
+        ]
+      },
+      {
+        "name": "Yahşihan",
+        "coordinates": [
+          33.4528,
+          39.8518
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "72",
+    "name": "Batman",
+    "coordinates": [
+      41.1241,
+      37.8795
+    ],
+    "districts": [
+      {
+        "name": "Beşiri",
+        "coordinates": [
+          41.2919,
+          37.9172
+        ]
+      },
+      {
+        "name": "Gercüş",
+        "coordinates": [
+          41.3852,
+          37.5665
+        ]
+      },
+      {
+        "name": "Hasankeyf",
+        "coordinates": [
+          41.418,
+          37.7308
+        ]
+      },
+      {
+        "name": "Kozluk",
+        "coordinates": [
+          41.4899,
+          38.1927
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          41.1241,
+          37.8795
+        ]
+      },
+      {
+        "name": "Sason",
+        "coordinates": [
+          41.4146,
+          38.3339
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "73",
+    "name": "Şırnak",
+    "coordinates": [
+      42.4634,
+      37.5179
+    ],
+    "districts": [
+      {
+        "name": "Beytüşşebap",
+        "coordinates": [
+          43.1665,
+          37.5704
+        ]
+      },
+      {
+        "name": "Cizre",
+        "coordinates": [
+          42.1855,
+          37.3324
+        ]
+      },
+      {
+        "name": "Güçlükonak",
+        "coordinates": [
+          41.9159,
+          37.4715
+        ]
+      },
+      {
+        "name": "Idil",
+        "coordinates": [
+          41.8878,
+          37.3428
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          42.4625,
+          37.5183
+        ]
+      },
+      {
+        "name": "Silopi",
+        "coordinates": [
+          42.4688,
+          37.247
+        ]
+      },
+      {
+        "name": "Uludere",
+        "coordinates": [
+          42.8473,
+          37.4468
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "74",
+    "name": "Bartın",
+    "coordinates": [
+      32.3364,
+      41.6322
+    ],
+    "districts": [
+      {
+        "name": "Amasra",
+        "coordinates": [
+          32.3855,
+          41.747
+        ]
+      },
+      {
+        "name": "Kurucaşile",
+        "coordinates": [
+          32.7205,
+          41.8438
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          32.3362,
+          41.6321
+        ]
+      },
+      {
+        "name": "Ulus",
+        "coordinates": [
+          32.6391,
+          41.583
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "75",
+    "name": "Ardahan",
+    "coordinates": [
+      42.7023,
+      41.1129
+    ],
+    "districts": [
+      {
+        "name": "Çıldır",
+        "coordinates": [
+          43.1326,
+          41.1288
+        ]
+      },
+      {
+        "name": "Damal",
+        "coordinates": [
+          42.8407,
+          41.3416
+        ]
+      },
+      {
+        "name": "Göle",
+        "coordinates": [
+          42.6095,
+          40.7933
+        ]
+      },
+      {
+        "name": "Hanak",
+        "coordinates": [
+          42.8477,
+          41.2333
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          42.7023,
+          41.1129
+        ]
+      },
+      {
+        "name": "Posof",
+        "coordinates": [
+          42.7276,
+          41.5096
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "76",
+    "name": "Iğdır",
+    "coordinates": [
+      44.0436,
+      39.92
+    ],
+    "districts": [
+      {
+        "name": "Aralık",
+        "coordinates": [
+          44.516,
+          39.8736
+        ]
+      },
+      {
+        "name": "Karakoyunlu",
+        "coordinates": [
+          44.1724,
+          39.9717
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          44.0436,
+          39.92
+        ]
+      },
+      {
+        "name": "Tuzluca",
+        "coordinates": [
+          43.6631,
+          40.04
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "77",
+    "name": "Yalova",
+    "coordinates": [
+      29.2837,
+      40.6566
+    ],
+    "districts": [
+      {
+        "name": "Altınova",
+        "coordinates": [
+          29.5088,
+          40.6943
+        ]
+      },
+      {
+        "name": "Armutlu",
+        "coordinates": [
+          28.8259,
+          40.5192
+        ]
+      },
+      {
+        "name": "Çiftlikköy",
+        "coordinates": [
+          29.3227,
+          40.6646
+        ]
+      },
+      {
+        "name": "Çınarcık",
+        "coordinates": [
+          29.1173,
+          40.6465
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          29.2835,
+          40.6567
+        ]
+      },
+      {
+        "name": "Termal",
+        "coordinates": [
+          29.1742,
+          40.6062
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "78",
+    "name": "Karabük",
+    "coordinates": [
+      32.6232,
+      41.2058
+    ],
+    "districts": [
+      {
+        "name": "Eflani",
+        "coordinates": [
+          32.9558,
+          41.4234
+        ]
+      },
+      {
+        "name": "Eskipazar",
+        "coordinates": [
+          32.5305,
+          40.9429
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          32.6232,
+          41.2058
+        ]
+      },
+      {
+        "name": "Ovacık",
+        "coordinates": [
+          32.9198,
+          41.0754
+        ]
+      },
+      {
+        "name": "Safranbolu",
+        "coordinates": [
+          32.6831,
+          41.2492
+        ]
+      },
+      {
+        "name": "Yenice",
+        "coordinates": [
+          32.321,
+          41.2035
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "79",
+    "name": "Kilis",
+    "coordinates": [
+      37.1145,
+      36.7165
+    ],
+    "districts": [
+      {
+        "name": "Elbeyli",
+        "coordinates": [
+          37.4669,
+          36.6749
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          37.1145,
+          36.7165
+        ]
+      },
+      {
+        "name": "Musabeyli",
+        "coordinates": [
+          36.9177,
+          36.8849
+        ]
+      },
+      {
+        "name": "Polateli",
+        "coordinates": [
+          37.1428,
+          36.8408
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "80",
+    "name": "Osmaniye",
+    "coordinates": [
+      36.2453,
+      37.073
+    ],
+    "districts": [
+      {
+        "name": "Bahçe",
+        "coordinates": [
+          36.5816,
+          37.2032
+        ]
+      },
+      {
+        "name": "Düziçi",
+        "coordinates": [
+          36.4535,
+          37.2401
+        ]
+      },
+      {
+        "name": "Hasanbeyli",
+        "coordinates": [
+          36.5559,
+          37.1309
+        ]
+      },
+      {
+        "name": "Kadirli",
+        "coordinates": [
+          36.0966,
+          37.3673
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          36.2451,
+          37.0739
+        ]
+      },
+      {
+        "name": "Sumbas",
+        "coordinates": [
+          36.0247,
+          37.4536
+        ]
+      },
+      {
+        "name": "Toprakkale",
+        "coordinates": [
+          36.1444,
+          37.0677
+        ]
+      }
+    ]
+  },
+  {
+    "plate": "81",
+    "name": "Düzce",
+    "coordinates": [
+      31.1601,
+      40.8394
+    ],
+    "districts": [
+      {
+        "name": "Akçakoca",
+        "coordinates": [
+          31.1174,
+          41.0878
+        ]
+      },
+      {
+        "name": "Çilimli",
+        "coordinates": [
+          31.0461,
+          40.8955
+        ]
+      },
+      {
+        "name": "Cumayeri",
+        "coordinates": [
+          30.9508,
+          40.873
+        ]
+      },
+      {
+        "name": "Gölyaka",
+        "coordinates": [
+          30.9979,
+          40.7747
+        ]
+      },
+      {
+        "name": "Gümüşova",
+        "coordinates": [
+          30.9384,
+          40.8455
+        ]
+      },
+      {
+        "name": "Kaynaşlı",
+        "coordinates": [
+          31.3194,
+          40.7735
+        ]
+      },
+      {
+        "name": "Merkez",
+        "coordinates": [
+          31.161,
+          40.8394
+        ]
+      },
+      {
+        "name": "Yığılca",
+        "coordinates": [
+          31.4444,
+          40.9605
+        ]
+      }
+    ]
+  }
+]
