@@ -439,7 +439,6 @@ export default function ProjectStudioPage() {
     restoreVersionSnapshot,
     profile,
     colleagues,
-    isFreshUser,
     inviteColleague,
     acceptColleagueInvite,
     declineOrRemoveColleague,
@@ -478,27 +477,7 @@ export default function ProjectStudioPage() {
     }
   }, [customGroups, groupsLoaded]);
 
-  const allGroups: CustomProjectGroup[] = useMemo(
-    () =>
-      isFreshUser
-        ? customGroups
-        : [
-            ...customGroups,
-            ...WELCOME_PROJECT_GROUPS.map((g, idx) => ({
-              id: `welcome-grp-${idx}`,
-              code: g.fullCode,
-              title: g.title,
-              actionCode: g.mappedAction,
-              summaryLine: g.summaryLine,
-              detailLine: g.detailLine,
-              memberCount: 4,
-              statusLabel: g.shortCode,
-              isJoined: true,
-              isCustom: false,
-            })),
-          ],
-    [customGroups, isFreshUser]
-  );
+  const allGroups: CustomProjectGroup[] = customGroups;
 
   const openSocialModal = (mode: SocialModalMode) => {
     setSocialModalMode(mode);
@@ -3024,6 +3003,9 @@ export default function ProjectStudioPage() {
         open={socialModalOpen}
         initialMode={socialModalMode}
         onClose={() => setSocialModalOpen(false)}
+        currentUserName={profile.coordinatorName || "Koordinatör"}
+        currentUserInstitution={profile.institutionName || "Kurum"}
+        currentUserCountry={profile.countryIso2 || "TR"}
         colleagues={colleagues}
         onInviteColleague={inviteColleague}
         onAcceptColleague={acceptColleagueInvite}
@@ -3033,6 +3015,11 @@ export default function ProjectStudioPage() {
         onJoinGroup={(grp) =>
           setCustomGroups((prev) =>
             prev.some((p) => p.code === grp.code) ? prev : [grp, ...prev]
+          )
+        }
+        onUpdateGroup={(updated) =>
+          setCustomGroups((prev) =>
+            prev.map((p) => (p.id === updated.id ? updated : p))
           )
         }
         onLeaveGroup={(id) =>

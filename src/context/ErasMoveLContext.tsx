@@ -319,10 +319,9 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
   const [tasks, setTasks] = useState<CollaborativeTask[]>(INITIAL_TASKS);
   const [comments, setComments] =
     useState<CollaborativeComment[]>(INITIAL_COMMENTS);
-  const [colleagues, setColleagues] =
-    useState<ColleagueConnection[]>(INITIAL_COLLEAGUES);
-  const [isFreshUser, setIsFreshUser] = useState(false);
-  const isFreshUserRef = useRef(false);
+  const [colleagues, setColleagues] = useState<ColleagueConnection[]>([]);
+  const [isFreshUser, setIsFreshUser] = useState(true);
+  const isFreshUserRef = useRef(true);
 
   const resetSocialForNewUser = useCallback(() => {
     isFreshUserRef.current = true;
@@ -735,15 +734,9 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
             const localInvites = prev.filter(
               (c) =>
                 c.id.startsWith("c-") &&
-                !INITIAL_COLLEAGUES.some((ic) => ic.id === c.id) &&
                 !removedColleagueIdsRef.current.has(c.id)
             );
-            const demoColleagues = isFreshUserRef.current
-              ? []
-              : INITIAL_COLLEAGUES.filter(
-                  (ic) => !removedColleagueIdsRef.current.has(ic.id)
-                );
-            return [...mapped, ...localInvites, ...demoColleagues];
+            return [...mapped, ...localInvites];
           });
         },
         (err) => {
