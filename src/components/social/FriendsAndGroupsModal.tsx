@@ -656,7 +656,7 @@ export function FriendsAndGroupsModal({
                       ) : (
                         <>
                           <Link
-                            href="/mesajlar"
+                            href={`/mesajlar?friend=${encodeURIComponent(c.id)}${c.peerUid ? `&uid=${encodeURIComponent(c.peerUid)}` : ""}&name=${encodeURIComponent(c.name)}`}
                             onClick={onClose}
                             className="px-2 py-1 rounded-sm border border-light-outline-variant bg-white text-light-tertiary font-label text-[11px]"
                           >
@@ -872,6 +872,13 @@ export function FriendsAndGroupsModal({
                         <ClipboardList className="w-3.5 h-3.5" />
                         <span>Üyeler &amp; Erasmus+ Görevleri ({(g.members || []).length})</span>
                       </button>
+                      <Link
+                        href={`/mesajlar?tab=group&group=${encodeURIComponent(g.id)}`}
+                        onClick={onClose}
+                        className="px-2.5 py-1 rounded-sm border border-light-secondary text-light-secondary font-label text-[11px]"
+                      >
+                        Grup Mesajı
+                      </Link>
                       <button
                         type="button"
                         onClick={() => onOpenGroupInEditor(g)}

@@ -22,6 +22,7 @@ import {
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { AmbientColorCloud } from "@/components/brand/AmbientColorCloud";
 import { CountryLanguageBar } from "@/components/layout/CountryLanguageBar";
+import { PersistentWorkspaceShell } from "@/components/layout/PersistentSidebars";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
 import { getUiStrings } from "@/lib/i18n/translations";
 
@@ -29,11 +30,13 @@ export function AppShell({
   children,
   searchQuery,
   onSearchChange,
+  hideSidebars = false,
 }: {
   children: React.ReactNode;
   pageBadge?: string;
   searchQuery?: string;
   onSearchChange?: (val: string) => void;
+  hideSidebars?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -294,20 +297,42 @@ export function AppShell({
         )}
       </header>
 
-      {/* Sayfa İçeriği */}
+      {/* Sayfa İçeriği — tüm sayfalarda kalıcı sol/sağ paneller + mobil hızlı çubuk */}
       <div className="relative z-10 flex-1 flex flex-col">
-        {pathname !== "/studyo" && pathname !== "/" && (
-          <div className="w-full max-w-[1440px] mx-auto px-gutter-sm sm:px-gutter-md lg:px-gutter-lg pt-3">
-            <Link
-              href="/studyo"
-              className="em-glass-card inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-outline-variant/80 hover:border-light-primary hover:text-light-primary hover:-translate-y-[1px] text-light-on-surface font-label text-label-sm whitespace-nowrap transition-all duration-state-change"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{t.back}</span>
-            </Link>
-          </div>
+        {hideSidebars ? (
+          <>
+            {pathname !== "/studyo" && pathname !== "/" && (
+              <div className="w-full max-w-[1440px] mx-auto px-gutter-sm sm:px-gutter-md lg:px-gutter-lg pt-3">
+                <Link
+                  href="/studyo"
+                  className="em-glass-card inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-outline-variant/80 hover:border-light-primary hover:text-light-primary hover:-translate-y-[1px] text-light-on-surface font-label text-label-sm whitespace-nowrap transition-all duration-state-change"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.back}</span>
+                </Link>
+              </div>
+            )}
+            {children}
+          </>
+        ) : (
+          <PersistentWorkspaceShell
+            backSlot={
+              pathname !== "/studyo" && pathname !== "/" ? (
+                <div className="w-full px-gutter-sm sm:px-gutter-md lg:px-gutter-lg pt-3">
+                  <Link
+                    href="/studyo"
+                    className="em-glass-card inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-outline-variant/80 hover:border-light-primary hover:text-light-primary hover:-translate-y-[1px] text-light-on-surface font-label text-label-sm whitespace-nowrap transition-all duration-state-change"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.back}</span>
+                  </Link>
+                </div>
+              ) : null
+            }
+          >
+            {children}
+          </PersistentWorkspaceShell>
         )}
-        {children}
       </div>
 
       {/* Alt Bilgi Barı (Footer) */}

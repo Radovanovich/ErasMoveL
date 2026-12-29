@@ -265,6 +265,7 @@ export default function ProjectStudioPage() {
         "erasmovel_custom_groups_v1",
         JSON.stringify(customGroups)
       );
+      window.dispatchEvent(new Event("erasmovel:groups-changed"));
     } catch {
       // ignore
     }
@@ -342,9 +343,14 @@ export default function ProjectStudioPage() {
   // URL ?q= arama parametresini ve kayıtlı katılımcıları yükle
   useEffect(() => {
     try {
-      const qParam = new URLSearchParams(window.location.search).get("q");
+      const params = new URLSearchParams(window.location.search);
+      const qParam = params.get("q");
       if (qParam && qParam.trim()) {
         setSearchQuery(qParam.trim());
+      }
+      const viewParam = params.get("view");
+      if (viewParam === "projects" || viewParam === "samples") {
+        setCenterView(viewParam);
       }
     } catch {
       // URL okunamazsa sessizce geç
@@ -776,7 +782,7 @@ export default function ProjectStudioPage() {
   ].filter((d) => calendarRegion === "all" || d.region === calendarRegion);
 
   return (
-    <AppShell searchQuery={searchQuery} onSearchChange={setSearchQuery}>
+    <AppShell searchQuery={searchQuery} onSearchChange={setSearchQuery} hideSidebars={true}>
       {/* 3 Sütunlu Çalışma Alanı */}
       <div className="flex-1 w-full max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-[260px_1fr_256px] xl:grid-cols-[284px_1fr_276px]">
         {/* SOL SÜTUN: Harita, Çalışma Alanı Menüsü (Özet & İş Paketleri ve ErasMoveL Learn kaldırıldı), Dinamik Haber Akışı */}
@@ -1737,9 +1743,8 @@ export default function ProjectStudioPage() {
                     .toUpperCase();
                   return (
                     <li key={col.id}>
-                      <button
-                        type="button"
-                        onClick={() => openSocialModal("friends")}
+                      <Link
+                        href={`/mesajlar?friend=${encodeURIComponent(col.id)}${col.peerUid ? `&uid=${encodeURIComponent(col.peerUid)}` : ""}&name=${encodeURIComponent(col.name)}`}
                         className="w-full text-left flex items-center justify-between gap-2 p-1.5 rounded-sm bg-light-surface-container-low/60 border border-light-outline-variant/70 hover:border-light-primary transition-colors"
                       >
                         <div className="flex items-center gap-2 min-w-0">
@@ -1751,7 +1756,11 @@ export default function ProjectStudioPage() {
                               {col.name} ({col.countryIso2})
                             </span>
                             <span className="text-body-sm text-light-on-surface-variant truncate">
-                              {col.institution}
+                              {col.relationStatus === "connected"
+                                ? col.institution
+                                : col.relationStatus === "pending_outgoing"
+                                ? "İstek gönderildi"
+                                : "Onay bekliyor"}
                             </span>
                           </div>
                         </div>
@@ -1768,7 +1777,7 @@ export default function ProjectStudioPage() {
                             ? t.statusReady
                             : t.statusOffline}
                         </span>
-                      </button>
+                      </Link>
                     </li>
                   );
                 })}
