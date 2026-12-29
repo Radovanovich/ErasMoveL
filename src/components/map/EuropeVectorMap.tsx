@@ -4,7 +4,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { geoAzimuthalEqualArea, geoPath } from "d3-geo";
 import * as topojson from "topojson-client";
 import worldTopology from "world-atlas/countries-50m.json";
-import { Crosshair, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
+import { Crosshair, Maximize2, Minimize2, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import {
   ActionCode,
   CallYear,
@@ -13,11 +13,7 @@ import {
   evaluateCountryEligibility,
 } from "@/lib/erasmus/rules";
 import { PartnerAnnouncement } from "@/lib/erasmus/demo-data";
-import {
-  ACTION_CODE_COLOR_LIST,
-  getActionCodeColor,
-} from "@/lib/erasmus/action-colors";
-import { ActionPinIcon } from "@/components/map/ActionPinIcon";
+import { getActionCodeColor } from "@/lib/erasmus/action-colors";
 import { healLocationCoordinates } from "@/lib/geo/locations";
 
 interface GeoFeature {
@@ -48,6 +44,8 @@ interface EuropeVectorMapProps {
   activeActionFilter?: string;
   onToggleActionFilter?: (actionCode: string) => void;
   legendAnnouncements?: PartnerAnnouncement[];
+  isExpanded?: boolean;
+  onToggleExpand?: () => void;
 }
 
 const VIEW_W = 820;
@@ -122,9 +120,8 @@ export function EuropeVectorMap({
   pickedCoordinates = null,
   pickedLocationLabel,
   onPickCoordinates,
-  activeActionFilter = "all",
-  onToggleActionFilter,
-  legendAnnouncements,
+  isExpanded = false,
+  onToggleExpand,
 }: EuropeVectorMapProps) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -351,15 +348,6 @@ export function EuropeVectorMap({
 
   const isMini = mode === "mini";
 
-  const actionCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    const source = legendAnnouncements ?? announcements;
-    for (const ann of source) {
-      counts[ann.actionCode] = (counts[ann.actionCode] || 0) + 1;
-    }
-    return counts;
-  }, [legendAnnouncements, announcements]);
-
   const userBadgeText = `${
     effectiveUserLocation.resolvedDistrict
       ? `${effectiveUserLocation.resolvedDistrict}/`
@@ -416,6 +404,27 @@ export function EuropeVectorMap({
           >
             <RotateCcw className="w-4 h-4" />
           </button>
+          {onToggleExpand && (
+            <button
+              type="button"
+              onClick={onToggleExpand}
+              aria-label={isExpanded ? "Haritayı küçült" : "Haritayı büyüt"}
+              title={isExpanded ? "Küçült" : "Haritayı Büyüt"}
+              className="px-2.5 h-8 inline-flex items-center gap-1 rounded-sm bg-light-primary text-white hover:bg-light-tertiary font-label text-[11px] font-semibold transition-colors"
+            >
+              {isExpanded ? (
+                <>
+                  <Minimize2 className="w-3.5 h-3.5" />
+                  <span>Küçült</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  <span>Haritayı Büyüt</span>
+                </>
+              )}
+            </button>
+          )}
         </div>
       )}
 
@@ -784,91 +793,6 @@ export function EuropeVectorMap({
           )}
         </g>
       </svg>
-
-      {/* Proje Kodlarına Göre Renk Göstergesi (Etkileşimli Lejant) */}
-      {!isMini && (
-        <div
-          onClick={(e) => e.stopPropagation()}
-          aria-label="Proje kodlarına göre harita renk göstergesi"
-          className="hidden sm:flex flex-col gap-1 absolute bottom-2.5 left-2.5 z-20 bg-white/95 backdrop-blur-sm border border-light-outline-variant/80 rounded-sm p-2 shadow-md max-w-[218px]"
-        >
-          <div className="flex items-center justify-between gap-2 pb-1 border-b border-light-outline-variant/60">
-            <span className="font-label text-[11px] font-bold text-light-on-surface uppercase tracking-wide">
-              Proje Kodları
-            </span>
-            {activeActionFilter !== "all" && onToggleActionFilter && (
-              <button
-                type="button"
-                onClick={() => onToggleActionFilter(activeActionFilter)}
-                className="font-label text-[10px] font-semibold text-light-primary hover:underline"
-              >
-                Tümü
-              </button>
-            )}
-          </div>
-          <div className="flex flex-col gap-0.5">
-            {ACTION_CODE_COLOR_LIST.map((item) => {
-              const count = actionCounts[item.code] || 0;
-              const isActive = activeActionFilter === item.code;
-              const isDimmed = activeActionFilter !== "all" && !isActive;
-
-              const inner = (
-                <>
-                  <ActionPinIcon color={item.color} size={13} />
-                  <span className="flex flex-col items-start min-w-0 leading-tight flex-1">
-                    <span className="font-mono text-[10.5px] font-bold text-light-on-surface">
-                      {item.code}
-                    </span>
-                    <span className="text-[9.5px] text-light-on-surface-variant truncate w-full text-left">
-                      {item.shortLabelTr}
-                    </span>
-                  </span>
-                  <span
-                    className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums shrink-0"
-                    style={{
-                      backgroundColor: item.softBg,
-                      color: item.text,
-                    }}
-                  >
-                    {count}
-                  </span>
-                </>
-              );
-
-              return onToggleActionFilter ? (
-                <button
-                  key={item.code}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => onToggleActionFilter(item.code)}
-                  style={
-                    isActive
-                      ? {
-                          backgroundColor: item.softBg,
-                          borderColor: item.border,
-                        }
-                      : undefined
-                  }
-                  className={`flex items-center gap-1.5 px-1.5 py-0.5 rounded-sm border transition-all ${
-                    isActive
-                      ? ""
-                      : "border-transparent hover:bg-light-surface-container-low"
-                  } ${isDimmed ? "opacity-45 hover:opacity-100" : ""}`}
-                >
-                  {inner}
-                </button>
-              ) : (
-                <div
-                  key={item.code}
-                  className="flex items-center gap-1.5 px-1.5 py-0.5 rounded-sm"
-                >
-                  {inner}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

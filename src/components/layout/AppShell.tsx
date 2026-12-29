@@ -120,14 +120,14 @@ export function AppShell({
 
             <form
               onSubmit={handleSearchSubmit}
-              className="hidden lg:flex items-center w-full max-w-[260px]"
+              className="hidden lg:flex items-center w-full max-w-[390px]"
             >
               <label htmlFor="workspace-search-input" className="sr-only">
                 {t.searchPlaceholder}
               </label>
               <div className="relative flex items-center w-full">
                 <Search
-                  className="w-4 h-4 text-light-on-surface-variant absolute left-3 pointer-events-none"
+                  className="w-[18px] h-[18px] text-light-on-surface-variant absolute left-3.5 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
@@ -136,7 +136,7 @@ export function AppShell({
                   value={currentSearchValue}
                   onChange={(e) => handleSearchInput(e.target.value)}
                   placeholder={t.searchPlaceholder}
-                  className="w-full pl-9 pr-3 py-2 rounded-full border border-light-outline-variant/80 bg-white/85 hover:bg-white focus:bg-white shadow-sm text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 outline-none transition-all duration-state-change"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-full border border-light-outline-variant/80 bg-white/85 hover:bg-white focus:bg-white shadow-sm text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 outline-none transition-all duration-state-change"
                 />
               </div>
             </form>

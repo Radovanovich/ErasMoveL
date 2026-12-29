@@ -15,17 +15,16 @@ import {
   LocateFixed,
   Map as MapIcon,
   MapPin,
+  Maximize2,
   Megaphone,
   RotateCcw,
   Search,
+  X,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { EuropeVectorMap } from "@/components/map/EuropeVectorMap";
 import { ActionPinIcon } from "@/components/map/ActionPinIcon";
-import {
-  ACTION_CODE_COLOR_LIST,
-  getActionCodeColor,
-} from "@/lib/erasmus/action-colors";
+import { getActionCodeColor } from "@/lib/erasmus/action-colors";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
 import {
   ActionCode,
@@ -34,7 +33,6 @@ import {
   ERASMUS_COUNTRIES,
   evaluateCountryEligibility,
 } from "@/lib/erasmus/rules";
-import { getNationalAgencyByCountry } from "@/lib/erasmus/national-agencies";
 import { PartnerAnnouncement } from "@/lib/erasmus/demo-data";
 import {
   findNearestKnownLocation,
@@ -94,11 +92,25 @@ function FullMapPageContent() {
 
   // Seçili Pin ve Seçili Ülke
   const [selectedPinId, setSelectedPinId] = useState<string | null>(
-    initialPin || announcements[0]?.id || null
+    initialPin || null
   );
+  const [pinModalOpen, setPinModalOpen] = useState<boolean>(Boolean(initialPin));
+  const [mapExpanded, setMapExpanded] = useState<boolean>(false);
   const [selectedCountryIso2, setSelectedCountryIso2] = useState<string | null>(
     "TR"
   );
+
+  useEffect(() => {
+    if (!pinModalOpen && !mapExpanded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (pinModalOpen) setPinModalOpen(false);
+        else if (mapExpanded) setMapExpanded(false);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [pinModalOpen, mapExpanded]);
 
   // Ortaklık İsteği ve Yeni Kurumsal Duyuru Durumları
   const [requestNote, setRequestNote] = useState("");
@@ -395,21 +407,7 @@ function FullMapPageContent() {
     );
   }, [filteredAnnouncements, healedAnnouncements, selectedPinId]);
 
-  const activeCountryEligibility = useMemo(() => {
-    if (!selectedCountryIso2) return null;
-    return evaluateCountryEligibility(
-      selectedCountryIso2,
-      selectedAction,
-      selectedCallYear
-    );
-  }, [selectedCountryIso2, selectedAction, selectedCallYear]);
-
   const callSource = CALL_SOURCES[selectedCallYear];
-
-  const handleSelectFromList = (item: PartnerAnnouncement) => {
-    setSelectedPinId(item.id);
-    setSelectedCountryIso2(item.countryIso2);
-  };
 
   const handleSelectPinFromMap = (pinId: string) => {
     setSelectedPinId(pinId);
@@ -417,6 +415,7 @@ function FullMapPageContent() {
     if (found) {
       setSelectedCountryIso2(found.countryIso2);
     }
+    setPinModalOpen(true);
   };
 
   const resetFilters = () => {
@@ -1090,66 +1089,6 @@ function FullMapPageContent() {
             </button>
           </div>
 
-          {/* Proje Kategorisi Renk Filtreleri (Harita ile Eşleşen Renkler) */}
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <span className="text-[11px] font-label font-semibold text-light-on-surface-variant mr-1">
-              Proje Kategorisi Renkleri:
-            </span>
-            <button
-              type="button"
-              aria-pressed={actionFilter === "all"}
-              onClick={() => setActionFilter("all")}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-label text-[11px] transition-all ${
-                actionFilter === "all"
-                  ? "bg-light-on-surface text-white border-light-on-surface font-bold shadow-sm"
-                  : "bg-white/85 text-light-on-surface border-light-outline-variant hover:border-light-primary"
-              }`}
-            >
-              <span>Tümü</span>
-              <span className="font-mono text-[10px] opacity-80 tabular-nums">
-                {healedAnnouncements.length}
-              </span>
-            </button>
-            {ACTION_CODE_COLOR_LIST.map((cat) => {
-              const count = healedAnnouncements.filter(
-                (a) => a.actionCode === cat.code
-              ).length;
-              const active = actionFilter === cat.code;
-              return (
-                <button
-                  key={cat.code}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() =>
-                    setActionFilter((prev) =>
-                      prev === cat.code ? "all" : cat.code
-                    )
-                  }
-                  style={{
-                    backgroundColor: active ? cat.color : cat.softBg,
-                    borderColor: active ? cat.color : cat.border,
-                    color: active ? "#FFFFFF" : cat.text,
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-label text-[11px] transition-all ${
-                    active ? "shadow-sm font-bold" : "hover:brightness-95"
-                  }`}
-                >
-                  <ActionPinIcon
-                    color={active ? "#FFFFFF" : cat.color}
-                    size={12}
-                  />
-                  <span className="font-mono font-bold">{cat.code}</span>
-                  <span className="hidden xl:inline text-[10.5px] opacity-90">
-                    {cat.shortLabelTr}
-                  </span>
-                  <span className="font-mono text-[10px] opacity-85 tabular-nums">
-                    ({count})
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
             <select
               aria-label="Bölge filtresi"
@@ -1239,343 +1178,231 @@ function FullMapPageContent() {
           </div>
         </section>
 
-        {/* GÖRÜNÜM 1: Harita + Eş Zamanlı Liste & Ayrıntı Paneli */}
+        {/* GÖRÜNÜM 1: Sade, Tam Genişlik Avrupa Haritası */}
         {viewMode === "split_map" ? (
-          <section
-            ref={mapSectionRef}
-            className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-gutter-md items-start"
-          >
-            {/* Sol: Etkileşimli Avrupa Vektör Haritası */}
-            <div className="flex flex-col gap-gutter-sm">
-              <article className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-gutter-sm sm:p-gutter-md flex flex-col gap-3">
-                <div className="w-full aspect-[820/560] border border-light-outline-variant rounded-sm overflow-hidden">
-                  <EuropeVectorMap
-                    mode="full"
-                    actionCode={selectedAction}
-                    callYear={selectedCallYear}
-                    announcements={filteredAnnouncements}
-                    userCoordinates={profile.coordinates}
-                    userCityLabel={profile.city}
-                    userDistrictLabel={profile.district}
-                    userCountryIso2={profile.countryIso2}
-                    selectedPinId={activeAnnouncement?.id || null}
-                    selectedCountryIso2={selectedCountryIso2}
-                    onSelectPin={handleSelectPinFromMap}
-                    onSelectCountry={(iso2) => setSelectedCountryIso2(iso2)}
-                    pickLocationMode={pickLocationMode}
-                    pickedCoordinates={composerOpen ? annCoordinates : null}
-                    pickedLocationLabel={pickedPreviewLabel}
-                    onPickCoordinates={(coords) => {
-                      void handleMapPickCoordinates(coords);
-                    }}
-                    activeActionFilter={actionFilter}
-                    onToggleActionFilter={(code) =>
-                      setActionFilter((prev) => (prev === code ? "all" : code))
-                    }
-                    legendAnnouncements={healedAnnouncements}
-                  />
-                </div>
-
-                {/* Ülke Kategorisi Ayrımı */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-body-sm">
-                  <div className="p-2 rounded-sm bg-[#F3EDFF] border border-[#9E8CE8] flex flex-col gap-0.5">
-                    <span className="font-label text-label-sm text-[#2E006B]">
-                      1. AB Üyesi Ülkeler (27 Ülke)
-                    </span>
-                    <span className="text-[11px] text-light-on-surface-variant">
-                      Tüm Erasmus+ eylemlerinde tam başvuru sahibi ve ortak statüsü.
-                    </span>
-                  </div>
-                  <div className="p-2 rounded-sm bg-[#E3F6F8] border border-[#4FB3BF] flex flex-col gap-0.5">
-                    <span className="font-label text-label-sm text-[#004D56]">
-                      2. Programa İlişkili Üçüncü Ülkeler
-                    </span>
-                    <span className="text-[11px] text-light-on-surface-variant">
-                      Türkiye (TR), Norveç, İzlanda, Lihtenştayn, K. Makedonya, Sırbistan — tam katılımcı.
-                    </span>
-                  </div>
-                  <div className="p-2 rounded-sm bg-[#F4EFEA] border border-[#C9BEB4] flex flex-col gap-0.5">
-                    <span className="font-label text-label-sm text-[#6E3900]">
-                      3. İlişkili Olmayan Üçüncü Ülkeler
-                    </span>
-                    <span className="text-[11px] text-light-on-surface-variant">
-                      Başvuru sahibi olamaz; yalnızca belirli eylemlerde koşullu uygunluk.
-                    </span>
-                  </div>
-                </div>
-
-                {/* Tıklanan Ülkenin Seçili Eylem/Çağrı Yılı Uygunluk Kartı */}
-                {activeCountryEligibility &&
-                  (() => {
-                    const na = getNationalAgencyByCountry(
-                      activeCountryEligibility.country.iso2
-                    );
-                    return (
-                      <div className="p-3 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-2">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                          <div className="flex flex-col gap-0.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-headline text-title-md text-light-on-surface">
-                                {activeCountryEligibility.country.nameTr} (
-                                {activeCountryEligibility.country.iso2})
-                              </span>
-                              <span className="font-mono text-mono-sm px-2 py-0.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant">
-                                {activeCountryEligibility.statusLabelTr}
-                              </span>
-                            </div>
-                            <p className="text-body-sm text-light-on-surface-variant">
-                              {activeCountryEligibility.explanationTr}
-                            </p>
-                          </div>
-                          {activeCountryEligibility.country
-                            .individualSupportTier && (
-                            <span className="font-mono text-mono-sm px-2 py-1 rounded-sm bg-light-primary/10 text-light-primary shrink-0">
-                              KA1 Ülke Grubu{" "}
-                              {
-                                activeCountryEligibility.country
-                                  .individualSupportTier
-                              }
-                            </span>
-                          )}
-                        </div>
-                        {na && (
-                          <div className="pt-2 border-t border-light-outline-variant/70 flex flex-wrap items-center justify-between gap-2 text-body-sm">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono text-[11px] px-1.5 py-0.5 rounded-sm bg-light-primary text-light-on-primary">
-                                ULUSAL AJANS · {na.agencyCode}
-                              </span>
-                              <span className="font-medium text-light-on-surface">
-                                {na.agencyName}
-                              </span>
-                            </div>
-                            <a
-                              href={na.officialUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 font-label text-label-sm text-light-tertiary hover:underline"
-                            >
-                              <span>Resmî Ajans Sitesini Aç</span>
-                              <ArrowUpRight className="w-3.5 h-3.5" />
-                            </a>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
-              </article>
-            </div>
-
-            {/* Sağ: Seçili Pin Özeti + Eş Zamanlı İlan Listesi */}
-            <div className="flex flex-col gap-gutter-md">
-              {activeAnnouncement ? (() => {
-                const activeCat = getActionCodeColor(
-                  activeAnnouncement.actionCode
-                );
-                return (
-                <article
-                  style={{ borderLeftWidth: 4, borderLeftColor: activeCat.color }}
-                  className="bg-light-surface-container-lowest border-2 border-light-primary/40 rounded-sm p-gutter-md flex flex-col gap-3"
+          <section ref={mapSectionRef} className="flex flex-col gap-gutter-sm">
+            <article className="em-glass-panel rounded-md p-gutter-sm sm:p-gutter-md flex flex-col gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                <span className="text-body-sm text-light-on-surface-variant">
+                  Duyuru özetini görmek için haritadaki renkli pinlere tıklayın. ({filteredAnnouncements.length} duyuru)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMapExpanded(true)}
+                  className="em-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm font-label text-label-sm"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        style={{
-                          backgroundColor: activeCat.color,
-                          color: "#FFFFFF",
-                        }}
-                        className="inline-flex items-center gap-1 font-mono text-mono-sm px-2 py-0.5 rounded-sm font-bold"
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  <span>Haritayı Büyüt</span>
+                </button>
+              </div>
+              <div className="w-full aspect-[820/520] border border-light-outline-variant rounded-sm overflow-hidden">
+                <EuropeVectorMap
+                  mode="full"
+                  actionCode={selectedAction}
+                  callYear={selectedCallYear}
+                  announcements={filteredAnnouncements}
+                  userCoordinates={profile.coordinates}
+                  userCityLabel={profile.city}
+                  userDistrictLabel={profile.district}
+                  userCountryIso2={profile.countryIso2}
+                  selectedPinId={pinModalOpen ? activeAnnouncement?.id || null : null}
+                  selectedCountryIso2={selectedCountryIso2}
+                  onSelectPin={handleSelectPinFromMap}
+                  onSelectCountry={(iso2) => setSelectedCountryIso2(iso2)}
+                  pickLocationMode={pickLocationMode}
+                  pickedCoordinates={composerOpen ? annCoordinates : null}
+                  pickedLocationLabel={pickedPreviewLabel}
+                  onPickCoordinates={(coords) => {
+                    void handleMapPickCoordinates(coords);
+                  }}
+                  isExpanded={mapExpanded}
+                  onToggleExpand={() => setMapExpanded((v) => !v)}
+                />
+              </div>
+            </article>
+
+            {/* Tam Ekran / Büyütülmüş Harita Penceresi */}
+            {mapExpanded && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Büyütülmüş Avrupa Duyuru Haritası"
+                className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5"
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setMapExpanded(false);
+                }}
+              >
+                <div className="w-full h-full max-w-[1440px] max-h-[92vh] bg-white rounded-md border-2 border-light-primary-container shadow-2xl overflow-hidden flex flex-col">
+                  <div className="px-4 py-2.5 border-b border-light-outline-variant flex items-center justify-between gap-2 bg-light-surface-container-low">
+                    <span className="font-headline text-title-md text-light-on-surface">
+                      Avrupa Ortaklık Duyuru Haritası ({filteredAnnouncements.length} duyuru)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setMapExpanded(false)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-light-outline-variant bg-white hover:border-light-primary font-label text-label-sm"
+                    >
+                      <X className="w-4 h-4" />
+                      <span>Kapat</span>
+                    </button>
+                  </div>
+                  <div className="flex-1 min-h-0">
+                    <EuropeVectorMap
+                      mode="full"
+                      actionCode={selectedAction}
+                      callYear={selectedCallYear}
+                      announcements={filteredAnnouncements}
+                      userCoordinates={profile.coordinates}
+                      userCityLabel={profile.city}
+                      userDistrictLabel={profile.district}
+                      userCountryIso2={profile.countryIso2}
+                      selectedPinId={pinModalOpen ? activeAnnouncement?.id || null : null}
+                      selectedCountryIso2={selectedCountryIso2}
+                      onSelectPin={handleSelectPinFromMap}
+                      onSelectCountry={(iso2) => setSelectedCountryIso2(iso2)}
+                      pickLocationMode={pickLocationMode}
+                      pickedCoordinates={composerOpen ? annCoordinates : null}
+                      pickedLocationLabel={pickedPreviewLabel}
+                      onPickCoordinates={(coords) => {
+                        void handleMapPickCoordinates(coords);
+                      }}
+                      isExpanded={true}
+                      onToggleExpand={() => setMapExpanded(false)}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Pin Tıklandığında Açılan Duyuru Özeti Ara Paneli */}
+            {pinModalOpen && activeAnnouncement && (() => {
+              const activeCat = getActionCodeColor(activeAnnouncement.actionCode);
+              return (
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={`${activeAnnouncement.institutionName} duyuru özeti`}
+                  className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+                  onClick={(e) => {
+                    if (e.target === e.currentTarget) setPinModalOpen(false);
+                  }}
+                >
+                  <article
+                    style={{ borderTopWidth: 5, borderTopColor: activeCat.color }}
+                    className="w-full max-w-[560px] bg-white rounded-md border border-light-outline-variant shadow-2xl p-gutter-lg flex flex-col gap-3.5"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          style={{ backgroundColor: activeCat.color, color: "#FFFFFF" }}
+                          className="inline-flex items-center gap-1 font-mono text-mono-sm px-2.5 py-0.5 rounded-sm font-bold"
+                        >
+                          <ActionPinIcon color="#FFFFFF" size={12} />
+                          <span>{activeAnnouncement.actionCode}</span>
+                        </span>
+                        <span
+                          style={{
+                            backgroundColor: activeCat.softBg,
+                            borderColor: activeCat.border,
+                            color: activeCat.text,
+                          }}
+                          className="font-label text-[11px] font-semibold px-2 py-0.5 rounded-sm border"
+                        >
+                          {activeCat.shortLabelTr}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPinModalOpen(false)}
+                        aria-label="Özeti kapat"
+                        className="p-1.5 rounded-sm text-light-on-surface-variant hover:bg-light-surface-container"
                       >
-                        <ActionPinIcon color="#FFFFFF" size={11} />
-                        <span>{activeAnnouncement.actionCode}</span>
-                      </span>
-                      <span
-                        style={{
-                          backgroundColor: activeCat.softBg,
-                          borderColor: activeCat.border,
-                          color: activeCat.text,
-                        }}
-                        className="font-label text-[11px] font-semibold px-2 py-0.5 rounded-sm border"
-                      >
-                        {activeCat.shortLabelTr}
-                      </span>
-                      <span className="font-mono text-mono-sm px-2 py-0.5 rounded-sm bg-light-surface-container text-light-on-surface">
-                        {activeAnnouncement.oid}
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="flex flex-col gap-0.5">
+                      <h2 className="font-headline text-title-lg text-light-on-surface">
+                        {activeAnnouncement.institutionName}
+                      </h2>
+                      <span className="text-body-sm text-light-on-surface-variant">
+                        {formatLocationDisplay(activeAnnouncement)} · {activeAnnouncement.topicTag}
                       </span>
                     </div>
-                    <span className="font-mono text-[11px] px-2 py-0.5 rounded-sm bg-light-secondary-container text-light-on-secondary-container">
-                      {activeAnnouncement.isDemoData
-                        ? "Örnek Demo Verisi"
-                        : "Sizin İlanınız"}
-                    </span>
-                  </div>
 
-                  <div className="flex flex-col gap-0.5">
-                    <h2 className="font-headline text-title-lg text-light-on-surface">
-                      {activeAnnouncement.institutionName}
-                    </h2>
-                    <span className="text-body-sm text-light-on-surface-variant">
-                      {formatLocationDisplay(activeAnnouncement)} ·{" "}
-                      {activeAnnouncement.topicTag}
-                    </span>
-                    <span className="font-mono text-[11px] text-light-primary">
-                      Koordinat: {activeAnnouncement.coordinates[1].toFixed(4)}°K,{" "}
-                      {activeAnnouncement.coordinates[0].toFixed(4)}°D
-                    </span>
-                  </div>
-
-                  <div className="p-2.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1">
-                    <span className="font-label text-label-md text-light-primary">
-                      {activeAnnouncement.title}
-                    </span>
-                    <p className="text-body-sm text-light-on-surface">
-                      {activeAnnouncement.summary}
-                    </p>
-                    <div className="flex flex-wrap gap-2 pt-1 font-mono text-[11px] text-light-on-surface-variant">
-                      <span>Süre: {activeAnnouncement.durationMonths} Ay</span>
-                      <span>·</span>
-                      <span>
-                        Aranan Ortak: {activeAnnouncement.seekingPartnersCount}
+                    <div className="p-3 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1.5">
+                      <span className="font-label text-label-md text-light-primary">
+                        {activeAnnouncement.title}
                       </span>
-                      <span>·</span>
-                      <span>Hedef: {activeAnnouncement.targetAgeRange}</span>
+                      <p className="text-body-sm text-light-on-surface">
+                        {activeAnnouncement.summary}
+                      </p>
+                      <div className="flex flex-wrap gap-2 pt-1 font-mono text-[11px] text-light-on-surface-variant">
+                        <span>Süre: {activeAnnouncement.durationMonths} Ay</span>
+                        <span>·</span>
+                        <span>Aranan Ortak: {activeAnnouncement.seekingPartnersCount}</span>
+                        <span>·</span>
+                        <span>Hedef: {activeAnnouncement.targetAgeRange}</span>
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Ortaklık İsteği Akışı */}
-                  <div className="flex flex-col gap-2 pt-1 border-t border-light-outline-variant">
                     {!alreadyRequested ? (
-                      <>
+                      <div className="flex flex-col gap-2">
                         <input
                           type="text"
                           value={requestNote}
                           onChange={(e) => setRequestNote(e.target.value)}
                           placeholder="Kısa ortaklık notunuz (isteğe bağlı)..."
                           aria-label="Ortaklık isteği mesajı"
-                          className="w-full px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm"
+                          className="w-full px-3 py-2 rounded-sm border border-light-outline-variant bg-white text-body-sm"
                         />
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <button
                             type="button"
                             onClick={() => {
-                              sendPartnershipRequest(
-                                activeAnnouncement,
-                                requestNote
-                              );
+                              sendPartnershipRequest(activeAnnouncement, requestNote);
                               setRequestNote("");
                             }}
-                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-sm transition-colors"
+                            className="em-btn-primary inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-sm font-label text-label-sm"
                           >
                             <Handshake className="w-4 h-4" />
                             <span>Ortaklık İsteği Gönder</span>
                           </button>
                           <Link
-                            href={`/ortaklar?id=${activeAnnouncement.id}`}
-                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-sm border border-light-primary text-light-primary hover:bg-light-surface-container-low font-label text-label-sm transition-colors"
+                            href={`/duyurular/${encodeURIComponent(activeAnnouncement.id)}`}
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-sm border border-light-primary text-light-primary hover:bg-light-primary/5 font-label text-label-sm"
                           >
-                            <span>Kurum Ayrıntı Sayfası</span>
+                            <span>Duyuru Sayfasına Git</span>
                             <ArrowUpRight className="w-4 h-4" />
                           </Link>
                         </div>
-                      </>
+                      </div>
                     ) : (
-                      <div className="flex items-center justify-between gap-2 p-2 rounded-sm bg-green-50 border border-green-700/40 text-green-900 text-body-sm">
-                        <span className="font-medium">
+                      <div className="flex flex-col gap-2">
+                        <div className="p-2.5 rounded-sm bg-green-50 border border-green-700/40 text-green-900 text-body-sm">
                           Ortaklık isteği gönderildi ve mesaj kutusuna eklendi.
-                        </span>
-                        <Link
-                          href="/mesajlar"
-                          className="font-label text-label-sm underline shrink-0"
-                        >
-                          Mesajı Gör
-                        </Link>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <Link
+                            href="/mesajlar"
+                            className="em-btn-primary text-center px-3 py-2 rounded-sm font-label text-label-sm"
+                          >
+                            Mesajı Gör
+                          </Link>
+                          <Link
+                            href={`/duyurular/${encodeURIComponent(activeAnnouncement.id)}`}
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-sm border border-light-primary text-light-primary font-label text-label-sm"
+                          >
+                            <span>Duyuru Sayfasına Git</span>
+                            <ArrowUpRight className="w-4 h-4" />
+                          </Link>
+                        </div>
                       </div>
                     )}
-                  </div>
-                </article>
-                );
-              })() : (
-                <article className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-gutter-lg text-center flex flex-col gap-2">
-                  <span className="font-title text-title-md text-light-on-surface">
-                    Seçili filtrelerle eşleşen ilan bulunamadı
-                  </span>
-                  <p className="text-body-sm text-light-on-surface-variant">
-                    Filtreleri sıfırlayarak tüm Avrupa ortaklık ilanlarını görüntüleyebilirsiniz.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={resetFilters}
-                    className="mx-auto px-3 py-1.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm"
-                  >
-                    Filtreleri Sıfırla
-                  </button>
-                </article>
-              )}
-
-              {/* Haritayla Eş Zamanlı İlan Listesi */}
-              <article className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-gutter-md flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-                    Eş Zamanlı İlan Listesi
-                  </span>
-                  <span className="font-mono text-mono-sm text-light-primary">
-                    {filteredAnnouncements.length} İlan
-                  </span>
+                  </article>
                 </div>
-
-                <div className="flex flex-col gap-1.5 max-h-[360px] overflow-y-auto pr-1">
-                  {filteredAnnouncements.map((item) => {
-                    const selected = activeAnnouncement?.id === item.id;
-                    const cat = getActionCodeColor(item.actionCode);
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => handleSelectFromList(item)}
-                        aria-pressed={selected}
-                        style={{
-                          borderLeftWidth: 3.5,
-                          borderLeftColor: cat.color,
-                        }}
-                        className={`text-left p-2.5 rounded-sm border transition-colors flex items-start gap-2 ${
-                          selected
-                            ? "bg-light-surface-container border-light-primary shadow-sm"
-                            : "bg-light-surface-container-low/70 border-light-outline-variant hover:bg-light-surface-container"
-                        }`}
-                      >
-                        <ActionPinIcon
-                          color={cat.color}
-                          size={15}
-                          className="mt-0.5"
-                        />
-                        <div className="flex flex-col gap-1 min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-label text-label-md text-light-on-surface truncate">
-                              {item.institutionName} ({item.countryIso2})
-                            </span>
-                            <span
-                              style={{
-                                backgroundColor: cat.softBg,
-                                borderColor: cat.border,
-                                color: cat.text,
-                              }}
-                              className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded-sm border shrink-0"
-                            >
-                              {item.actionCode}
-                            </span>
-                          </div>
-                          <span className="text-body-sm text-light-on-surface-variant line-clamp-1">
-                            {item.district
-                              ? `${item.district} / ${item.city}`
-                              : item.city}{" "}
-                            · {item.title}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </article>
-            </div>
+              );
+            })()}
           </section>
         ) : (
           /* GÖRÜNÜM 2: Erişilebilir Tablo Görünümü */
