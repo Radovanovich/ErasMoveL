@@ -45,6 +45,7 @@ export interface PartnerAnnouncement {
 
 export interface ColleagueConnection {
   id: string;
+  peerUid?: string;
   name: string;
   countryIso2: string;
   institution: string;
@@ -713,146 +714,8 @@ export const INITIAL_PROJECT_DRAFT: ProjectPreparationDraft = {
   updatedAt: "2026-12-12T01:15:00Z",
 };
 
-export const INITIAL_COLLEAGUES: ColleagueConnection[] = [
-  {
-    id: "c-marco",
-    name: "Marco Rossi",
-    countryIso2: "IT",
-    institution: "Liceo Scientifico Galileo Galilei",
-    city: "Bologna",
-    roleTitle: "STEM & Hareketlilik Koordinatörü",
-    availability: "online",
-    relationStatus: "connected",
-  },
-  {
-    id: "c-elena",
-    name: "Elena Puig",
-    countryIso2: "ES",
-    institution: "IES Joan Miró",
-    city: "Barcelona",
-    roleTitle: "Uluslararası Projeler Sorumlusu",
-    availability: "online",
-    relationStatus: "connected",
-  },
-  {
-    id: "c-piotr",
-    name: "Piotr Kowalski",
-    countryIso2: "PL",
-    institution: "Zespół Szkół Ekologicznych",
-    city: "Kraków",
-    roleTitle: "Ekoloji Projeleri Sorumlusu",
-    availability: "ready",
-    relationStatus: "connected",
-  },
-  {
-    id: "c-lukas",
-    name: "Lukas Weber",
-    countryIso2: "DE",
-    institution: "Gymnasium am Stadtpark",
-    city: "Köln",
-    roleTitle: "Dijital Projeler Lideri",
-    availability: "online",
-    relationStatus: "pending_incoming",
-  },
-  {
-    id: "c-aino",
-    name: "Aino Virtanen",
-    countryIso2: "FI",
-    institution: "Kallio Nuorisoverkosto & Lukio",
-    city: "Helsinki",
-    roleTitle: "Uluslararası Gençlik İş Birlikleri",
-    availability: "offline",
-    relationStatus: "connected",
-  },
-  {
-    id: "c-ingrid",
-    name: "Ingrid Solberg",
-    countryIso2: "NO",
-    institution: "Nydalen Videregående Skole",
-    city: "Oslo",
-    roleTitle: "Proje Koordinatörü",
-    availability: "ready",
-    relationStatus: "pending_outgoing",
-  },
-];
+export const INITIAL_COLLEAGUES: ColleagueConnection[] = [];
 
-export const INITIAL_THREADS: ConversationThread[] = [
-  {
-    id: "th-greenlab",
-    title: "GreenLab Europe Konsorsiyum Odası",
-    type: "project_group",
-    actionBadge: "KA220-SCH",
-    participantsLabel: "TR · IT · ES · PL (4 Koordinatör)",
-    unreadCount: 2,
-    messages: [
-      {
-        id: "m1",
-        sender: "Marco Rossi",
-        senderCountry: "IT",
-        timestamp: "Dün 16:40",
-        text: "WP2 kapsamındaki sensör kiti maliyet kalemlerini 120.000 EUR paketinin %35'lik dilimine uyacak biçimde güncelledim.",
-      },
-      {
-        id: "m2",
-        sender: "Elena Puig",
-        senderCountry: "ES",
-        timestamp: "Bugün 09:15",
-        text: "Barcelona pilot uygulama aylarını Ay 10–20 aralığına sabitledik; okul yönetimi OID yetki belgesini (Mandate) onayladı.",
-      },
-      {
-        id: "m3",
-        sender: "Elif Yılmaz",
-        senderCountry: "TR",
-        timestamp: "Bugün 10:05",
-        text: "Teşekkürler. Tutarlılık kontrolünde WP1 yönetim oranımız %15 ile güvenli sınırda görünüyor.",
-      },
-    ],
-  },
-  {
-    id: "th-lukas",
-    title: "Lukas Weber · Gymnasium am Stadtpark",
-    type: "direct",
-    actionBadge: "KA220-SCH",
-    participantsLabel: "Köln, Almanya (DE)",
-    unreadCount: 1,
-    messages: [
-      {
-        id: "m4",
-        sender: "Lukas Weber",
-        senderCountry: "DE",
-        timestamp: "Bugün 11:20",
-        text: "Merhaba Elif, AI Literacy 2026 çağrımız için Türkiye'den STEM ağırlıklı bir ortak lise arıyoruz. Kurum profilinizi inceledik.",
-      },
-    ],
-  },
-];
+export const INITIAL_THREADS: ConversationThread[] = [];
 
-export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: "n-1",
-    category: "partnership",
-    title: "Yeni Ortaklık Daveti: Gymnasium am Stadtpark (DE)",
-    body: "Köln'den Lukas Weber, KA220-SCH 'AI Literacy for European Classrooms' konsorsiyumu için kurumunuza davet gönderdi.",
-    timestamp: "35 dk önce",
-    read: false,
-    href: "/ortaklar?id=koln",
-  },
-  {
-    id: "n-2",
-    category: "comment",
-    title: "WP3 Zaman Çizelgesi Güncellendi",
-    body: "Elena Puig (IES Joan Miró · ES), GreenLab Europe taslağında WP3 pilot uygulama göstergelerine yorum ekledi.",
-    timestamp: "2 saat önce",
-    read: false,
-    href: "/gelistirme",
-  },
-  {
-    id: "n-3",
-    category: "verification",
-    title: "2026 Çağrı Kuralları ve Mesafe Bantları Yüklendi",
-    body: "KA122-SCH birim maliyet mesafe bantları ve 2026 Job Shadowing (aynı anda en fazla 2 katılımcı) kuralı doğrulama motoruna işlendi.",
-    timestamp: "1 gün önce",
-    read: true,
-    href: "/kaynaklar",
-  },
-];
+export const INITIAL_NOTIFICATIONS: NotificationItem[] = [];

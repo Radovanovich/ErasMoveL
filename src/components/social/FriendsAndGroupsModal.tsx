@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { ActionCode } from "@/lib/erasmus/rules";
 import { ColleagueConnection } from "@/lib/erasmus/demo-data";
+import type { DirectoryUserProfile } from "@/context/ErasMoveLContext";
 
 export interface GroupMemberEntry {
   id: string;
@@ -71,79 +72,6 @@ export const ERASMUS_GROUP_ROLES: string[] = [
   "Raporlama, Europass & Belgelendirme Sorumlusu",
 ];
 
-const DIRECTORY_PROFILES = [
-  {
-    id: "dir-marco",
-    name: "Marco Rossi",
-    institution: "Liceo Galileo Galilei",
-    countryIso2: "IT",
-    city: "Bologna",
-  },
-  {
-    id: "dir-sofia",
-    name: "Sofia García",
-    institution: "IES Joan Miró",
-    countryIso2: "ES",
-    city: "Barcelona",
-  },
-  {
-    id: "dir-piotr",
-    name: "Piotr Kowalski",
-    institution: "Zespół Szkół Ekologicznych",
-    countryIso2: "PL",
-    city: "Kraków",
-  },
-  {
-    id: "dir-elena",
-    name: "Elena Papadopoulou",
-    institution: "2nd Lyceum of Thessaloniki",
-    countryIso2: "GR",
-    city: "Selanik",
-  },
-  {
-    id: "dir-anders",
-    name: "Anders Lindholm",
-    institution: "Uppsala Gymnasium",
-    countryIso2: "SE",
-    city: "Uppsala",
-  },
-  {
-    id: "dir-katarina",
-    name: "Katarína Nováková",
-    institution: "Gymnázium Bratislava",
-    countryIso2: "SK",
-    city: "Bratislava",
-  },
-  {
-    id: "dir-joao",
-    name: "João Ferreira",
-    institution: "Agrupamento de Escolas do Porto",
-    countryIso2: "PT",
-    city: "Porto",
-  },
-  {
-    id: "dir-hannah",
-    name: "Hannah Vermeer",
-    institution: "Utrecht College",
-    countryIso2: "NL",
-    city: "Utrecht",
-  },
-  {
-    id: "dir-lukas",
-    name: "Lukas Weber",
-    institution: "Gymnasium am Stadtpark",
-    countryIso2: "DE",
-    city: "Köln",
-  },
-  {
-    id: "dir-claire",
-    name: "Claire Dubois",
-    institution: "Lycée Saint-Exupéry",
-    countryIso2: "FR",
-    city: "Lyon",
-  },
-];
-
 const ACTION_CODES: ActionCode[] = [
   "KA122-SCH",
   "KA122-ADU",
@@ -169,6 +97,10 @@ interface FriendsAndGroupsModalProps {
   currentUserInstitution: string;
   currentUserCountry: string;
   colleagues: ColleagueConnection[];
+  directoryUsers?: DirectoryUserProfile[];
+  onInviteDirectoryUser?: (
+    target: DirectoryUserProfile
+  ) => Promise<{ ok: boolean; reason?: string }>;
   onInviteColleague: (
     name: string,
     institution: string,
@@ -186,6 +118,19 @@ interface FriendsAndGroupsModalProps {
   onOpenGroupInEditor: (group: CustomProjectGroup) => void;
 }
 
+const normTr = (v: string) =>
+  String(v || "")
+    .toLocaleLowerCase("tr-TR")
+    .replace(/ı/g, "i")
+    .replace(/ğ/g, "g")
+    .replace(/ü/g, "u")
+    .replace(/ş/g, "s")
+    .replace(/ö/g, "o")
+    .replace(/ç/g, "c")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+
 export function FriendsAndGroupsModal({
   open,
   initialMode,
@@ -194,6 +139,8 @@ export function FriendsAndGroupsModal({
   currentUserInstitution,
   currentUserCountry,
   colleagues,
+  directoryUsers = [],
+  onInviteDirectoryUser,
   onInviteColleague,
   onAcceptColleague,
   onRemoveColleague,
@@ -263,46 +210,50 @@ export function FriendsAndGroupsModal({
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  const q = searchTerm.trim().toLowerCase();
+  const q = normTr(searchTerm);
 
   const isBlocked = (name: string) =>
-    blockedPeople.some((b) => b.name.toLowerCase() === name.toLowerCase());
+    blockedPeople.some((b) => normTr(b.name) === normTr(name));
 
   const filteredColleagues = useMemo(
     () =>
       colleagues.filter(
         (c) =>
-          !blockedPeople.some((b) => b.name.toLowerCase() === c.name.toLowerCase()) &&
+          !blockedPeople.some((b) => normTr(b.name) === normTr(c.name)) &&
           (!q ||
-            c.name.toLowerCase().includes(q) ||
-            c.institution.toLowerCase().includes(q) ||
-            c.countryIso2.toLowerCase().includes(q) ||
-            c.city.toLowerCase().includes(q))
+            normTr(c.name).includes(q) ||
+            normTr(c.institution).includes(q) ||
+            normTr(c.countryIso2).includes(q) ||
+            normTr(c.city).includes(q))
       ),
     [colleagues, blockedPeople, q]
   );
 
-  // Search-by-name directory (manual add form intentionally removed)
+  // Real registered users from Firestore (bot directory completely removed)
   const searchDirectoryResults = useMemo(() => {
-    if (!q) return [];
-    return DIRECTORY_PROFILES.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.institution.toLowerCase().includes(q) ||
-        p.countryIso2.toLowerCase().includes(q) ||
-        p.city.toLowerCase().includes(q)
+    const activeUsers = directoryUsers.filter(
+      (p) => !blockedPeople.some((b) => normTr(b.name) === normTr(p.displayName))
     );
-  }, [q]);
+    if (!q) return activeUsers.slice(0, 30);
+    return activeUsers.filter(
+      (p) =>
+        normTr(p.displayName).includes(q) ||
+        normTr(p.institutionName).includes(q) ||
+        normTr(p.countryIso2).includes(q) ||
+        normTr(p.city || "").includes(q) ||
+        normTr(p.email || "").includes(q)
+    );
+  }, [directoryUsers, blockedPeople, q]);
 
   const filteredMyGroups = useMemo(
     () =>
       myGroups.filter(
         (g) =>
           !q ||
-          g.title.toLowerCase().includes(q) ||
-          g.code.toLowerCase().includes(q) ||
-          g.actionCode.toLowerCase().includes(q) ||
-          g.detailLine.toLowerCase().includes(q)
+          normTr(g.title).includes(q) ||
+          normTr(g.code).includes(q) ||
+          normTr(g.actionCode).includes(q) ||
+          normTr(g.detailLine).includes(q)
       ),
     [myGroups, q]
   );
@@ -759,43 +710,45 @@ export function FriendsAndGroupsModal({
             </div>
           )}
 
-          {/* İSME GÖRE ARKADAŞ ARA (Manuel form kaldırıldı!) */}
+          {/* İSME GÖRE GERÇEK KULLANICI ARA (Bot listesi kaldırıldı!) */}
           {mode === "add_friend" && (
             <div className="flex flex-col gap-2.5">
-              {!q ? (
+              {directoryUsers.length === 0 ? (
                 <p className="text-body-sm text-light-on-surface-variant text-center py-8">
-                  Yukarıdaki arama kutusuna bir <strong>isim, kurum veya şehir</strong> yazarak arkadaş arayıp ekleyebilirsiniz.
+                  Henüz başka kayıtlı kullanıcı bulunmuyor veya oturum açılmadı. Google ile giriş yaptığınızda kayıtlı tüm gerçek kullanıcılar burada listelenir ve adlarıyla aranabilir.
                 </p>
               ) : searchDirectoryResults.length === 0 ? (
                 <p className="text-body-sm text-light-on-surface-variant text-center py-8">
-                  &ldquo;{searchTerm}&rdquo; ile eşleşen kayıtlı kullanıcı bulunamadı.
+                  &ldquo;{searchTerm}&rdquo; ile eşleşen kayıtlı gerçek kullanıcı bulunamadı.
                 </p>
               ) : (
                 searchDirectoryResults.map((ed) => {
-                  const blocked = isBlocked(ed.name);
+                  const blocked = isBlocked(ed.displayName);
                   const alreadyAdded = colleagues.some(
                     (c) =>
-                      c.name.toLowerCase() === ed.name.toLowerCase() &&
-                      c.institution.toLowerCase() === ed.institution.toLowerCase()
+                      (c.peerUid && c.peerUid === ed.uid) ||
+                      (c.name.toLowerCase() === ed.displayName.toLowerCase() &&
+                        c.institution.toLowerCase() === ed.institutionName.toLowerCase())
                   );
                   return (
                     <div
-                      key={ed.id}
+                      key={ed.uid}
                       className="flex items-center justify-between gap-2 p-2.5 rounded-sm bg-white border border-light-outline-variant"
                     >
                       <div className="min-w-0">
                         <div className="font-label text-label-sm text-light-on-surface truncate">
-                          {ed.name} ({ed.countryIso2})
+                          {ed.displayName} ({ed.countryIso2})
                         </div>
                         <div className="text-[11px] text-light-on-surface-variant truncate">
-                          {ed.institution} · {ed.city}
+                          {ed.institutionName}
+                          {ed.city ? ` · ${ed.city}` : ""}
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         {blocked ? (
                           <button
                             type="button"
-                            onClick={() => handleUnblockFriend(ed.name)}
+                            onClick={() => handleUnblockFriend(ed.displayName)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm border border-emerald-400 text-emerald-800 text-[11px]"
                           >
                             <ShieldCheck className="w-3.5 h-3.5" />
@@ -806,18 +759,22 @@ export function FriendsAndGroupsModal({
                             <button
                               type="button"
                               disabled={alreadyAdded}
-                              onClick={() => {
-                                const r = onInviteColleague(
-                                  ed.name,
-                                  ed.institution,
-                                  ed.countryIso2,
-                                  ed.city
-                                );
+                              onClick={async () => {
+                                const r = onInviteDirectoryUser
+                                  ? await onInviteDirectoryUser(ed)
+                                  : onInviteColleague(
+                                      ed.displayName,
+                                      ed.institutionName,
+                                      ed.countryIso2,
+                                      ed.city || ""
+                                    );
                                 if (r.ok) {
                                   setFeedback({
                                     type: "ok",
-                                    text: `${ed.name} arkadaşlarınıza eklendi.`,
+                                    text: `${ed.displayName} kullanıcısına arkadaşlık isteği gönderildi.`,
                                   });
+                                } else if (r.reason) {
+                                  setFeedback({ type: "err", text: r.reason });
                                 }
                               }}
                               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm font-label text-[11px] ${
@@ -829,7 +786,7 @@ export function FriendsAndGroupsModal({
                               {alreadyAdded ? (
                                 <>
                                   <Check className="w-3.5 h-3.5" />
-                                  <span>Eklendi</span>
+                                  <span>İstek / Arkadaş</span>
                                 </>
                               ) : (
                                 <>
@@ -842,9 +799,9 @@ export function FriendsAndGroupsModal({
                               type="button"
                               onClick={() =>
                                 handleBlockFriend({
-                                  id: ed.id,
-                                  name: ed.name,
-                                  institution: ed.institution,
+                                  id: ed.uid,
+                                  name: ed.displayName,
+                                  institution: ed.institutionName,
                                   countryIso2: ed.countryIso2,
                                 })
                               }
@@ -863,12 +820,30 @@ export function FriendsAndGroupsModal({
             </div>
           )}
 
-          {/* PROJE GRUPLARIM (Liste) */}
+          {/* PROJE GRUPLARIM (Liste — sadece gerçek gruplar!) */}
           {mode === "groups" && !activeGroup && (
             <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2 pb-1">
+                <button
+                  type="button"
+                  onClick={() => setMode("join_group")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-light-secondary text-light-on-secondary font-label text-label-sm"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Projeye / Gruba Katıl</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode("join_group")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Proje / Grup Oluştur</span>
+                </button>
+              </div>
               {filteredMyGroups.length === 0 ? (
                 <p className="text-body-sm text-light-on-surface-variant text-center py-8">
-                  Henüz bir proje grubunda değilsiniz. &ldquo;Gruba Katıl / Grup Kur&rdquo; sekmesinden yeni bir grup oluşturabilir veya davet koduyla katılabilirsiniz.
+                  Henüz dâhil olduğunuz bir proje grubu yok. Yukarıdan yeni bir proje grubu oluşturabilir veya davet koduyla katılabilirsiniz.
                 </p>
               ) : (
                 filteredMyGroups.map((g) => (

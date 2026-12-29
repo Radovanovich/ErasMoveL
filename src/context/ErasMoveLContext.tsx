@@ -113,6 +113,27 @@ export interface CollaborativeComment {
   createdAt: string;
 }
 
+export interface DirectoryUserProfile {
+  uid: string;
+  displayName: string;
+  email: string;
+  institutionName: string;
+  countryIso2: string;
+  city: string;
+  district?: string;
+}
+
+const LEGACY_BOT_COLLEAGUE_IDS = new Set([
+  "c-marco",
+  "c-elena",
+  "c-piotr",
+  "c-lukas",
+  "c-aino",
+  "c-ingrid",
+]);
+const LEGACY_BOT_THREAD_IDS = new Set(["th-greenlab", "th-lukas"]);
+const LEGACY_BOT_NOTIF_IDS = new Set(["n-1", "n-2", "n-3"]);
+
 export interface ActiveEditorPresence {
   uid: string;
   name: string;
@@ -192,6 +213,7 @@ interface ErasMoveLContextValue {
   comments: CollaborativeComment[];
   addComment: (sectionLabel: string, text: string) => void;
   colleagues: ColleagueConnection[];
+  directoryUsers: DirectoryUserProfile[];
   isFreshUser: boolean;
   resetSocialForNewUser: () => void;
   acceptColleagueInvite: (id: string) => void;
@@ -202,7 +224,17 @@ interface ErasMoveLContextValue {
     countryIso2: string,
     city: string
   ) => { ok: boolean; reason?: string };
+  inviteDirectoryUser: (
+    target: DirectoryUserProfile
+  ) => Promise<{ ok: boolean; reason?: string }>;
   threads: ConversationThread[];
+  startOrOpenDirectThread: (friend: ColleagueConnection) => Promise<string>;
+  startOrOpenGroupThread: (group: {
+    id: string;
+    title: string;
+    actionCode?: ActionCode;
+    memberCount?: number;
+  }) => Promise<string>;
   sendMessageToThread: (threadId: string, text: string) => void;
   markThreadRead: (threadId: string) => void;
   notifications: NotificationItem[];
@@ -320,6 +352,9 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
   const [comments, setComments] =
     useState<CollaborativeComment[]>(INITIAL_COMMENTS);
   const [colleagues, setColleagues] = useState<ColleagueConnection[]>([]);
+  const [directoryUsers, setDirectoryUsers] = useState<DirectoryUserProfile[]>(
+    []
+  );
   const [isFreshUser, setIsFreshUser] = useState(true);
   const isFreshUserRef = useRef(true);
 
@@ -419,9 +454,27 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         if (parsed.versions) setVersions(parsed.versions);
         if (parsed.tasks) setTasks(parsed.tasks);
         if (parsed.comments) setComments(parsed.comments);
-        if (parsed.colleagues) setColleagues(parsed.colleagues);
-        if (parsed.threads) setThreads(parsed.threads);
-        if (parsed.notifications) setNotifications(parsed.notifications);
+        if (Array.isArray(parsed.colleagues)) {
+          setColleagues(
+            (parsed.colleagues as ColleagueConnection[]).filter(
+              (c) => !LEGACY_BOT_COLLEAGUE_IDS.has(c.id)
+            )
+          );
+        }
+        if (Array.isArray(parsed.threads)) {
+          setThreads(
+            (parsed.threads as ConversationThread[]).filter(
+              (th) => !LEGACY_BOT_THREAD_IDS.has(th.id)
+            )
+          );
+        }
+        if (Array.isArray(parsed.notifications)) {
+          setNotifications(
+            (parsed.notifications as NotificationItem[]).filter(
+              (n) => !LEGACY_BOT_NOTIF_IDS.has(n.id)
+            )
+          );
+        }
         if (parsed.activeRoomCode) setActiveRoomCode(parsed.activeRoomCode);
       }
     } catch {
@@ -710,6 +763,9 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
               const isRequester = data.requesterUid === authUser.uid;
               return {
                 id: d.id,
+                peerUid: isRequester
+                  ? String(data.recipientUid || "")
+                  : String(data.requesterUid || ""),
                 name: isRequester
                   ? String(data.recipientName || "Koordinatör")
                   : String(data.requesterName || "Koordinatör"),
@@ -748,10 +804,120 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
       );
     }
 
+    // 3d. Gerçek Kayıtlı Kullanıcı Dizini (users) — Bot yok!
+    let unsubDirectory: (() => void) | null = null;
+    if (authUser?.isFirebaseAuth) {
+      const usersQ = query(collection(fb.db, "users"), limit(100));
+      unsubDirectory = onSnapshot(
+        usersQ,
+        (snap) => {
+          const list: DirectoryUserProfile[] = snap.docs
+            .map((d) => {
+              const data = d.data();
+              return {
+                uid: d.id,
+                displayName: String(data.displayName || "Koordinatör").trim(),
+                email: String(data.email || "").trim(),
+                institutionName: String(data.institutionName || "Kurum belirtilmedi").trim(),
+                countryIso2: String(data.countryIso2 || "TR").trim().toUpperCase(),
+                city: String(data.city || "").trim(),
+                district: String(data.district || "").trim() || undefined,
+              };
+            })
+            .filter((u) => u.uid !== authUser.uid && u.displayName.length > 0);
+          setDirectoryUsers(list);
+        },
+        (err) => {
+          console.warn("[ErasMoveL] Failed to subscribe to users directory:", err);
+        }
+      );
+    } else {
+      setDirectoryUsers([]);
+    }
+
+    // 3e. Gerçek Zamanlı Mesaj Dizileri (conversations)
+    let unsubConversations: (() => void) | null = null;
+    const messageUnsubs: Array<() => void> = [];
+    if (authUser?.isFirebaseAuth) {
+      const convQ = query(
+        collection(fb.db, "conversations"),
+        where("participantUids", "array-contains", authUser.uid)
+      );
+      unsubConversations = onSnapshot(
+        convQ,
+        (snap) => {
+          for (const u of messageUnsubs.splice(0, messageUnsubs.length)) u();
+          const remoteThreads: ConversationThread[] = snap.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              title: String(data.title || "Sohbet"),
+              type: data.type === "project_group" ? "project_group" : "direct",
+              actionBadge: data.actionBadge ? (String(data.actionBadge) as ActionCode) : undefined,
+              participantsLabel: String(data.participantsLabel || ""),
+              unreadCount: 0,
+              messages: [],
+            };
+          });
+          setThreads((prev) => {
+            const byId = new Map(prev.map((t) => [t.id, t]));
+            const localOnly = prev.filter(
+              (t) => t.id.startsWith("dm-local-") || t.id.startsWith("grp-local-")
+            );
+            const merged = remoteThreads.map((rt) => ({
+              ...rt,
+              messages: byId.get(rt.id)?.messages || [],
+            }));
+            return [...merged, ...localOnly];
+          });
+
+          for (const rt of remoteThreads) {
+            const mQ = query(
+              collection(fb.db, "conversations", rt.id, "messages"),
+              orderBy("createdAt", "asc"),
+              limit(80)
+            );
+            const unsubMsg = onSnapshot(
+              mQ,
+              (mSnap) => {
+                const msgs = mSnap.docs.map((md) => {
+                  const mdData = md.data();
+                  const ts = mdData.createdAt?.toDate
+                    ? mdData.createdAt.toDate().toLocaleTimeString("tr-TR", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })
+                    : "Şimdi";
+                  return {
+                    id: md.id,
+                    sender: String(mdData.senderName || "Kullanıcı"),
+                    senderCountry: String(mdData.senderCountry || "EU"),
+                    timestamp: ts,
+                    text: String(mdData.text || ""),
+                  };
+                });
+                setThreads((prev) =>
+                  prev.map((t) => (t.id === rt.id ? { ...t, messages: msgs } : t))
+                );
+              },
+              () => {}
+            );
+            messageUnsubs.push(unsubMsg);
+          }
+        },
+        (err) => {
+          console.warn("[ErasMoveL] Failed to subscribe to conversations:", err);
+        }
+      );
+    }
+
     return () => {
       unsubAnn();
       if (unsubProject) unsubProject();
       if (unsubFriends) unsubFriends();
+      if (unsubDirectory) unsubDirectory();
+      if (unsubConversations) unsubConversations();
+      for (const u of messageUnsubs) u();
     };
   }, [authUser, activeRoomCode]);
 
@@ -2077,6 +2243,206 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     return { ok: true };
   };
 
+  const inviteDirectoryUser = async (
+    target: DirectoryUserProfile
+  ): Promise<{ ok: boolean; reason?: string }> => {
+    const cleanName = target.displayName.trim();
+    if (!cleanName) return { ok: false, reason: "Geçersiz kullanıcı." };
+
+    const duplicate = colleagues.some(
+      (c) =>
+        (c.peerUid && c.peerUid === target.uid) ||
+        (c.name.toLowerCase() === cleanName.toLowerCase() &&
+          c.institution.toLowerCase() === target.institutionName.toLowerCase())
+    );
+    if (duplicate) {
+      return {
+        ok: false,
+        reason: `${cleanName} ile zaten aktif bir bağlantınız veya bekleyen isteğiniz var.`,
+      };
+    }
+
+    const fb = getFirebaseClient();
+    if (fb && authUser?.isFirebaseAuth) {
+      const sortedPair = [authUser.uid, target.uid].sort();
+      const pairDocId = `${sortedPair[0]}__${sortedPair[1]}`;
+      try {
+        await setDoc(doc(fb.db, "friendships", pairDocId), {
+          users: sortedPair,
+          requesterUid: authUser.uid,
+          recipientUid: target.uid,
+          status: "pending",
+          requesterName: profile.coordinatorName || authUser.displayName || "Koordinatör",
+          requesterOrg: profile.institutionName || "Ortak Kurum",
+          requesterCountry: (profile.countryIso2 || "TR").toUpperCase(),
+          recipientName: cleanName,
+          recipientOrg: target.institutionName || "Ortak Kurum",
+          recipientCountry: (target.countryIso2 || "TR").toUpperCase(),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return { ok: true };
+      } catch (err) {
+        console.warn("[ErasMoveL] Failed to create friendship request:", err);
+        return {
+          ok: false,
+          reason: "Arkadaşlık isteği Firestore'a kaydedilemedi. Lütfen oturumunuzu kontrol edin.",
+        };
+      }
+    }
+
+    return inviteColleague(
+      cleanName,
+      target.institutionName,
+      target.countryIso2,
+      target.city || ""
+    );
+  };
+
+  const startOrOpenDirectThread = async (
+    friend: ColleagueConnection
+  ): Promise<string> => {
+    const existing = threads.find(
+      (t) =>
+        t.type === "direct" &&
+        (t.title.toLowerCase().includes(friend.name.toLowerCase()) ||
+          (friend.peerUid && t.id.includes(friend.peerUid)))
+    );
+    if (existing) return existing.id;
+
+    const fb = getFirebaseClient();
+    if (fb && authUser?.isFirebaseAuth && friend.peerUid) {
+      const sortedPair = [authUser.uid, friend.peerUid].sort();
+      const convId = `dm_${sortedPair[0]}_${sortedPair[1]}`;
+      try {
+        await setDoc(
+          doc(fb.db, "conversations", convId),
+          {
+            participantUids: sortedPair,
+            title: friend.name,
+            type: "direct",
+            participantsLabel: `${friend.institution} (${friend.countryIso2})`,
+            createdBy: authUser.uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+        setThreads((prev) =>
+          prev.some((t) => t.id === convId)
+            ? prev
+            : [
+                {
+                  id: convId,
+                  title: friend.name,
+                  type: "direct",
+                  participantsLabel: `${friend.institution} (${friend.countryIso2})`,
+                  unreadCount: 0,
+                  messages: [],
+                },
+                ...prev,
+              ]
+        );
+        return convId;
+      } catch {
+        // Fallback to local thread below
+      }
+    }
+
+    const localId = `dm-local-${friend.id}`;
+    setThreads((prev) =>
+      prev.some((t) => t.id === localId)
+        ? prev
+        : [
+            {
+              id: localId,
+              title: friend.name,
+              type: "direct",
+              participantsLabel: `${friend.institution} (${friend.countryIso2})`,
+              unreadCount: 0,
+              messages: [],
+            },
+            ...prev,
+          ]
+    );
+    return localId;
+  };
+
+  const startOrOpenGroupThread = async (group: {
+    id: string;
+    title: string;
+    actionCode?: ActionCode;
+    memberCount?: number;
+  }): Promise<string> => {
+    const existing = threads.find(
+      (t) =>
+        t.type === "project_group" &&
+        (t.id === `grp_${group.id}` ||
+          t.id === `grp-local-${group.id}` ||
+          t.title.toLowerCase() === group.title.toLowerCase())
+    );
+    if (existing) return existing.id;
+
+    const fb = getFirebaseClient();
+    if (fb && authUser?.isFirebaseAuth) {
+      const convId = `grp_${group.id}`;
+      try {
+        await setDoc(
+          doc(fb.db, "conversations", convId),
+          {
+            participantUids: [authUser.uid],
+            title: group.title,
+            type: "project_group",
+            actionBadge: group.actionCode || "KA122-SCH",
+            participantsLabel: `${group.memberCount || 1} Üye`,
+            createdBy: authUser.uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+        setThreads((prev) =>
+          prev.some((t) => t.id === convId)
+            ? prev
+            : [
+                {
+                  id: convId,
+                  title: group.title,
+                  type: "project_group",
+                  actionBadge: group.actionCode,
+                  participantsLabel: `${group.memberCount || 1} Üye`,
+                  unreadCount: 0,
+                  messages: [],
+                },
+                ...prev,
+              ]
+        );
+        return convId;
+      } catch {
+        // Fallback to local thread below
+      }
+    }
+
+    const localId = `grp-local-${group.id}`;
+    setThreads((prev) =>
+      prev.some((t) => t.id === localId)
+        ? prev
+        : [
+            {
+              id: localId,
+              title: group.title,
+              type: "project_group",
+              actionBadge: group.actionCode,
+              participantsLabel: `${group.memberCount || 1} Üye`,
+              unreadCount: 0,
+              messages: [],
+            },
+            ...prev,
+          ]
+    );
+    return localId;
+  };
+
   const sendMessageToThread = (threadId: string, text: string) => {
     if (!text.trim()) return;
     setThreads((prev) => {
@@ -2103,7 +2469,13 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     });
 
     const fb = getFirebaseClient();
-    if (fb && authUser?.isFirebaseAuth && !threadId.startsWith("th-")) {
+    if (
+      fb &&
+      authUser?.isFirebaseAuth &&
+      !threadId.startsWith("th-") &&
+      !threadId.startsWith("dm-local-") &&
+      !threadId.startsWith("grp-local-")
+    ) {
       void addDoc(collection(fb.db, "conversations", threadId, "messages"), {
         senderUid: authUser.uid,
         senderName: profile.coordinatorName,
@@ -2168,12 +2540,16 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         comments,
         addComment,
         colleagues,
+        directoryUsers,
         isFreshUser,
         resetSocialForNewUser,
         acceptColleagueInvite,
         declineOrRemoveColleague,
         inviteColleague,
+        inviteDirectoryUser,
         threads,
+        startOrOpenDirectThread,
+        startOrOpenGroupThread,
         sendMessageToThread,
         markThreadRead,
         notifications,

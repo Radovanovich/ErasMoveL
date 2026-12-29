@@ -17,9 +17,6 @@ import {
   Menu,
   MessageSquare,
   Search,
-  Settings,
-  ShieldCheck,
-  Users,
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
@@ -89,7 +86,7 @@ export function AppShell({
     { href: "/studyo", label: t.navStudio, icon: Compass },
     { href: "/harita", label: t.navMap, icon: MapPin },
     { href: "/gelistirme", label: t.navCoDev, icon: FileEdit },
-    { href: "/ortaklar", label: t.navPartners, icon: Users },
+    { href: "/mesajlar", label: t.messages, icon: MessageSquare },
     { href: "/kaynaklar", label: t.navLibrary, icon: BookOpen },
   ];
 
@@ -220,40 +217,13 @@ export function AppShell({
                     )}
                   </Link>
                   <Link
-                    href="/ortaklar"
-                    role="menuitem"
-                    onClick={() => setUserMenuOpen(false)}
-                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-body-sm text-light-on-surface hover:bg-light-surface-container"
-                  >
-                    <Users className="w-4 h-4 text-light-tertiary" />
-                    <span>{t.navPartners}</span>
-                  </Link>
-                  <Link
                     href="/kurulum"
                     role="menuitem"
                     onClick={() => setUserMenuOpen(false)}
                     className="flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-body-sm text-light-on-surface hover:bg-light-surface-container"
                   >
                     <Building2 className="w-4 h-4 text-light-primary" />
-                    <span>{t.institutionProfile}</span>
-                  </Link>
-                  <Link
-                    href="/ayarlar"
-                    role="menuitem"
-                    onClick={() => setUserMenuOpen(false)}
-                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-body-sm text-light-on-surface hover:bg-light-surface-container"
-                  >
-                    <Settings className="w-4 h-4 text-light-tertiary" />
-                    <span>{t.accountPrivacy}</span>
-                  </Link>
-                  <Link
-                    href="/yasal"
-                    role="menuitem"
-                    onClick={() => setUserMenuOpen(false)}
-                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-body-sm text-light-on-surface hover:bg-light-surface-container"
-                  >
-                    <ShieldCheck className="w-4 h-4 text-light-secondary" />
-                    <span>{t.legalTerms}</span>
+                    <span>Kullanıcı &amp; Kurum Bilgilerini Düzenle</span>
                   </Link>
                   <Link
                     href="/yardim"
@@ -343,12 +313,14 @@ export function AppShell({
       {/* Alt Bilgi Barı (Footer) */}
       <footer className="relative z-10 bg-white/74 backdrop-blur-md border-t border-light-primary-container/45 px-gutter-md lg:px-gutter-lg py-3">
         <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-body-sm text-light-on-surface-variant">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="font-headline font-bold text-light-on-surface" translate="no">
-              ErasMoveL
+              © {new Date().getFullYear()} ErasMoveL
             </span>
             <span>·</span>
-            <span>{t.footerDisclaimer}</span>
+            <span>Tüm hakları saklıdır.</span>
+            <span className="hidden md:inline">·</span>
+            <span className="text-[11.5px]">{t.footerDisclaimer}</span>
           </div>
           <div className="flex items-center gap-3 shrink-0 font-label text-label-sm">
             <Link href="/kaynaklar" className="hover:text-light-primary hover:underline">
@@ -356,9 +328,6 @@ export function AppShell({
             </Link>
             <Link href="/yardim" className="hover:text-light-primary hover:underline">
               {t.help}
-            </Link>
-            <Link href="/yasal" className="hover:text-light-primary hover:underline">
-              {t.footerPrivacy}
             </Link>
           </div>
         </div>

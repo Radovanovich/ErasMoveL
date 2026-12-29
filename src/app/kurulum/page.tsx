@@ -84,20 +84,20 @@ export default function InstitutionSetupPage() {
   };
 
   return (
-    <AppShell pageBadge="KURUM PROFİLİ & İLK KURULUM">
+    <AppShell pageBadge="KULLANICI & KURUM BİLGİLERİNİ DÜZENLE">
       <main className="w-full max-w-[860px] mx-auto px-gutter-sm sm:px-gutter-md py-gutter-lg flex flex-col gap-gutter-md">
         <header className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-gutter-lg flex flex-col gap-1">
           <div className="flex items-center gap-2 text-light-primary">
             <Building2 className="w-5 h-5" />
             <span className="font-mono text-mono-sm uppercase">
-              İlk Kullanım &amp; Kurum Kimliği
+              Kullanıcı &amp; Kurum Profili
             </span>
           </div>
           <h1 className="font-headline text-headline-md text-light-on-surface">
-            Kurum Profili ve OID Yapılandırması
+            Kullanıcı ve Kurum Bilgilerini Düzenle
           </h1>
           <p className="text-body-sm text-light-on-surface-variant">
-            Seçtiğiniz ülke, il ve ilçe bilgisi ortaklık haritasında kurumunuzun gerçek coğrafi konumunu (81 il ve ilçe koordinat sistemiyle) belirler.
+            Adınız, e-posta adresiniz ve kurum bilgilerinizi güncelleyin; diğer kullanıcılar sizi arama bölümünden ve arkadaş ekleme ekranından bu bilgilerle bulur.
           </p>
         </header>
 

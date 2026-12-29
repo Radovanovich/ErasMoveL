@@ -184,187 +184,6 @@ const SAMPLE_DRAFTS: {
   },
 ];
 
-const WELCOME_FRIENDS = [
-  {
-    id: "wf-marco",
-    name: "Marco Rossi",
-    countryIso2: "IT",
-    institution: "Liceo Galileo Galilei",
-    city: "Bologna",
-    initials: "MR",
-    badgeClass: "bg-light-secondary text-light-on-secondary",
-    modalBadgeClass: "bg-light-secondary text-light-on-secondary",
-    statusLabel: "Çevrimiçi",
-    online: true,
-  },
-  {
-    id: "wf-sofia",
-    name: "Sofia García",
-    countryIso2: "ES",
-    institution: "IES Joan Miró",
-    city: "Barcelona",
-    initials: "SG",
-    badgeClass: "bg-light-tertiary text-light-on-tertiary",
-    modalBadgeClass: "bg-light-tertiary text-light-on-tertiary",
-    statusLabel: "Çevrimiçi",
-    online: true,
-  },
-  {
-    id: "wf-piotr",
-    name: "Piotr Kowalski",
-    countryIso2: "PL",
-    institution: "Zespół Szkół Ekologicznych",
-    city: "Kraków",
-    initials: "PK",
-    badgeClass: "bg-light-primary text-light-on-primary",
-    modalBadgeClass: "bg-light-primary text-light-on-primary",
-    statusLabel: "Hazır",
-    online: false,
-  },
-  {
-    id: "wf-lukas",
-    name: "Lukas Weber",
-    countryIso2: "DE",
-    institution: "Gymnasium am Stadtpark",
-    city: "Köln",
-    initials: "LW",
-    badgeClass: "bg-light-primary/20 text-light-primary",
-    modalBadgeClass: "bg-light-primary/20 text-light-primary",
-    statusLabel: "Çevrimiçi",
-    online: true,
-  },
-  {
-    id: "wf-claire",
-    name: "Claire Dubois",
-    countryIso2: "FR",
-    institution: "Lycée Saint-Exupéry",
-    city: "Lyon",
-    initials: "CD",
-    badgeClass: "bg-light-secondary/20 text-light-secondary",
-    modalBadgeClass: "bg-light-secondary/20 text-light-secondary",
-    statusLabel: "Hazır",
-    online: false,
-  },
-  {
-    id: "wf-mikko",
-    name: "Mikko Virtanen",
-    countryIso2: "FI",
-    institution: "Kallio Lukio",
-    city: "Helsinki",
-    initials: "MV",
-    badgeClass: "bg-light-tertiary/20 text-light-tertiary",
-    modalBadgeClass: "bg-light-tertiary/20 text-light-tertiary",
-    statusLabel: "Çevrimdışı",
-    online: false,
-  },
-  {
-    id: "wf-ayse",
-    name: "Ayşe Kaya",
-    countryIso2: "TR",
-    institution: "İzmir Fen Lisesi",
-    city: "İzmir",
-    initials: "AK",
-    badgeClass: "bg-light-primary/20 text-light-primary",
-    modalBadgeClass: "bg-light-primary/20 text-light-primary",
-    statusLabel: "Çevrimiçi",
-    online: true,
-  },
-  {
-    id: "wf-jana",
-    name: "Jana Nováková",
-    countryIso2: "CZ",
-    institution: "Gymnázium Na Zatlance",
-    city: "Prag",
-    initials: "JN",
-    badgeClass: "bg-light-secondary/20 text-light-secondary",
-    modalBadgeClass: "bg-light-secondary/20 text-light-secondary",
-    statusLabel: "Hazır",
-    online: false,
-  },
-];
-
-const WELCOME_PROJECT_GROUPS: {
-  title: string;
-  shortCode: string;
-  fullCode: string;
-  mappedAction: ActionCode;
-  summaryLine: string;
-  detailLine: string;
-  codeColor: string;
-  highlight: boolean;
-}[] = [
-  {
-    title: "GreenLab Europe",
-    shortCode: "KA122",
-    fullCode: "KA122-SCH",
-    mappedAction: "KA122-SCH",
-    summaryLine: "4 Ortak · Aktif Taslak",
-    detailLine: "4 Ortak (TR, IT, ES, PL) · Aktif Taslak · 48.500 EUR",
-    codeColor: "text-light-primary",
-    highlight: true,
-  },
-  {
-    title: "EcoBridge Youth",
-    shortCode: "KA210",
-    fullCode: "KA210-YOU",
-    mappedAction: "KA210-YOU",
-    summaryLine: "3 Ortak · İncelemede",
-    detailLine: "3 Ortak (TR, FI, DE) · İncelemede · 60.000 EUR",
-    codeColor: "text-light-secondary",
-    highlight: false,
-  },
-  {
-    title: "DigiCraft STEM",
-    shortCode: "KA220",
-    fullCode: "KA220-SCH",
-    mappedAction: "KA220-SCH",
-    summaryLine: "5 Ortak · Hazırlık",
-    detailLine: "5 Ortak (TR, FR, DE, CZ, IT) · Hazırlık · 250.000 EUR",
-    codeColor: "text-light-tertiary",
-    highlight: false,
-  },
-  {
-    title: "CleanCampus VET",
-    shortCode: "KA121",
-    fullCode: "KA121-VET",
-    mappedAction: "KA121-VET",
-    summaryLine: "3 Ortak · Staj Planlaması",
-    detailLine: "3 Ortak (TR, DE, NL) · Staj Planlaması · 54.200 EUR",
-    codeColor: "text-light-primary",
-    highlight: false,
-  },
-  {
-    title: "EuroMedia Literacy",
-    shortCode: "KA210",
-    fullCode: "KA210-SCH",
-    mappedAction: "KA210-SCH",
-    summaryLine: "3 Ortak · Onay Bekliyor",
-    detailLine: "3 Ortak (TR, ES, PT) · Onay Bekliyor · 30.000 EUR",
-    codeColor: "text-light-secondary",
-    highlight: false,
-  },
-  {
-    title: "Nordic-Med Inclusion",
-    shortCode: "KA220",
-    fullCode: "KA220-SCH",
-    mappedAction: "KA220-SCH",
-    summaryLine: "4 Ortak · Taslak",
-    detailLine: "4 Ortak (TR, FI, SE, IT) · Taslak · 120.000 EUR",
-    codeColor: "text-light-tertiary",
-    highlight: false,
-  },
-  {
-    title: "ZeroWaste Schools 2027",
-    shortCode: "KA122",
-    fullCode: "KA122-SCH",
-    mappedAction: "KA122-SCH",
-    summaryLine: "4 Ortak · Ön Çağrı",
-    detailLine: "4 Ortak (TR, PL, CZ, FR) · Ön Çağrı · 42.000 EUR",
-    codeColor: "text-light-primary",
-    highlight: false,
-  },
-];
-
 const PARTICIPANTS_STORAGE_KEY = "erasmovel_studio_profiles_v2";
 
 const DEFAULT_STUDIO_PARTICIPANTS: {
@@ -411,7 +230,9 @@ export default function ProjectStudioPage() {
     restoreVersionSnapshot,
     profile,
     colleagues,
+    directoryUsers,
     inviteColleague,
+    inviteDirectoryUser,
     acceptColleagueInvite,
     declineOrRemoveColleague,
     joinCollaborativeRoom,
@@ -498,14 +319,11 @@ export default function ProjectStudioPage() {
   const [calendarMonth, setCalendarMonth] = useState<CalendarMonth>("feb");
   const [calendarRegion, setCalendarRegion] = useState<CalendarRegion>("all");
   const [mobileDrawer, setMobileDrawer] = useState<
-    "map" | "group" | "calendar" | null
+    "map" | "calendar" | null
   >(null);
   const [centerView, setCenterView] = useState<
     "builder" | "projects" | "samples"
   >("builder");
-  const [activeModal, setActiveModal] = useState<
-    "friends" | "groups" | null
-  >(null);
 
   // Her aşamada "i" Ara Paneli state
   const exampleTriggerRef = useRef<HTMLElement | null>(null);
@@ -568,18 +386,17 @@ export default function ProjectStudioPage() {
   const [shareModalOpen, setShareModalOpen] = useState(false);
 
   useEffect(() => {
-    if (!activeModal && !reviewModalOpen) return;
+    if (!reviewModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (exampleDrawerKey) return; // StepExampleDrawer kendi Esc'ini yönetir
         if (shareModalOpen) return; // ProjectShareModal kendi Esc'ini yönetir
         if (reviewModalOpen) setReviewModalOpen(false);
-        if (activeModal) setActiveModal(null);
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [activeModal, reviewModalOpen, exampleDrawerKey, shareModalOpen]);
+  }, [reviewModalOpen, exampleDrawerKey, shareModalOpen]);
 
   const handleSelectProjectType = (code: string, actionCode: ActionCode) => {
     setSelectedTypeCode(code);
@@ -650,12 +467,11 @@ export default function ProjectStudioPage() {
     }
   };
 
-  const handleOpenGroupInEditor = (group: (typeof WELCOME_PROJECT_GROUPS)[number]) => {
-    resetDraftToTemplate(group.mappedAction, 2026);
+  const handleOpenGroupInEditor = (group: CustomProjectGroup) => {
+    resetDraftToTemplate(group.actionCode, 2027);
     updateDraft({
-      title: `${group.title} (${group.fullCode})`,
+      title: group.title,
     });
-    setActiveModal(null);
     router.push("/gelistirme?mode=manual&step=call_context");
   };
 
@@ -671,7 +487,6 @@ export default function ProjectStudioPage() {
       priorityTheme: sample.theme,
       targetAgeGroup: sample.ageGroup,
     });
-    setActiveModal(null);
     if (navigateToEditor) {
       router.push("/gelistirme?mode=manual&step=call_context");
     } else {
@@ -871,30 +686,53 @@ export default function ProjectStudioPage() {
       n.tag.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const normTr = (v: string) =>
+    String(v || "")
+      .toLocaleLowerCase("tr-TR")
+      .replace(/ı/g, "i")
+      .replace(/ğ/g, "g")
+      .replace(/ü/g, "u")
+      .replace(/ş/g, "s")
+      .replace(/ö/g, "o")
+      .replace(/ç/g, "c")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim();
+
+  const normalizedQuery = normTr(searchQuery);
   const matchedGroups = normalizedQuery
-    ? WELCOME_PROJECT_GROUPS.filter(
+    ? customGroups.filter(
         (g) =>
-          g.title.toLowerCase().includes(normalizedQuery) ||
-          g.fullCode.toLowerCase().includes(normalizedQuery) ||
-          g.detailLine.toLowerCase().includes(normalizedQuery)
+          normTr(g.title).includes(normalizedQuery) ||
+          normTr(g.actionCode).includes(normalizedQuery) ||
+          normTr(g.detailLine).includes(normalizedQuery)
       )
     : [];
   const matchedFriends = normalizedQuery
-    ? WELCOME_FRIENDS.filter(
+    ? colleagues.filter(
         (f) =>
-          f.name.toLowerCase().includes(normalizedQuery) ||
-          f.institution.toLowerCase().includes(normalizedQuery) ||
-          f.countryIso2.toLowerCase().includes(normalizedQuery) ||
-          f.city.toLowerCase().includes(normalizedQuery)
+          normTr(f.name).includes(normalizedQuery) ||
+          normTr(f.institution).includes(normalizedQuery) ||
+          normTr(f.countryIso2).includes(normalizedQuery) ||
+          normTr(f.city).includes(normalizedQuery)
+      )
+    : [];
+  const matchedDirectoryUsers = normalizedQuery
+    ? directoryUsers.filter(
+        (u) =>
+          normTr(u.displayName).includes(normalizedQuery) ||
+          normTr(u.institutionName).includes(normalizedQuery) ||
+          normTr(u.countryIso2).includes(normalizedQuery) ||
+          normTr(u.city || "").includes(normalizedQuery) ||
+          normTr(u.email || "").includes(normalizedQuery)
       )
     : [];
   const matchedSamples = normalizedQuery
     ? SAMPLE_DRAFTS.filter(
         (s) =>
-          s.title.toLowerCase().includes(normalizedQuery) ||
-          s.code.toLowerCase().includes(normalizedQuery) ||
-          s.meta.toLowerCase().includes(normalizedQuery)
+          normTr(s.title).includes(normalizedQuery) ||
+          normTr(s.code).includes(normalizedQuery) ||
+          normTr(s.meta).includes(normalizedQuery)
       )
     : [];
 
@@ -1247,9 +1085,10 @@ export default function ProjectStudioPage() {
                   <span className="inline-flex items-center gap-1.5 font-label text-label-md text-light-primary">
                     <Search className="w-4 h-4" aria-hidden="true" />
                     <span>
-                      &ldquo;{searchQuery}&rdquo; için eşleşen proje ve ortaklar (
+                      &ldquo;{searchQuery}&rdquo; için eşleşen sonuçlar (
                       {matchedGroups.length +
                         matchedFriends.length +
+                        matchedDirectoryUsers.length +
                         matchedSamples.length}
                       )
                     </span>
@@ -1265,17 +1104,58 @@ export default function ProjectStudioPage() {
 
                 {matchedGroups.length +
                   matchedFriends.length +
+                  matchedDirectoryUsers.length +
                   matchedSamples.length ===
                 0 ? (
                   <p className="text-body-sm text-light-on-surface-variant">
-                    Eşleşen kayıt bulunamadı. Harita üzerinden tüm Avrupa ortaklarını
-                    inceleyebilirsiniz.
+                    Eşleşen kullanıcı, grup veya taslak bulunamadı. Gerçek kullanıcıları görebilmek için Google ile oturum açmış olduğunuzdan emin olun.
                   </p>
                 ) : (
-                  <div className="flex flex-col gap-1.5 max-h-52 overflow-y-auto">
+                  <div className="flex flex-col gap-1.5 max-h-60 overflow-y-auto">
+                    {matchedDirectoryUsers.map((u) => {
+                      const alreadyLinked = colleagues.some(
+                        (c) =>
+                          (c.peerUid && c.peerUid === u.uid) ||
+                          c.name.toLowerCase() === u.displayName.toLowerCase()
+                      );
+                      return (
+                        <div
+                          key={`sdu-${u.uid}`}
+                          className="px-2.5 py-1.5 rounded-sm bg-white border border-light-primary/30 flex items-center justify-between gap-2 text-body-sm"
+                        >
+                          <span className="min-w-0 truncate">
+                            <strong>
+                              {u.displayName} ({u.countryIso2})
+                            </strong>{" "}
+                            · {u.institutionName}
+                            {u.city ? ` (${u.city})` : ""}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={alreadyLinked}
+                            onClick={async () => {
+                              const r = await inviteDirectoryUser(u);
+                              setStudioToast(
+                                r.ok
+                                  ? `${u.displayName} kullanıcısına arkadaşlık isteği gönderildi.`
+                                  : r.reason || "İstek gönderilemedi."
+                              );
+                            }}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-sm font-label text-[11px] shrink-0 ${
+                              alreadyLinked
+                                ? "bg-emerald-50 text-emerald-800 border border-emerald-300"
+                                : "bg-light-primary text-light-on-primary hover:bg-light-tertiary"
+                            }`}
+                          >
+                            <UserPlus className="w-3.5 h-3.5" />
+                            <span>{alreadyLinked ? "Ekli / İstek" : "Arkadaş Ekle"}</span>
+                          </button>
+                        </div>
+                      );
+                    })}
                     {matchedGroups.map((g) => (
                       <button
-                        key={`sg-${g.title}`}
+                        key={`sg-${g.id}`}
                         type="button"
                         onClick={() => handleOpenGroupInEditor(g)}
                         className="text-left px-2.5 py-1.5 rounded-sm bg-light-surface-container-low hover:border-light-primary border border-light-outline-variant flex items-center justify-between gap-2 text-body-sm"
@@ -1316,16 +1196,10 @@ export default function ProjectStudioPage() {
                         </span>
                         <button
                           type="button"
-                          onClick={() =>
-                            handleAddParticipant({
-                              name: f.name,
-                              country: f.countryIso2,
-                              role: "Teacher / Öğretmen",
-                            })
-                          }
+                          onClick={() => openSocialModal("friends")}
                           className="font-label text-label-sm text-light-primary hover:underline shrink-0"
                         >
-                          + Katılımcı Ekle
+                          Arkadaşı Gör →
                         </button>
                       </div>
                     ))}
@@ -1349,9 +1223,10 @@ export default function ProjectStudioPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    setMobileDrawer(mobileDrawer === "group" ? null : "group")
-                  }
+                  onClick={() => {
+                    setMobileDrawer(null);
+                    openSocialModal("friends");
+                  }}
                   className="inline-flex items-center justify-center gap-1.5 px-gutter-sm py-gutter-xs rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm"
                 >
                   <Users className="w-4 h-4 text-light-primary" />
@@ -1371,44 +1246,6 @@ export default function ProjectStudioPage() {
                 </button>
               </div>
               {mobileDrawer === "map" && <MiniEuropeMapCard />}
-              {mobileDrawer === "group" && (
-                <div className="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-primary-container flex flex-col gap-gutter-sm">
-                  <div className="flex flex-wrap gap-2">
-                    <Link
-                      href="/gelistirme?mode=manual"
-                      className="flex-1 py-1.5 text-center rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm"
-                    >
-                      Geliştirme Alanı (10 Adım)
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCenterView("projects");
-                        setMobileDrawer(null);
-                      }}
-                      className="flex-1 py-1.5 rounded-sm border border-light-primary text-light-primary font-label text-label-sm"
-                    >
-                      Projelerim ({versions.length})
-                    </button>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setActiveModal("friends")}
-                      className="flex-1 py-1.5 rounded-sm bg-light-primary/10 text-light-primary border border-light-primary/40 font-label text-label-sm"
-                    >
-                      {t.allFriends}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveModal("groups")}
-                      className="flex-1 py-1.5 rounded-sm bg-light-surface-container-low text-light-on-surface border border-light-outline-variant font-label text-label-sm"
-                    >
-                      Tüm Gruplarım
-                    </button>
-                  </div>
-                </div>
-              )}
               {mobileDrawer === "calendar" && (
                 <div className="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-primary-container flex flex-col gap-1.5">
                   {deadlines.map((d, i) => (
@@ -1985,18 +1822,7 @@ export default function ProjectStudioPage() {
                     <li key={grp.id}>
                       <button
                         type="button"
-                        onClick={() => {
-                          const match = WELCOME_PROJECT_GROUPS.find(
-                            (w) => w.title === grp.title
-                          );
-                          if (match) {
-                            handleOpenGroupInEditor(match);
-                          } else {
-                            resetDraftToTemplate(grp.actionCode, 2027);
-                            updateDraft({ title: grp.title });
-                            router.push("/gelistirme?mode=manual");
-                          }
-                        }}
+                        onClick={() => handleOpenGroupInEditor(grp)}
                         className="w-full text-left p-2 rounded-sm bg-light-surface-container-low/60 border border-light-outline-variant/70 hover:border-light-primary flex flex-col gap-0.5 transition-colors"
                       >
                         <div className="flex items-center justify-between gap-1 w-full">
@@ -2915,118 +2741,6 @@ export default function ProjectStudioPage() {
         </div>
       )}
 
-      {/* ARA PANELLER: Projelerim / Tüm Arkadaşlarım / Proje Gruplarım / Örnek Taslaklar */}
-      {activeModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-40 bg-light-inverse-surface/60 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-          <article className="w-full max-w-[560px] bg-light-surface-container-lowest border-2 border-light-primary rounded-sm p-gutter-lg shadow-2xl flex flex-col gap-gutter-md">
-            <div className="flex items-center justify-between gap-2 pb-gutter-sm border-b border-light-outline-variant">
-              <div className="flex flex-col">
-                <span className="font-mono text-mono-sm text-light-primary uppercase">
-                  {activeModal === "friends"
-                    ? `Ara Panel · ${colleagues.length} Kişi`
-                    : `Ara Panel · ${allGroups.length} Proje Grubu`}
-                </span>
-                <h3 className="font-headline text-title-md text-light-on-surface">
-                  {activeModal === "friends"
-                    ? t.allFriends
-                    : t.myProjectGroups}
-                </h3>
-              </div>
-              <button
-                type="button"
-                aria-label="Paneli Kapat"
-                onClick={() => setActiveModal(null)}
-                className="w-8 h-8 rounded-sm text-light-on-surface-variant hover:bg-light-surface-container flex items-center justify-center"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            {activeModal === "friends" && (
-              <div className="flex flex-col gap-2 max-h-[360px] overflow-y-auto pr-1">
-                {WELCOME_FRIENDS.map((c) => (
-                  <div
-                    key={c.id}
-                    className="flex items-center justify-between gap-2 p-2.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={`w-8 h-8 rounded-full ${c.modalBadgeClass} flex items-center justify-center font-label text-label-sm shrink-0`}
-                      >
-                        {c.initials}
-                      </span>
-                      <div className="flex flex-col min-w-0">
-                        <span className="font-label text-label-md text-light-on-surface truncate">
-                          {c.name} ({c.countryIso2})
-                        </span>
-                        <span className="text-body-sm text-light-on-surface-variant truncate">
-                          {c.institution} · {c.city}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleAddParticipant({
-                            name: c.name,
-                            country: c.countryIso2,
-                            role: "Teacher / Öğretmen",
-                          })
-                        }
-                        className="px-2 py-1 rounded-sm bg-light-primary/10 text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-[11px] transition-colors"
-                      >
-                        + Katılımcı
-                      </button>
-                      <Link
-                        href="/mesajlar"
-                        onClick={() => setActiveModal(null)}
-                        className="font-label text-label-sm text-light-tertiary hover:underline"
-                      >
-                        Mesaj
-                      </Link>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {activeModal === "groups" && (
-              <div className="flex flex-col gap-2 max-h-[360px] overflow-y-auto pr-1">
-                {WELCOME_PROJECT_GROUPS.map((g) => (
-                  <button
-                    key={g.title}
-                    type="button"
-                    onClick={() => handleOpenGroupInEditor(g)}
-                    className={`text-left p-3 rounded-sm bg-light-surface-container-low border hover:border-light-primary flex flex-col gap-1 transition-colors ${
-                      g.highlight
-                        ? "border-light-primary/50"
-                        : "border-light-outline-variant"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between w-full">
-                      <span className="font-label text-label-md text-light-on-surface">
-                        {g.title}
-                      </span>
-                      <span className={`font-mono text-mono-sm ${g.codeColor}`}>
-                        {g.fullCode} · Düzenle →
-                      </span>
-                    </div>
-                    <span className="text-body-sm text-light-on-surface-variant">
-                      {g.detailLine}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </article>
-        </div>
-      )}
-
       {/* Her Aşamada "i" Yan Rehber ve Örnek Senaryo Paneli (z-50 -> modal üstünde de açılır!) */}
       <StepExampleDrawer
         open={exampleDrawerKey !== null}
@@ -3053,6 +2767,8 @@ export default function ProjectStudioPage() {
         currentUserInstitution={profile.institutionName || "Kurum"}
         currentUserCountry={profile.countryIso2 || "TR"}
         colleagues={colleagues}
+        directoryUsers={directoryUsers}
+        onInviteDirectoryUser={inviteDirectoryUser}
         onInviteColleague={inviteColleague}
         onAcceptColleague={acceptColleagueInvite}
         onRemoveColleague={declineOrRemoveColleague}
@@ -3074,16 +2790,7 @@ export default function ProjectStudioPage() {
         onJoinRoomCode={(code) => joinCollaborativeRoom(code)}
         onOpenGroupInEditor={(grp) => {
           setSocialModalOpen(false);
-          const match = WELCOME_PROJECT_GROUPS.find(
-            (w) => w.title === grp.title
-          );
-          if (match) {
-            handleOpenGroupInEditor(match);
-          } else {
-            resetDraftToTemplate(grp.actionCode, 2027);
-            updateDraft({ title: grp.title });
-            router.push("/gelistirme?mode=manual");
-          }
+          handleOpenGroupInEditor(grp);
         }}
       />
 
