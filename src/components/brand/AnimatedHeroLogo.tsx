@@ -59,7 +59,12 @@ type AnimStage = "arches" | "settle" | "wordmark" | "complete";
  * 3. ErasMoveL + kep + "Erasmus, Move and Learn" yazısı soldan akarak gelir.
  * Tıklandığında yeni 5 rastgele Erasmus+ şehriyle tekrar oynatılır.
  */
-export function AnimatedHeroLogo() {
+export function AnimatedHeroLogo({
+  variant = "hero",
+}: {
+  variant?: "hero" | "header";
+}) {
+  const isHeader = variant === "header";
   const [cities, setCities] = useState<string[]>(DEFAULT_CITIES);
   const [cycle, setCycle] = useState(0);
   const [stage, setStage] = useState<AnimStage>("arches");
@@ -106,8 +111,8 @@ export function AnimatedHeroLogo() {
 
   if (reducedMotion) {
     return (
-      <div className="flex justify-center py-2">
-        <BrandLogo size="lg" showTagline={true} />
+      <div className={isHeader ? "flex justify-center" : "flex justify-center py-2"}>
+        <BrandLogo size={isHeader ? "sm" : "lg"} showTagline={true} />
       </div>
     );
   }
@@ -122,7 +127,11 @@ export function AnimatedHeroLogo() {
       onClick={replay}
       title="Animasyonu yeni Erasmus+ şehirleriyle tekrar oynat"
       aria-label="ErasMoveL — Erasmus, Move and Learn"
-      className="group relative w-full max-w-[400px] sm:max-w-[460px] mx-auto flex flex-col items-center justify-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary cursor-pointer bg-transparent border-0 p-1"
+      className={`group relative mx-auto flex flex-col items-center justify-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary cursor-pointer bg-transparent border-0 ${
+        isHeader
+          ? "w-[178px] sm:w-[215px] lg:w-[244px] py-0.5 px-1"
+          : "w-full max-w-[400px] sm:max-w-[460px] p-1"
+      }`}
       translate="no"
     >
       {/* Üst Animasyonlu Kemerler ve Şehir Ayak İzleri */}
@@ -251,7 +260,7 @@ export function AnimatedHeroLogo() {
                   x="0"
                   y="3"
                   textAnchor="middle"
-                  fontSize="10.2"
+                  fontSize={isHeader ? "11.5" : "10.2"}
                   fontWeight="700"
                   fontFamily="var(--font-space-grotesk), sans-serif"
                   fill={node.color}
@@ -281,17 +290,33 @@ export function AnimatedHeroLogo() {
           opacity: showWordmark ? 1 : 0,
           transform: showWordmark
             ? "translate3d(0, 0, 0)"
-            : "translate3d(-96px, 0, 0)",
+            : `translate3d(${isHeader ? "-54px" : "-96px"}, 0, 0)`,
           transition:
             "opacity 650ms cubic-bezier(0.22, 1, 0.36, 1), transform 780ms cubic-bezier(0.22, 1, 0.36, 1)",
         }}
-        className="w-full -mt-3 sm:-mt-4 flex flex-col items-center justify-center"
+        className={`w-full flex flex-col items-center justify-center ${
+          isHeader ? "-mt-2" : "-mt-3 sm:-mt-4"
+        }`}
       >
-        <div className="relative inline-flex items-center justify-center font-headline font-extrabold tracking-tight leading-none text-[40px] sm:text-[52px]">
+        <div
+          className={`relative inline-flex items-center justify-center font-headline font-extrabold tracking-tight leading-none ${
+            isHeader ? "text-[22px] sm:text-[26px]" : "text-[40px] sm:text-[52px]"
+          }`}
+        >
           <span className="text-[#262335]">Eras</span>
           <span className="text-[#7033D5]">Move</span>
-          <span className="relative ml-1 inline-flex items-center justify-center w-[42px] h-[42px] sm:w-[54px] sm:h-[54px] rounded-[10px] bg-gradient-to-br from-[#B40A56] to-[#900043] border-[2px] border-[#6D4AFF] text-white shadow-md">
-            <span className="text-[30px] sm:text-[38px] font-extrabold leading-none">
+          <span
+            className={`relative ml-0.5 inline-flex items-center justify-center bg-gradient-to-br from-[#B40A56] to-[#900043] border-[#6D4AFF] text-white shadow-md ${
+              isHeader
+                ? "w-[23px] h-[23px] sm:w-[27px] sm:h-[27px] rounded-[6px] border-[1.5px]"
+                : "ml-1 w-[42px] h-[42px] sm:w-[54px] sm:h-[54px] rounded-[10px] border-[2px]"
+            }`}
+          >
+            <span
+              className={`font-extrabold leading-none ${
+                isHeader ? "text-[16px] sm:text-[19px]" : "text-[30px] sm:text-[38px]"
+              }`}
+            >
               L
             </span>
             {/* Mezuniyet Kepi (SVG) */}
@@ -300,7 +325,11 @@ export function AnimatedHeroLogo() {
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
               aria-hidden="true"
-              className="absolute -top-4 -right-4 sm:-top-5 sm:-right-5 w-10 h-7 sm:w-12 sm:h-8 rotate-[12deg] drop-shadow-sm"
+              className={`absolute rotate-[12deg] drop-shadow-sm ${
+                isHeader
+                  ? "-top-2.5 -right-2.5 w-6 h-4 sm:-top-3 sm:-right-3 sm:w-7 sm:h-5"
+                  : "-top-4 -right-4 sm:-top-5 sm:-right-5 w-10 h-7 sm:w-12 sm:h-8"
+              }`}
             >
               <polygon
                 points="32,4 60,16 32,28 4,16"
@@ -322,7 +351,13 @@ export function AnimatedHeroLogo() {
             </svg>
           </span>
         </div>
-        <span className="mt-1 font-headline font-extrabold tracking-tight text-[#DC2626] text-[19px] sm:text-[25px] leading-none">
+        <span
+          className={`font-headline font-extrabold tracking-tight text-[#DC2626] leading-none ${
+            isHeader
+              ? "mt-0.5 text-[10.5px] sm:text-[12px]"
+              : "mt-1 text-[19px] sm:text-[25px]"
+          }`}
+        >
           Erasmus, Move and Learn
         </span>
       </div>

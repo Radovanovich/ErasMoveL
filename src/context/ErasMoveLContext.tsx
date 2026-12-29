@@ -228,6 +228,7 @@ interface ErasMoveLContextValue {
     target: DirectoryUserProfile
   ) => Promise<{ ok: boolean; reason?: string }>;
   threads: ConversationThread[];
+  unreadThreadIds: string[];
   startOrOpenDirectThread: (friend: ColleagueConnection) => Promise<string>;
   startOrOpenGroupThread: (group: {
     id: string;
@@ -280,24 +281,7 @@ const INITIAL_TASKS: CollaborativeTask[] = [
   },
 ];
 
-const INITIAL_COMMENTS: CollaborativeComment[] = [
-  {
-    id: "cm-1",
-    author: "Marco Rossi",
-    countryIso2: "IT",
-    sectionLabel: "WP2 · Metodoloji",
-    text: "Bologna laboratuvar testlerinde 12 öğrenci grupları en verimli sonucu verdi; göstergeyi en az 120 öğrenci olarak koruyalım.",
-    createdAt: "Bugün 09:42",
-  },
-  {
-    id: "cm-2",
-    author: "Elena Puig",
-    countryIso2: "ES",
-    sectionLabel: "Bütçe Dağılımı",
-    text: "120.000 EUR götürü hibe paketinde WP1 yönetim payının %15'te kalması değerlendirme ölçütleri açısından çok dengeli.",
-    createdAt: "Bugün 10:18",
-  },
-];
+const INITIAL_COMMENTS: CollaborativeComment[] = [];
 
 const INITIAL_VERSIONS: DraftVersionSnapshot[] = [
   {
@@ -383,8 +367,22 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
   const [threads, setThreads] = useState<ConversationThread[]>(INITIAL_THREADS);
+  const [unreadThreadIds, setUnreadThreadIds] = useState<string[]>([]);
+  const threadReadsRef = useRef<Record<string, number>>({});
   const [notifications, setNotifications] =
     useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const rawReads = window.localStorage.getItem("erasmovel_thread_reads_v1");
+      if (rawReads) {
+        threadReadsRef.current = JSON.parse(rawReads) as Record<string, number>;
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const channelRef = useRef<BroadcastChannel | null>(null);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -453,7 +451,13 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         }
         if (parsed.versions) setVersions(parsed.versions);
         if (parsed.tasks) setTasks(parsed.tasks);
-        if (parsed.comments) setComments(parsed.comments);
+        if (Array.isArray(parsed.comments)) {
+          setComments(
+            (parsed.comments as CollaborativeComment[]).filter(
+              (cm) => cm.id !== "cm-1" && cm.id !== "cm-2"
+            )
+          );
+        }
         if (Array.isArray(parsed.colleagues)) {
           setColleagues(
             (parsed.colleagues as ColleagueConnection[]).filter(
@@ -880,25 +884,75 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
             const unsubMsg = onSnapshot(
               mQ,
               (mSnap) => {
+                let latestFromOtherMs = 0;
+                let latestFromOtherName = "";
+                let latestFromOtherText = "";
                 const msgs = mSnap.docs.map((md) => {
                   const mdData = md.data();
+                  const ms = mdData.createdAt?.toMillis
+                    ? Number(mdData.createdAt.toMillis())
+                    : 0;
                   const ts = mdData.createdAt?.toDate
                     ? mdData.createdAt.toDate().toLocaleTimeString("tr-TR", {
                         hour: "2-digit",
                         minute: "2-digit",
                       })
                     : "Şimdi";
+                  const senderUid = String(mdData.senderUid || "");
+                  const senderName = String(mdData.senderName || "Kullanıcı");
+                  const text = String(mdData.text || "");
+                  if (senderUid && senderUid !== authUser.uid && ms >= latestFromOtherMs) {
+                    latestFromOtherMs = ms;
+                    latestFromOtherName = senderName;
+                    latestFromOtherText = text;
+                  }
                   return {
                     id: md.id,
-                    sender: String(mdData.senderName || "Kullanıcı"),
+                    sender: senderName,
                     senderCountry: String(mdData.senderCountry || "EU"),
                     timestamp: ts,
-                    text: String(mdData.text || ""),
+                    text,
                   };
                 });
+
+                const lastReadMs = threadReadsRef.current[rt.id] || 0;
+                const hasUnreadFromOther =
+                  latestFromOtherMs > 0 && latestFromOtherMs > lastReadMs;
+
                 setThreads((prev) =>
-                  prev.map((t) => (t.id === rt.id ? { ...t, messages: msgs } : t))
+                  prev.map((t) =>
+                    t.id === rt.id
+                      ? { ...t, messages: msgs, unreadCount: hasUnreadFromOther ? 1 : 0 }
+                      : t
+                  )
                 );
+
+                // Farklı her kullanıcı / sohbet için tek bir gruplanmış bildirim oluştur
+                const notifId = `msg-notif-${rt.id}`;
+                if (hasUnreadFromOther) {
+                  setUnreadThreadIds((prev) =>
+                    prev.includes(rt.id) ? prev : [...prev, rt.id]
+                  );
+                  setNotifications((prev) => {
+                    const entry: NotificationItem = {
+                      id: notifId,
+                      category: "comment",
+                      title: `${latestFromOtherName} size mesaj gönderdi`,
+                      body: latestFromOtherText.slice(0, 140),
+                      timestamp: "Yeni",
+                      read: false,
+                      href:
+                        rt.type === "project_group"
+                          ? `/mesajlar?tab=group&group=${encodeURIComponent(rt.id.replace(/^grp_/, ""))}`
+                          : `/mesajlar?friend=${encodeURIComponent(rt.id)}&name=${encodeURIComponent(latestFromOtherName)}`,
+                    };
+                    const exists = prev.some((n) => n.id === notifId);
+                    if (exists) {
+                      return prev.map((n) => (n.id === notifId ? entry : n));
+                    }
+                    return [entry, ...prev];
+                  });
+                }
               },
               () => {}
             );
@@ -2487,8 +2541,25 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
   };
 
   const markThreadRead = (threadId: string) => {
+    const now = Date.now();
+    threadReadsRef.current[threadId] = now;
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(
+          "erasmovel_thread_reads_v1",
+          JSON.stringify(threadReadsRef.current)
+        );
+      } catch {
+        // ignore
+      }
+    }
+    setUnreadThreadIds((prev) => prev.filter((id) => id !== threadId));
     setThreads((prev) =>
       prev.map((th) => (th.id === threadId ? { ...th, unreadCount: 0 } : th))
+    );
+    const notifId = `msg-notif-${threadId}`;
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === notifId ? { ...n, read: true } : n))
     );
   };
 
@@ -2548,6 +2619,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         inviteColleague,
         inviteDirectoryUser,
         threads,
+        unreadThreadIds,
         startOrOpenDirectThread,
         startOrOpenGroupThread,
         sendMessageToThread,

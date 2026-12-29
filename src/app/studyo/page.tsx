@@ -22,7 +22,6 @@ import {
   X,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { AnimatedHeroLogo } from "@/components/brand/AnimatedHeroLogo";
 import { MiniEuropeMapCard } from "@/components/map/MiniEuropeMapCard";
 import { StepExampleDrawer } from "@/components/erasmus/StepExampleDrawer";
 import { ProjectShareModal } from "@/components/collaboration/ProjectShareModal";
@@ -1299,15 +1298,12 @@ export default function ProjectStudioPage() {
                 <circle cx="110" cy="110" r="44" stroke="#06B6D4" strokeWidth="1" strokeDasharray="3 5" />
               </svg>
 
-              <div className="relative flex flex-col items-center justify-center text-center gap-2 pb-gutter-md border-b border-light-primary-container/45">
-                <AnimatedHeroLogo />
-                <div className="flex items-center justify-center gap-3 w-full max-w-md pt-1">
-                  <span className="h-px flex-1 bg-gradient-to-r from-transparent via-light-primary-container to-light-primary/50" />
-                  <p className="text-body-md font-medium text-light-on-surface-variant tracking-tight">
-                    {t.studioTagline}
-                  </p>
-                  <span className="h-px flex-1 bg-gradient-to-l from-transparent via-light-primary-container to-light-primary/50" />
-                </div>
+              <div className="relative flex items-center justify-center gap-3 w-full pb-gutter-sm border-b border-light-primary-container/45">
+                <span className="h-px flex-1 bg-gradient-to-r from-transparent via-light-primary-container to-light-primary/50" />
+                <p className="text-body-md font-medium text-light-on-surface-variant tracking-tight text-center">
+                  {t.studioTagline}
+                </p>
+                <span className="h-px flex-1 bg-gradient-to-l from-transparent via-light-primary-container to-light-primary/50" />
               </div>
 
               {/* 1. Erasmus+ Proje Şekli */}
@@ -1829,9 +1825,8 @@ export default function ProjectStudioPage() {
                 <ul className="flex flex-col gap-gutter-xs">
                   {allGroups.slice(0, 3).map((grp) => (
                     <li key={grp.id}>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenGroupInEditor(grp)}
+                      <Link
+                        href={`/gruplar/${encodeURIComponent(grp.id)}`}
                         className="w-full text-left p-2 rounded-sm bg-light-surface-container-low/60 border border-light-outline-variant/70 hover:border-light-primary flex flex-col gap-0.5 transition-colors"
                       >
                         <div className="flex items-center justify-between gap-1 w-full">
@@ -1845,7 +1840,7 @@ export default function ProjectStudioPage() {
                         <span className="text-body-sm text-light-on-surface-variant">
                           {grp.summaryLine}
                         </span>
-                      </button>
+                      </Link>
                     </li>
                   ))}
                 </ul>

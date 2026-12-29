@@ -92,6 +92,7 @@ export interface InstitutionProfile {
   coordinatorName: string;
   coordinatorTitle: string;
   coordinatorEmail: string;
+  avatarDataUrl?: string;
   targetActions: ActionCode[];
   accredited: boolean;
   onboardingCompleted: boolean;

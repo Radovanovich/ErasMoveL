@@ -436,7 +436,7 @@ export function PersistentWorkspaceShell({
                     {groups.slice(0, 3).map((grp) => (
                       <li key={grp.id}>
                         <Link
-                          href={`/mesajlar?tab=group&group=${encodeURIComponent(grp.id)}`}
+                          href={`/gruplar/${encodeURIComponent(grp.id)}`}
                           className="w-full text-left p-2 rounded-sm bg-light-surface-container-low/60 border border-light-outline-variant/70 hover:border-light-primary flex flex-col gap-0.5 transition-colors"
                         >
                           <div className="flex items-center justify-between gap-1 w-full">

@@ -327,11 +327,11 @@ export function ManualFormEditor({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[272px_1fr] gap-4 items-start min-w-0">
-      {/* Sol Adım Listesi (Masaüstünde dikey liste, mobil/tablette kaydırmasız sarılan kompakt adımlar) */}
+    <div className="flex flex-col gap-4 min-w-0">
+      {/* Üst 10 Adımlı Resmî Form Bölümleri — kompakt sarılan şerit (form tam genişlik alır!) */}
       <nav
         aria-label="10 Adımlı Resmî Form Bölümleri"
-        className="bg-light-surface-container-lowest border border-light-primary-container rounded-sm p-2.5 flex flex-row lg:flex-col flex-wrap lg:flex-nowrap gap-1.5 min-w-0"
+        className="em-glass-card border border-light-primary-container rounded-sm p-2.5 flex flex-wrap gap-1.5 min-w-0"
       >
         {stepSpecs.map((step) => {
           const comp = completenessSteps.find((c) => c.key === step.key);

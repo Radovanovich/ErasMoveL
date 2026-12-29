@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, CheckCircle2, MapPin } from "lucide-react";
+import { Building2, Camera, CheckCircle2, MapPin, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
 import { ActionCode, ERASMUS_COUNTRIES } from "@/lib/erasmus/rules";
@@ -26,6 +26,10 @@ export default function InstitutionSetupPage() {
   const [coordName, setCoordName] = useState(profile.coordinatorName);
   const [coordTitle, setCoordTitle] = useState(profile.coordinatorTitle);
   const [coordEmail, setCoordEmail] = useState(profile.coordinatorEmail);
+  const [avatarDataUrl, setAvatarDataUrl] = useState<string>(
+    profile.avatarDataUrl || ""
+  );
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [accredited, setAccredited] = useState(profile.accredited);
   const [actions, setActions] = useState<ActionCode[]>(profile.targetActions);
   const [savedBanner, setSavedBanner] = useState(false);
@@ -56,6 +60,37 @@ export default function InstitutionSetupPage() {
     );
   };
 
+  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setPhotoError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setPhotoError("Lütfen geçerli bir görsel dosyası (JPG, PNG, WebP) seçin.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        const compressed = canvas.toDataURL("image/jpeg", 0.82);
+        setAvatarDataUrl(compressed);
+        updateProfile({ avatarDataUrl: compressed });
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     const resolved = resolveRealCoordinates({
@@ -76,6 +111,7 @@ export default function InstitutionSetupPage() {
       coordinatorName: coordName.trim(),
       coordinatorTitle: coordTitle.trim(),
       coordinatorEmail: coordEmail.trim(),
+      avatarDataUrl: avatarDataUrl || undefined,
       accredited,
       targetActions: actions.length > 0 ? actions : ["KA122-SCH"],
       onboardingCompleted: true,
@@ -105,6 +141,65 @@ export default function InstitutionSetupPage() {
           onSubmit={handleSave}
           className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-gutter-lg flex flex-col gap-4"
         >
+          {/* Profil Fotoğrafı Yükleme Bölümü */}
+          <div className="flex flex-wrap items-center gap-4 pb-4 border-b border-light-outline-variant">
+            <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-light-primary-container bg-light-secondary text-light-on-secondary flex items-center justify-center font-headline text-headline-md shrink-0">
+              {avatarDataUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={avatarDataUrl}
+                  alt={coordName || "Profil fotoğrafı"}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span>
+                  {(coordName || "KR")
+                    .split(/\s+/)
+                    .map((p) => p[0])
+                    .join("")
+                    .slice(0, 2)
+                    .toUpperCase()}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-col gap-1.5 min-w-0">
+              <span className="font-label text-label-md text-light-on-surface">
+                Profil Fotoğrafı
+              </span>
+              <span className="text-[12px] text-light-on-surface-variant">
+                Üst menüde ve profilinizde görünür (otomatik kare kırpılır ve sıkıştırılır).
+              </span>
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <label className="em-btn-primary cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm font-label text-label-sm">
+                  <Camera className="w-4 h-4" />
+                  <span>{avatarDataUrl ? "Fotoğrafı Değiştir" : "Fotoğraf Yükle"}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleAvatarUpload}
+                    className="hidden"
+                  />
+                </label>
+                {avatarDataUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAvatarDataUrl("");
+                      updateProfile({ avatarDataUrl: undefined });
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-light-error text-light-error hover:bg-light-error-container/30 font-label text-label-sm"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Kaldır</span>
+                  </button>
+                )}
+              </div>
+              {photoError && (
+                <span className="text-[11px] text-light-error">{photoError}</span>
+              )}
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="flex flex-col gap-1">
               <span className="font-label text-label-md">Resmî Kurum Adı</span>

@@ -19,7 +19,7 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { BrandLogo } from "@/components/brand/BrandLogo";
+import { AnimatedHeroLogo } from "@/components/brand/AnimatedHeroLogo";
 import { AmbientColorCloud } from "@/components/brand/AmbientColorCloud";
 import { CountryLanguageBar } from "@/components/layout/CountryLanguageBar";
 import { PersistentWorkspaceShell } from "@/components/layout/PersistentSidebars";
@@ -40,7 +40,8 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { locale, profile, notifications, threads } = useErasMoveL();
+  const { locale, profile, authUser, notifications, unreadThreadIds } =
+    useErasMoveL();
   const t = getUiStrings(locale);
 
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -59,8 +60,12 @@ export function AppShell({
     return () => document.removeEventListener("mousedown", handleOutside);
   }, []);
 
-  const unreadNotifs = notifications.filter((n) => !n.read).length;
-  const unreadMessages = threads.reduce((acc, th) => acc + th.unreadCount, 0);
+  const unreadSystemNotifs = notifications.filter(
+    (n) => !n.read && !n.id.startsWith("msg-notif-")
+  ).length;
+  const unreadMessages = unreadThreadIds.length;
+  const unreadNotifs = unreadSystemNotifs + unreadMessages;
+  const avatarSrc = profile.avatarDataUrl || authUser?.photoURL || "";
 
   const initials = profile.coordinatorName
     .split(/\s+/)
@@ -97,56 +102,53 @@ export function AppShell({
     <div className="relative min-h-screen flex flex-col bg-light-surface">
       <AmbientColorCloud intensity="subtle" fixed={true} variant="workspace" />
 
-      {/* Üst Başlık (Header) — Prizmatik şerit + Alt çizgiyle hizalanmış büyük logo */}
-      <header className="sticky top-0 z-40 min-h-14 bg-white/76 backdrop-blur-xl border-b border-light-primary-container/55 shadow-[0_6px_28px_-14px_rgba(112,51,213,0.18)] px-0 pt-0 pb-0">
+      {/* Üst Başlık (Header) — Sol: Kompakt Arama | Orta: Dinamik Logo | Sağ: Araçlar */}
+      <header className="sticky top-0 z-40 bg-white/76 backdrop-blur-xl border-b border-light-primary-container/55 shadow-[0_6px_28px_-14px_rgba(112,51,213,0.18)]">
         <div aria-hidden="true" className="em-prism-bar w-full h-[3px]" />
-        <div className="max-w-[1440px] mx-auto px-gutter-md pt-2 flex flex-wrap items-end lg:items-center justify-between gap-x-gutter-sm gap-y-2">
-          {/* Sol: Mobil Menü + Alt bölüm başlangıç çizgisiyle hizalanmış Resmi Logo */}
-          <div className="flex items-end gap-gutter-xs sm:gap-gutter-md min-w-0">
+        <div className="max-w-[1440px] mx-auto px-gutter-sm sm:px-gutter-md py-1.5 grid grid-cols-[auto_1fr_auto] lg:grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-3">
+          {/* Sol: Mobil Menü + Kompakt Arama Çubuğu (logonun yerine çekilmiş, ~1/3 boyut) */}
+          <div className="flex items-center gap-2 min-w-0 justify-self-start w-full">
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
               aria-expanded={mobileOpen}
               aria-label="Menu"
-              className="lg:hidden mb-2 inline-flex items-center justify-center w-9 h-9 rounded-sm border border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:border-light-primary"
+              className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-sm border border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:border-light-primary shrink-0"
             >
               {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
 
-            <Link
-              href="/studyo"
-              className="block pb-0 -mb-[2px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary rounded-sm"
+            <form
+              onSubmit={handleSearchSubmit}
+              className="hidden lg:flex items-center w-full max-w-[260px]"
             >
-              <BrandLogo size="header" showTagline={true} />
-            </Link>
+              <label htmlFor="workspace-search-input" className="sr-only">
+                {t.searchPlaceholder}
+              </label>
+              <div className="relative flex items-center w-full">
+                <Search
+                  className="w-4 h-4 text-light-on-surface-variant absolute left-3 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  id="workspace-search-input"
+                  type="search"
+                  value={currentSearchValue}
+                  onChange={(e) => handleSearchInput(e.target.value)}
+                  placeholder={t.searchPlaceholder}
+                  className="w-full pl-9 pr-3 py-2 rounded-full border border-light-outline-variant/80 bg-white/85 hover:bg-white focus:bg-white shadow-sm text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 outline-none transition-all duration-state-change"
+                />
+              </div>
+            </form>
           </div>
 
-          {/* Orta: Üst Arama Çubuğu (2x genişlik & yükseklik) */}
-          <form
-            onSubmit={handleSearchSubmit}
-            className="hidden lg:flex items-center justify-center flex-1 max-w-3xl mx-gutter-md pb-2"
-          >
-            <label htmlFor="workspace-search-input" className="sr-only">
-              {t.searchPlaceholder}
-            </label>
-            <div className="relative flex items-center w-full">
-              <Search
-                className="w-5 h-5 text-light-on-surface-variant absolute left-4 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                id="workspace-search-input"
-                type="search"
-                value={currentSearchValue}
-                onChange={(e) => handleSearchInput(e.target.value)}
-                placeholder={t.searchPlaceholder}
-                className="w-full pl-12 pr-4 py-3 rounded-md border border-light-outline-variant/80 bg-white/85 hover:bg-white focus:bg-white shadow-sm text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 outline-none transition-all duration-state-change"
-              />
-            </div>
-          </form>
+          {/* Orta: Dinamik Animasyonlu ErasMoveL Logosu (tam merkezde) */}
+          <div className="justify-self-center flex items-center justify-center">
+            <AnimatedHeroLogo variant="header" />
+          </div>
 
-          {/* Sağ Araçlar: 33 Erasmus+ Ülkesi Alfabetik (Alt Alta) Dil Barı, Bildirimler, Kullanıcı */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 pb-2">
+          {/* Sağ Araçlar: Dil Seçici, Bildirim Rozeti, Kullanıcı */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 justify-self-end">
             <CountryLanguageBar variant="header" />
 
             <Link
@@ -160,7 +162,12 @@ export function AppShell({
             >
               <Bell className="w-[18px] h-[18px]" />
               {unreadNotifs > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-light-secondary ring-2 ring-light-surface-container-lowest" />
+                <span
+                  aria-label={`${unreadNotifs} okunmamış bildirim`}
+                  className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-light-secondary text-white font-mono text-[10px] font-bold flex items-center justify-center ring-2 ring-white tabular-nums"
+                >
+                  {unreadNotifs > 9 ? "9+" : unreadNotifs}
+                </span>
               )}
             </Link>
 
@@ -173,8 +180,17 @@ export function AppShell({
                 aria-haspopup="menu"
                 className="flex items-center gap-2 rounded-sm px-1.5 py-1 hover:bg-light-surface-container transition-colors"
               >
-                <span className="w-8 h-8 rounded-full bg-light-secondary text-light-on-secondary flex items-center justify-center font-label text-label-md shrink-0">
-                  {initials || "EY"}
+                <span className="w-8 h-8 rounded-full overflow-hidden bg-light-secondary text-light-on-secondary flex items-center justify-center font-label text-label-md shrink-0">
+                  {avatarSrc ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={avatarSrc}
+                      alt={profile.coordinatorName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    initials || "EY"
+                  )}
                 </span>
                 <span className="hidden md:flex flex-col text-left leading-tight">
                   <span className="font-label text-label-md text-light-on-surface max-w-[130px] truncate">

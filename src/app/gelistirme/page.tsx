@@ -464,8 +464,8 @@ export default function CoDevelopmentPage() {
           </button>
         </nav>
 
-        {/* Ana Sekme İçerikleri + Sağ Yorum Paneli (kompakt) */}
-        <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-gutter-md items-start min-w-0">
+        {/* Ana Sekme İçerikleri + Alt Yorum Paneli (Tam genişlik, sıkışmasız) */}
+        <div className="flex flex-col gap-gutter-md min-w-0">
           <div className="min-w-0">
             {activeTab === "manual_form" && (
               <ManualFormEditor
@@ -923,8 +923,8 @@ export default function CoDevelopmentPage() {
             )}
           </div>
 
-          {/* SAĞ PANEL: BÖLÜM BAZLI İNCELEME YORUMLARI */}
-          <aside className="bg-light-surface-container-lowest border border-light-primary-container rounded-sm p-gutter-md flex flex-col gap-3">
+          {/* ALT PANEL: BÖLÜM BAZLI İNCELEME YORUMLARI (Tam genişlik) */}
+          <section className="em-glass-panel rounded-md p-gutter-md sm:p-gutter-lg flex flex-col gap-3">
             <div className="flex items-center justify-between pb-2 border-b border-light-outline-variant">
               <span className="font-headline text-title-md text-light-on-surface">
                 {t.reviewCommentsTitle}
@@ -992,7 +992,7 @@ export default function CoDevelopmentPage() {
                 <span>{t.saveCommentBtn}</span>
               </button>
             </form>
-          </aside>
+          </section>
         </div>
       </main>
 

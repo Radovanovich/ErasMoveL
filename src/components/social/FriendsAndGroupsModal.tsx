@@ -38,6 +38,17 @@ export interface GroupTaskEntry {
   completed: boolean;
 }
 
+export interface GroupProjectEntry {
+  id: string;
+  title: string;
+  actionCode: ActionCode;
+  callYear: 2026 | 2027;
+  summary?: string;
+  createdBy: string;
+  createdAt: string;
+  status: "draft" | "review" | "ready";
+}
+
 export interface CustomProjectGroup {
   id: string;
   code: string;
@@ -53,6 +64,7 @@ export interface CustomProjectGroup {
   members?: GroupMemberEntry[];
   blockedMembers?: { id: string; name: string; institution: string }[];
   tasks?: GroupTaskEntry[];
+  projects?: GroupProjectEntry[];
 }
 
 export type SocialModalMode =
@@ -150,8 +162,9 @@ export function FriendsAndGroupsModal({
   onLeaveGroup,
   onCreateGroup,
   onJoinRoomCode,
-  onOpenGroupInEditor,
+  onOpenGroupInEditor: _onOpenGroupInEditor,
 }: FriendsAndGroupsModalProps) {
+  void _onOpenGroupInEditor;
   const [mode, setMode] = useState<SocialModalMode>(initialMode);
   const [searchTerm, setSearchTerm] = useState("");
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
@@ -873,19 +886,19 @@ export function FriendsAndGroupsModal({
                         <span>Üyeler &amp; Erasmus+ Görevleri ({(g.members || []).length})</span>
                       </button>
                       <Link
+                        href={`/gruplar/${encodeURIComponent(g.id)}`}
+                        onClick={onClose}
+                        className="px-2.5 py-1 rounded-sm bg-light-primary text-light-on-primary font-label text-[11px]"
+                      >
+                        Grup Sayfası ({(g.projects || []).length} Proje) →
+                      </Link>
+                      <Link
                         href={`/mesajlar?tab=group&group=${encodeURIComponent(g.id)}`}
                         onClick={onClose}
                         className="px-2.5 py-1 rounded-sm border border-light-secondary text-light-secondary font-label text-[11px]"
                       >
                         Grup Mesajı
                       </Link>
-                      <button
-                        type="button"
-                        onClick={() => onOpenGroupInEditor(g)}
-                        className="px-2.5 py-1 rounded-sm bg-light-primary text-light-on-primary font-label text-[11px]"
-                      >
-                        Düzenle →
-                      </button>
                       <button
                         type="button"
                         onClick={() => onLeaveGroup(g.id)}
