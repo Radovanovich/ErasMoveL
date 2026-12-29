@@ -3,7 +3,7 @@
 import React from "react";
 
 interface BrandLogoProps {
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "header";
   showTagline?: boolean;
   className?: string;
 }
@@ -21,6 +21,8 @@ export function BrandLogo({
   const heightClasses =
     size === "lg"
       ? "h-32 sm:h-40"
+      : size === "header"
+      ? "h-28 sm:h-32"
       : size === "sm"
       ? "h-20 sm:h-24"
       : "h-24 sm:h-28";

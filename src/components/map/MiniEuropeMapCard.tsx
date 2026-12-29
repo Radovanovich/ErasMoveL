@@ -31,7 +31,7 @@ export function MiniEuropeMapCard() {
         </span>
       </div>
 
-      <div className="bg-light-surface-container-lowest border border-light-primary-container rounded-sm p-2 flex flex-col gap-gutter-xs">
+      <div className="em-glass-card border border-light-primary-container/60 rounded-sm p-2 flex flex-col gap-gutter-xs">
         <div className="relative block w-full aspect-[4/3] rounded-sm bg-[#EEF2FB] border border-light-outline-variant overflow-hidden">
           {announcements.length > 0 ? (
             <EuropeVectorMap
@@ -114,7 +114,7 @@ export function MiniEuropeMapCard() {
 
         <Link
           href="/harita"
-          className="w-full inline-flex items-center justify-center gap-1.5 px-gutter-md py-gutter-xs rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-container hover:text-light-on-primary-container font-label text-label-sm transition-colors duration-state-change"
+          className="em-btn-primary w-full inline-flex items-center justify-center gap-1.5 px-gutter-md py-1.5 rounded-sm font-label text-label-sm transition-all duration-state-change"
         >
           <Megaphone className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{t.postAnnouncement}</span>

@@ -163,7 +163,7 @@ export default function WelcomeLoginPage() {
       </div>
 
       {/* 2. Katman: Dinamik Renk Bulutu */}
-      <AmbientColorCloud intensity="rich" fixed={true} />
+      <AmbientColorCloud intensity="rich" fixed={true} variant="login" />
 
       {/* Sağ Üst: 33 Erasmus+ Ülkesi Alfabetik (Alt Alta) Dil Barı */}
       <div className="fixed top-4 right-4 z-30">

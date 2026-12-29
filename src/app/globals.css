@@ -10,7 +10,364 @@
 
   body {
     @apply bg-light-surface text-light-on-surface font-body antialiased selection:bg-light-primary selection:text-light-on-primary;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
+
+  button:not(:disabled) {
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+    transition-duration: 180ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  button:not(:disabled):active {
+    transform: translateY(0.5px) scale(0.992);
+  }
+
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid rgba(112, 51, 213, 0.55);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .em-glass-panel {
+    background: rgba(255, 255, 255, 0.80);
+    backdrop-filter: blur(18px) saturate(1.18);
+    -webkit-backdrop-filter: blur(18px) saturate(1.18);
+    border: 1.5px solid rgba(178, 139, 255, 0.45);
+    box-shadow: 0 20px 44px -18px rgba(49, 44, 61, 0.16), 0 2px 6px rgba(112, 51, 213, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  .em-glass-sidebar {
+    background: rgba(255, 255, 255, 0.56);
+    backdrop-filter: blur(18px) saturate(1.15);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+  }
+
+  .em-prism-bar {
+    background: linear-gradient(90deg, #7033d5 0%, #ec4899 22%, #f97316 42%, #10b981 62%, #06b6d4 80%, #1c4dd7 100%);
+    background-size: 200% 100%;
+    animation: prismFlow 12s linear infinite;
+  }
+
+  .em-glass-card {
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 2px 10px -4px rgba(49, 44, 61, 0.08);
+  }
+
+  .em-btn-primary {
+    background: linear-gradient(135deg, #7033d5 0%, #5b3df0 100%);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 6px 16px -6px rgba(112, 51, 213, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
+  .em-btn-primary:hover {
+    background: linear-gradient(135deg, #6328c6 0%, #4b30de 100%);
+    box-shadow: 0 10px 22px -6px rgba(112, 51, 213, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    transform: translateY(-1px);
+  }
+
+  .em-btn-secondary {
+    background: linear-gradient(135deg, #b40a56 0%, #d11d6d 100%);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 6px 16px -6px rgba(180, 10, 86, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  }
+  .em-btn-secondary:hover {
+    background: linear-gradient(135deg, #9c084a 0%, #bc165f 100%);
+    box-shadow: 0 10px 22px -6px rgba(180, 10, 86, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    transform: translateY(-1px);
+  }
+
+  .em-btn-ai-cta {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(115deg, #6d28d9 0%, #8b2fc9 48%, #1d4ed8 100%);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    box-shadow: 0 14px 30px -10px rgba(109, 40, 217, 0.58), 0 4px 12px -4px rgba(29, 78, 216, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  }
+  .em-btn-ai-cta::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.24) 50%, transparent 70%);
+    transform: translateX(-120%);
+    animation: ctaShimmer 5.5s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .em-btn-ai-cta:hover:not(:disabled) {
+    background: linear-gradient(115deg, #5e20c4 0%, #7a26b5 48%, #1a44bf 100%);
+    box-shadow: 0 18px 36px -10px rgba(109, 40, 217, 0.68), 0 6px 16px -4px rgba(29, 78, 216, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+    transform: translateY(-1.5px);
+  }
+
+  .em-btn-subtle {
+    background: rgba(255, 255, 255, 0.85);
+    color: #312c3d;
+    border: 1px solid rgba(177, 170, 191, 0.72);
+    box-shadow: 0 2px 6px -3px rgba(49, 44, 61, 0.12);
+  }
+  .em-btn-subtle:hover {
+    background: #ffffff;
+    border-color: rgba(112, 51, 213, 0.55);
+    color: #7033d5;
+    box-shadow: 0 6px 14px -6px rgba(112, 51, 213, 0.24);
+    transform: translateY(-1px);
+  }
+}
+
+/* Tepeden dökülen şeffaf boya akışı animasyonları */
+@keyframes paintPourDriftA {
+  0%,
+  100% {
+    transform: translate3d(0px, -6px, 0) scaleY(1) scaleX(1);
+  }
+  50% {
+    transform: translate3d(18px, 12px, 0) scaleY(1.06) scaleX(1.02);
+  }
+}
+
+@keyframes paintPourDriftB {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0) scaleY(1) scaleX(1);
+  }
+  50% {
+    transform: translate3d(-20px, 16px, 0) scaleY(1.08) scaleX(1.03);
+  }
+}
+
+/* Prizmatik üst çizgi akışı & AI CTA ışık yansıması */
+@keyframes prismFlow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+@keyframes ctaShimmer {
+  0%, 60% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
+
+/* Kartografik pusula gülü yavaş dönüşü */
+@keyframes compassSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.animate-compass-slow {
+  animation: compassSpinSlow 140s linear infinite;
+  will-change: transform;
+}
+
+.animate-compass-slow-reverse {
+  animation: compassSpinSlow 170s linear infinite reverse;
+  will-change: transform;
+}
+
+/* 8 Gerçekçi Çok Yönlü Uçuş Yörüngesi (her yöne + her renkten iz) */
+@keyframes flyDir1 {
+  0% { transform: translate3d(-32vw, 14vh, 0); opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translate3d(122vw, -12vh, 0); opacity: 0; }
+}
+@keyframes flyDir2 {
+  0% { transform: translate3d(122vw, -8vh, 0); opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translate3d(-32vw, 18vh, 0); opacity: 0; }
+}
+@keyframes flyDir3 {
+  0% { transform: translate3d(-26vw, 22vh, 0); opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translate3d(118vw, -58vh, 0); opacity: 0; }
+}
+@keyframes flyDir4 {
+  0% { transform: translate3d(-22vw, -18vh, 0); opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translate3d(116vw, 56vh, 0); opacity: 0; }
+}
+@keyframes flyDir5 {
+  0% { transform: translate3d(118vw, 22vh, 0); opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translate3d(-28vw, -56vh, 0); opacity: 0; }
+}
+@keyframes flyDir6 {
+  0% { transform: translate3d(116vw, -16vh, 0); opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translate3d(-26vw, 58vh, 0); opacity: 0; }
+}
+@keyframes flyDir7 {
+  0% { transform: translate3d(-34vw, 6vh, 0); opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translate3d(124vw, -6vh, 0); opacity: 0; }
+}
+@keyframes flyDir8 {
+  0% { transform: translate3d(124vw, -10vh, 0); opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translate3d(-34vw, 10vh, 0); opacity: 0; }
+}
+
+.animate-jet-dir-1 { animation: flyDir1 30s linear -5s infinite; will-change: transform, opacity; }
+.animate-jet-dir-2 { animation: flyDir2 34s linear -14s infinite; will-change: transform, opacity; }
+.animate-jet-dir-3 { animation: flyDir3 38s linear -22s infinite; will-change: transform, opacity; }
+.animate-jet-dir-4 { animation: flyDir4 36s linear -8s infinite; will-change: transform, opacity; }
+.animate-jet-dir-5 { animation: flyDir5 40s linear -26s infinite; will-change: transform, opacity; }
+.animate-jet-dir-6 { animation: flyDir6 42s linear -18s infinite; will-change: transform, opacity; }
+.animate-jet-dir-7 { animation: flyDir7 32s linear -12s infinite; will-change: transform, opacity; }
+.animate-jet-dir-8 { animation: flyDir8 44s linear -30s infinite; will-change: transform, opacity; }
+
+/* Merkezî Animasyonlu Hero Logo (Kemerler, Şehir Dalgaları, Yıldız, Ufuk Çizgisi) */
+@keyframes heroArchDraw {
+  from { stroke-dashoffset: 100; opacity: 0.25; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes heroDotPop {
+  0% { transform: scale(0); opacity: 0; }
+  70% { transform: scale(1.25); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes heroRipple {
+  0% { r: 8; opacity: 0.85; stroke-width: 2.5; }
+  100% { r: 30; opacity: 0; stroke-width: 0.4; }
+}
+@keyframes heroStarSparkle {
+  0% { transform: translate(230px, 26px) scale(0) rotate(-35deg); opacity: 0; }
+  65% { transform: translate(230px, 26px) scale(1.18) rotate(8deg); opacity: 1; }
+  100% { transform: translate(230px, 26px) scale(1) rotate(0deg); opacity: 1; }
+}
+
+.em-hero-arch {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: heroArchDraw 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.em-hero-arch-1 { animation-delay: 0.25s; }
+.em-hero-arch-2 { animation-delay: 1.05s; }
+.em-hero-arch-3 { animation-delay: 1.85s; }
+
+.em-hero-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: heroDotPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+.em-hero-ripple {
+  opacity: 0;
+  animation: heroRipple 1.15s ease-out forwards;
+}
+.em-hero-star {
+  transform-origin: 0px 0px;
+  opacity: 0;
+  animation: heroStarSparkle 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 1.6s forwards;
+}
+.em-hero-bar-hidden {
+  transform-box: fill-box;
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  transition: transform 0.6s ease, opacity 0.4s ease;
+}
+.em-hero-bar-visible {
+  transform-box: fill-box;
+  transform-origin: left center;
+  transform: scaleX(1);
+  opacity: 1;
+  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+}
+
+/* Soldan sağa ve sağdan sola renkli iz bırakan uçak animasyonları (eski uyumluluk) */
+@keyframes planeFlyLtr {
+  0% {
+    transform: translate3d(-26vw, 0px, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  35% {
+    transform: translate3d(26vw, -10px, 0);
+  }
+  65% {
+    transform: translate3d(74vw, 6px, 0);
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(126vw, -14px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes planeFlyRtl {
+  0% {
+    transform: translate3d(126vw, 0px, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  35% {
+    transform: translate3d(74vw, 10px, 0);
+  }
+  65% {
+    transform: translate3d(26vw, -8px, 0);
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-26vw, 12px, 0);
+    opacity: 0;
+  }
+}
+
+.animate-paint-a {
+  animation: paintPourDriftA 28s ease-in-out infinite;
+  transform-origin: top center;
+  will-change: transform;
+}
+
+.animate-paint-b {
+  animation: paintPourDriftB 36s ease-in-out infinite;
+  transform-origin: top center;
+  will-change: transform;
+}
+
+.animate-plane-ltr-1 {
+  animation: planeFlyLtr 32s linear -6s infinite;
+  will-change: transform, opacity;
+}
+
+.animate-plane-ltr-2 {
+  animation: planeFlyLtr 40s linear -21s infinite;
+  will-change: transform, opacity;
+}
+
+.animate-plane-ltr-3 {
+  animation: planeFlyLtr 46s linear -12s infinite;
+  will-change: transform, opacity;
+}
+
+.animate-plane-rtl-1 {
+  animation: planeFlyRtl 36s linear -10s infinite;
+  will-change: transform, opacity;
+}
+
+.animate-plane-rtl-2 {
+  animation: planeFlyRtl 44s linear -28s infinite;
+  will-change: transform, opacity;
 }
 
 /* Yavaş akan dinamik renk bulutu / şelale arka planı (ZIP referansına sadık) */
@@ -134,6 +491,25 @@
   }
   .animate-riot-a,
   .animate-riot-b,
+  .animate-paint-a,
+  .animate-paint-b,
+  .animate-compass-slow,
+  .animate-compass-slow-reverse,
+  .animate-jet-dir-1,
+  .animate-jet-dir-2,
+  .animate-jet-dir-3,
+  .animate-jet-dir-4,
+  .animate-jet-dir-5,
+  .animate-jet-dir-6,
+  .animate-jet-dir-7,
+  .animate-jet-dir-8,
+  .animate-plane-ltr-1,
+  .animate-plane-ltr-2,
+  .animate-plane-ltr-3,
+  .animate-plane-rtl-1,
+  .animate-plane-rtl-2,
+  .em-prism-bar,
+  .em-btn-ai-cta::after,
   .animate-cascade-1,
   .animate-cascade-2,
   .animate-cascade-3,
@@ -144,5 +520,8 @@
   .broadcast-alarm-beacon {
     animation: none !important;
     transform: none !important;
+  }
+  .em-flight-lane {
+    display: none !important;
   }
 }

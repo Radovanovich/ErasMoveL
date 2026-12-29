@@ -83,10 +83,10 @@ const config: Config = {
         "dark-inverse-primary": "#7337D9",
       },
       borderRadius: {
-        sm: "4px",
-        DEFAULT: "6px",
-        md: "8px",
-        lg: "10px",
+        sm: "8px",
+        DEFAULT: "10px",
+        md: "12px",
+        lg: "16px",
         full: "9999px",
       },
       spacing: {

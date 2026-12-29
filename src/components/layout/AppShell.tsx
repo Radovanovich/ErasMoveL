@@ -95,42 +95,43 @@ export function AppShell({
 
   return (
     <div className="relative min-h-screen flex flex-col bg-light-surface">
-      <AmbientColorCloud intensity="subtle" />
+      <AmbientColorCloud intensity="subtle" fixed={true} variant="workspace" />
 
-      {/* Üst Başlık (Header) — Stitch HTML ile uyumlu: Geri Dön, Logo, Orta Arama Çubuğu, 29 Dil Seçici, Bildirimler, Kullanıcı */}
-      <header className="sticky top-0 z-40 min-h-14 bg-light-surface-container-lowest/95 backdrop-blur-sm border-b-2 border-light-primary-container px-gutter-sm sm:px-gutter-md lg:px-gutter-lg py-2">
-        <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-x-gutter-sm gap-y-2">
-          {/* Sol: Mobil Menü + Geri Dön + Resmi Logo */}
-          <div className="flex items-center gap-gutter-xs sm:gap-gutter-md min-w-0">
+      {/* Üst Başlık (Header) — Prizmatik şerit + Alt çizgiyle hizalanmış büyük logo */}
+      <header className="sticky top-0 z-40 min-h-14 bg-white/76 backdrop-blur-xl border-b border-light-primary-container/55 shadow-[0_6px_28px_-14px_rgba(112,51,213,0.18)] px-0 pt-0 pb-0">
+        <div aria-hidden="true" className="em-prism-bar w-full h-[3px]" />
+        <div className="max-w-[1440px] mx-auto px-gutter-md pt-2 flex flex-wrap items-end lg:items-center justify-between gap-x-gutter-sm gap-y-2">
+          {/* Sol: Mobil Menü + Alt bölüm başlangıç çizgisiyle hizalanmış Resmi Logo */}
+          <div className="flex items-end gap-gutter-xs sm:gap-gutter-md min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
               aria-expanded={mobileOpen}
               aria-label="Menu"
-              className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-sm border border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:border-light-primary"
+              className="lg:hidden mb-2 inline-flex items-center justify-center w-9 h-9 rounded-sm border border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:border-light-primary"
             >
               {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
 
             <Link
               href="/studyo"
-              className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary rounded-sm"
+              className="block pb-0 -mb-[2px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary rounded-sm"
             >
-              <BrandLogo size="md" showTagline={true} />
+              <BrandLogo size="header" showTagline={true} />
             </Link>
           </div>
 
-          {/* Orta: Üst Arama Çubuğu */}
+          {/* Orta: Üst Arama Çubuğu (2x genişlik & yükseklik) */}
           <form
             onSubmit={handleSearchSubmit}
-            className="hidden lg:flex items-center justify-center flex-1 max-w-md mx-gutter-md"
+            className="hidden lg:flex items-center justify-center flex-1 max-w-3xl mx-gutter-md pb-2"
           >
             <label htmlFor="workspace-search-input" className="sr-only">
               {t.searchPlaceholder}
             </label>
             <div className="relative flex items-center w-full">
               <Search
-                className="w-4 h-4 text-light-on-surface-variant absolute left-3 pointer-events-none"
+                className="w-5 h-5 text-light-on-surface-variant absolute left-4 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -139,13 +140,13 @@ export function AppShell({
                 value={currentSearchValue}
                 onChange={(e) => handleSearchInput(e.target.value)}
                 placeholder={t.searchPlaceholder}
-                className="w-full pl-9 pr-3 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:bg-light-surface-container-lowest focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none transition-colors duration-state-change"
+                className="w-full pl-12 pr-4 py-3 rounded-md border border-light-outline-variant/80 bg-white/85 hover:bg-white focus:bg-white shadow-sm text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 outline-none transition-all duration-state-change"
               />
             </div>
           </form>
 
           {/* Sağ Araçlar: 33 Erasmus+ Ülkesi Alfabetik (Alt Alta) Dil Barı, Bildirimler, Kullanıcı */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 pb-2">
             <CountryLanguageBar variant="header" />
 
             <Link
@@ -287,7 +288,7 @@ export function AppShell({
           >
             <form onSubmit={handleSearchSubmit} className="relative flex items-center w-full">
               <Search
-                className="w-4 h-4 text-light-on-surface-variant absolute left-3 pointer-events-none"
+                className="w-5 h-5 text-light-on-surface-variant absolute left-3.5 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -295,7 +296,7 @@ export function AppShell({
                 value={currentSearchValue}
                 onChange={(e) => handleSearchInput(e.target.value)}
                 placeholder={t.searchPlaceholder}
-                className="w-full pl-9 pr-3 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface outline-none"
+                className="w-full pl-11 pr-4 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-body-md text-light-on-surface outline-none"
               />
             </form>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
@@ -329,7 +330,7 @@ export function AppShell({
           <div className="w-full max-w-[1440px] mx-auto px-gutter-sm sm:px-gutter-md lg:px-gutter-lg pt-3">
             <Link
               href="/studyo"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest hover:bg-light-surface-container text-light-on-surface font-label text-label-sm whitespace-nowrap transition-colors duration-state-change"
+              className="em-glass-card inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-outline-variant/80 hover:border-light-primary hover:text-light-primary hover:-translate-y-[1px] text-light-on-surface font-label text-label-sm whitespace-nowrap transition-all duration-state-change"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t.back}</span>
@@ -340,7 +341,7 @@ export function AppShell({
       </div>
 
       {/* Alt Bilgi Barı (Footer) */}
-      <footer className="relative z-10 bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-md lg:px-gutter-lg py-3">
+      <footer className="relative z-10 bg-white/74 backdrop-blur-md border-t border-light-primary-container/45 px-gutter-md lg:px-gutter-lg py-3">
         <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-body-sm text-light-on-surface-variant">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-headline font-bold text-light-on-surface" translate="no">

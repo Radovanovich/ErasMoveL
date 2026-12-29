@@ -21,6 +21,11 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { EuropeVectorMap } from "@/components/map/EuropeVectorMap";
+import { ActionPinIcon } from "@/components/map/ActionPinIcon";
+import {
+  ACTION_CODE_COLOR_LIST,
+  getActionCodeColor,
+} from "@/lib/erasmus/action-colors";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
 import {
   ActionCode,
@@ -1085,6 +1090,66 @@ function FullMapPageContent() {
             </button>
           </div>
 
+          {/* Proje Kategorisi Renk Filtreleri (Harita ile Eşleşen Renkler) */}
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <span className="text-[11px] font-label font-semibold text-light-on-surface-variant mr-1">
+              Proje Kategorisi Renkleri:
+            </span>
+            <button
+              type="button"
+              aria-pressed={actionFilter === "all"}
+              onClick={() => setActionFilter("all")}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-label text-[11px] transition-all ${
+                actionFilter === "all"
+                  ? "bg-light-on-surface text-white border-light-on-surface font-bold shadow-sm"
+                  : "bg-white/85 text-light-on-surface border-light-outline-variant hover:border-light-primary"
+              }`}
+            >
+              <span>Tümü</span>
+              <span className="font-mono text-[10px] opacity-80 tabular-nums">
+                {healedAnnouncements.length}
+              </span>
+            </button>
+            {ACTION_CODE_COLOR_LIST.map((cat) => {
+              const count = healedAnnouncements.filter(
+                (a) => a.actionCode === cat.code
+              ).length;
+              const active = actionFilter === cat.code;
+              return (
+                <button
+                  key={cat.code}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() =>
+                    setActionFilter((prev) =>
+                      prev === cat.code ? "all" : cat.code
+                    )
+                  }
+                  style={{
+                    backgroundColor: active ? cat.color : cat.softBg,
+                    borderColor: active ? cat.color : cat.border,
+                    color: active ? "#FFFFFF" : cat.text,
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-label text-[11px] transition-all ${
+                    active ? "shadow-sm font-bold" : "hover:brightness-95"
+                  }`}
+                >
+                  <ActionPinIcon
+                    color={active ? "#FFFFFF" : cat.color}
+                    size={12}
+                  />
+                  <span className="font-mono font-bold">{cat.code}</span>
+                  <span className="hidden xl:inline text-[10.5px] opacity-90">
+                    {cat.shortLabelTr}
+                  </span>
+                  <span className="font-mono text-[10px] opacity-85 tabular-nums">
+                    ({count})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
             <select
               aria-label="Bölge filtresi"
@@ -1203,6 +1268,11 @@ function FullMapPageContent() {
                     onPickCoordinates={(coords) => {
                       void handleMapPickCoordinates(coords);
                     }}
+                    activeActionFilter={actionFilter}
+                    onToggleActionFilter={(code) =>
+                      setActionFilter((prev) => (prev === code ? "all" : code))
+                    }
+                    legendAnnouncements={healedAnnouncements}
                   />
                 </div>
 
@@ -1297,12 +1367,36 @@ function FullMapPageContent() {
 
             {/* Sağ: Seçili Pin Özeti + Eş Zamanlı İlan Listesi */}
             <div className="flex flex-col gap-gutter-md">
-              {activeAnnouncement ? (
-                <article className="bg-light-surface-container-lowest border-2 border-light-primary rounded-sm p-gutter-md flex flex-col gap-3">
+              {activeAnnouncement ? (() => {
+                const activeCat = getActionCodeColor(
+                  activeAnnouncement.actionCode
+                );
+                return (
+                <article
+                  style={{ borderLeftWidth: 4, borderLeftColor: activeCat.color }}
+                  className="bg-light-surface-container-lowest border-2 border-light-primary/40 rounded-sm p-gutter-md flex flex-col gap-3"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-mono-sm px-2 py-0.5 rounded-sm bg-light-primary text-light-on-primary font-bold">
-                        {activeAnnouncement.actionCode}
+                      <span
+                        style={{
+                          backgroundColor: activeCat.color,
+                          color: "#FFFFFF",
+                        }}
+                        className="inline-flex items-center gap-1 font-mono text-mono-sm px-2 py-0.5 rounded-sm font-bold"
+                      >
+                        <ActionPinIcon color="#FFFFFF" size={11} />
+                        <span>{activeAnnouncement.actionCode}</span>
+                      </span>
+                      <span
+                        style={{
+                          backgroundColor: activeCat.softBg,
+                          borderColor: activeCat.border,
+                          color: activeCat.text,
+                        }}
+                        className="font-label text-[11px] font-semibold px-2 py-0.5 rounded-sm border"
+                      >
+                        {activeCat.shortLabelTr}
                       </span>
                       <span className="font-mono text-mono-sm px-2 py-0.5 rounded-sm bg-light-surface-container text-light-on-surface">
                         {activeAnnouncement.oid}
@@ -1398,7 +1492,8 @@ function FullMapPageContent() {
                     )}
                   </div>
                 </article>
-              ) : (
+                );
+              })() : (
                 <article className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-gutter-lg text-center flex flex-col gap-2">
                   <span className="font-title text-title-md text-light-on-surface">
                     Seçili filtrelerle eşleşen ilan bulunamadı
@@ -1430,32 +1525,51 @@ function FullMapPageContent() {
                 <div className="flex flex-col gap-1.5 max-h-[360px] overflow-y-auto pr-1">
                   {filteredAnnouncements.map((item) => {
                     const selected = activeAnnouncement?.id === item.id;
+                    const cat = getActionCodeColor(item.actionCode);
                     return (
                       <button
                         key={item.id}
                         type="button"
                         onClick={() => handleSelectFromList(item)}
                         aria-pressed={selected}
-                        className={`text-left p-2.5 rounded-sm border transition-colors flex flex-col gap-1 ${
+                        style={{
+                          borderLeftWidth: 3.5,
+                          borderLeftColor: cat.color,
+                        }}
+                        className={`text-left p-2.5 rounded-sm border transition-colors flex items-start gap-2 ${
                           selected
-                            ? "bg-light-surface-container border-2 border-light-primary"
+                            ? "bg-light-surface-container border-light-primary shadow-sm"
                             : "bg-light-surface-container-low/70 border-light-outline-variant hover:bg-light-surface-container"
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-label text-label-md text-light-on-surface truncate">
-                            {item.institutionName} ({item.countryIso2})
-                          </span>
-                          <span className="font-mono text-[11px] px-1.5 py-0.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant shrink-0">
-                            {item.actionCode}
+                        <ActionPinIcon
+                          color={cat.color}
+                          size={15}
+                          className="mt-0.5"
+                        />
+                        <div className="flex flex-col gap-1 min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-label text-label-md text-light-on-surface truncate">
+                              {item.institutionName} ({item.countryIso2})
+                            </span>
+                            <span
+                              style={{
+                                backgroundColor: cat.softBg,
+                                borderColor: cat.border,
+                                color: cat.text,
+                              }}
+                              className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded-sm border shrink-0"
+                            >
+                              {item.actionCode}
+                            </span>
+                          </div>
+                          <span className="text-body-sm text-light-on-surface-variant line-clamp-1">
+                            {item.district
+                              ? `${item.district} / ${item.city}`
+                              : item.city}{" "}
+                            · {item.title}
                           </span>
                         </div>
-                        <span className="text-body-sm text-light-on-surface-variant line-clamp-1">
-                          {item.district
-                            ? `${item.district} / ${item.city}`
-                            : item.city}{" "}
-                          · {item.title}
-                        </span>
                       </button>
                     );
                   })}
@@ -1520,10 +1634,23 @@ function FullMapPageContent() {
                         </div>
                       </td>
                       <td className="py-3 px-3">
-                        <span className="font-mono text-mono-sm text-light-primary font-bold">
-                          {item.actionCode}
-                        </span>
-                        <div className="text-[11px] text-light-on-surface-variant">
+                        {(() => {
+                          const cat = getActionCodeColor(item.actionCode);
+                          return (
+                            <span
+                              style={{
+                                backgroundColor: cat.softBg,
+                                borderColor: cat.border,
+                                color: cat.text,
+                              }}
+                              className="inline-flex items-center gap-1 font-mono text-mono-sm font-bold px-2 py-0.5 rounded-sm border"
+                            >
+                              <ActionPinIcon color={cat.color} size={12} />
+                              <span>{item.actionCode}</span>
+                            </span>
+                          );
+                        })()}
+                        <div className="text-[11px] text-light-on-surface-variant mt-1">
                           {item.topicTag}
                         </div>
                       </td>

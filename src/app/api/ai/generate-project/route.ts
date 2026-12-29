@@ -4,6 +4,7 @@ import { generateContentWithFallback } from "@/lib/ai/gemini-model";
 import {
   ExpertPanelReport,
   TEN_EXPERT_COUNCIL,
+  computeCharUtilizationPct,
   runTenExpertSequentialPipeline,
 } from "@/lib/ai/expert-panel-engine";
 import { LOCALE_BCP47, UiLocale } from "@/lib/i18n/translations";
@@ -97,6 +98,7 @@ interface LegacyGenerateBody {
   applicationLanguage?: string;
   participants?: StudioParticipantInput[];
   requireClarification?: boolean;
+  previousScore?: number;
 }
 
 interface ProposalWorkflowBody {
@@ -1180,6 +1182,7 @@ Lütfen JSON formatında, mevcut bölümün alan adlarını koruyarak ve şu can
         }),
         averageScoreBefore: Math.max(40, snapshotScore - 1),
         finalScore: snapshotScore,
+        charUtilizationPct: computeCharUtilizationPct(updatedDraft),
         passThreshold: 60,
         approved: errCount === 0 && snapshotScore >= 60,
         finalApprovalNoteTr:
@@ -2207,7 +2210,8 @@ PROJE PARAMETRELERİ:
 1. Yarım bırakılmış taslak veya boş şablon ÜRETME; projenin başlığından ihtiyaç analizine, nicel başlangıç/hedef göstergelerinden (SMART KPI) ortak görev dağılımına, iş paketlerinden bütçe gerekçesine, risk/güvenlikten yaygınlaştırma ve sürdürülebilirliğe kadar TÜM alanları tam ve somut detaylarla doldur.
 2. Ana metin alanlarını "${targetBcp47}" (${requestedLang}) dilinde akıcı ve profesyonel biçimde yaz; "titleEn" ve "summaryEn" alanlarını ise her zaman AB Erasmus+ Project Results Platform standardında profesyonel İngilizce yaz.
 3. "partners" dizisinde yukarıdaki ${partners.length} ülkenin tamamını (${[countryIso2, ...selectedForeign].join(", ")}) sırasıyla koru ve her ortağın bu projedeki somut görevini ve uzmanlık katkısını detaylı yaz.
-4. İçeriği ${ideaText ? "kullanıcının verdiği ana fikir" : "yapay zekânın ortaya attığı özgün fikir"} ekseninde 10 uzmanlı sıralı değerlendirme konseyinden (Context → Kurumsal Kapasite → İhtiyaç Analizi → Öncelik/SMART Hedefler → Hareketlilik/İş Paketleri → Bütçe → Kalite Standartları → Etki/Yaygınlaştırma → 3×2 Özet → Nihai Komisyon Onayı) geçecek tutarlılıkta ve derinlikte kurgula.`,
+4. İçeriği ${ideaText ? "kullanıcının verdiği ana fikir" : "yapay zekânın ortaya attığı özgün fikir"} ekseninde 10 uzmanlı sıralı değerlendirme konseyinden (Context → Kurumsal Kapasite → İhtiyaç Analizi → Öncelik/SMART Hedefler → Hareketlilik/İş Paketleri → Bütçe → Kalite Standartları → Etki/Yaygınlaştırma → 3×2 Özet → Nihai Komisyon Onayı) geçecek tutarlılıkta ve derinlikte kurgula.
+5. DERİN ARAŞTIRMA & KARAKTER BÜTÇESİ (%92–95 HEDEFİ): Hiçbir uzun metin alanını kısa/yüzeysel bırakma. AB Webform resmi karakter sınırlarını AŞMADAN her alanı %92–95 oranında dolduracak derinlikte, akademik/resmi Erasmus+ değerlendirme standartlarına uygun, ölçülebilir göstergeler (KPI), zaman çizelgesi, risk-önlem ve kanıta dayalı ifadelerle yaz (ör. needsAnalysis ~3600–3900 kr, activitiesAndMethodology ~2700–2950 kr, disseminationPlan ~1800–1950 kr, sustainabilityPlan ~1800–1950 kr, budgetJustification ~1350–1450 kr, riskMitigation ~1350–1450 kr, summary ~450–490 kr).`,
             config: {
               responseMimeType: "application/json",
               responseSchema: fullSchema,
@@ -2475,16 +2479,26 @@ PROJE PARAMETRELERİ:
       }
     }
 
+    const prevScore =
+      typeof legacy.previousScore === "number" && Number.isFinite(legacy.previousScore)
+        ? legacy.previousScore
+        : undefined;
+
     const { refinedDraft, report }: {
       refinedDraft: ProjectPreparationDraft;
       report: ExpertPanelReport;
     } = runTenExpertSequentialPipeline(finalDraft, {
       ideaPrompt: ideaText,
+      previousScore: prevScore,
+      deepResearch: true,
     });
 
     for (const [k, v] of Object.entries(geminiNarrativeOverrides)) {
       if (v) {
-        (refinedDraft as unknown as Record<string, unknown>)[k] = v;
+        const currentVal = (refinedDraft as unknown as Record<string, unknown>)[k];
+        if (typeof currentVal !== "string" || v.length >= currentVal.length) {
+          (refinedDraft as unknown as Record<string, unknown>)[k] = v;
+        }
       }
     }
 

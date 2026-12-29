@@ -13,6 +13,11 @@ import {
   evaluateCountryEligibility,
 } from "@/lib/erasmus/rules";
 import { PartnerAnnouncement } from "@/lib/erasmus/demo-data";
+import {
+  ACTION_CODE_COLOR_LIST,
+  getActionCodeColor,
+} from "@/lib/erasmus/action-colors";
+import { ActionPinIcon } from "@/components/map/ActionPinIcon";
 import { healLocationCoordinates } from "@/lib/geo/locations";
 
 interface GeoFeature {
@@ -40,6 +45,9 @@ interface EuropeVectorMapProps {
   pickedCoordinates?: [number, number] | null;
   pickedLocationLabel?: string;
   onPickCoordinates?: (coordinates: [number, number]) => void;
+  activeActionFilter?: string;
+  onToggleActionFilter?: (actionCode: string) => void;
+  legendAnnouncements?: PartnerAnnouncement[];
 }
 
 const VIEW_W = 820;
@@ -114,6 +122,9 @@ export function EuropeVectorMap({
   pickedCoordinates = null,
   pickedLocationLabel,
   onPickCoordinates,
+  activeActionFilter = "all",
+  onToggleActionFilter,
+  legendAnnouncements,
 }: EuropeVectorMapProps) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -340,6 +351,15 @@ export function EuropeVectorMap({
 
   const isMini = mode === "mini";
 
+  const actionCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    const source = legendAnnouncements ?? announcements;
+    for (const ann of source) {
+      counts[ann.actionCode] = (counts[ann.actionCode] || 0) + 1;
+    }
+    return counts;
+  }, [legendAnnouncements, announcements]);
+
   const userBadgeText = `${
     effectiveUserLocation.resolvedDistrict
       ? `${effectiveUserLocation.resolvedDistrict}/`
@@ -486,26 +506,23 @@ export function EuropeVectorMap({
             })}
           </g>
 
-          {/* Bağlantı Yayları (Kullanıcı kurumundan ilan noktalarına) */}
+          {/* Bağlantı Yayları (Kullanıcı kurumundan ilan noktalarına, eylem kodu renginde) */}
           {showConnectionArcs && projectedPins.length > 0 && (
-            <g
-              fill="none"
-              stroke="#7033D5"
-              strokeWidth={1.2 / Math.sqrt(zoom)}
-              strokeDasharray="4 4"
-              opacity="0.38"
-            >
+            <g fill="none" strokeDasharray="4 4" opacity="0.35">
               {projectedPins.map(({ ann, x, y }) => {
                 if (
                   Math.hypot(projectedUser.x - x, projectedUser.y - y) < 2
                 ) {
                   return null;
                 }
+                const arcColor = getActionCodeColor(ann.actionCode).color;
                 const midX = (projectedUser.x + x) / 2;
                 const midY = Math.min(projectedUser.y, y) - 28;
                 return (
                   <path
                     key={`arc-${ann.id}`}
+                    stroke={arcColor}
+                    strokeWidth={1.25 / Math.sqrt(zoom)}
                     d={`M ${projectedUser.x} ${projectedUser.y} Q ${midX} ${midY} ${x} ${y}`}
                   />
                 );
@@ -565,15 +582,14 @@ export function EuropeVectorMap({
             )}
           </g>
 
-          {/* Ortak Kurum ve Etkin Duyuru Pinleri */}
+          {/* Ortak Kurum ve Etkin Duyuru Pinleri (Eylem Koduna Göre Renkli Damla Pin) */}
           {projectedPins.map(({ ann, x, y }) => {
             const isSelected = selectedPinId === ann.id;
             const isOpenBroadcast = ann.partnerSearchStatus === "open";
-            const pinColor = isSelected
-              ? "#7033D5"
-              : isOpenBroadcast
-              ? "#15803D"
-              : "#1C4DD7";
+            const catStyle = getActionCodeColor(ann.actionCode);
+            const pinColor = catStyle.color;
+            const pinScale =
+              (isMini ? 0.72 : isSelected ? 1.18 : 0.96) / Math.sqrt(zoom);
 
             const locPart = ann.district
               ? `${ann.district}/${ann.city}`
@@ -582,8 +598,8 @@ export function EuropeVectorMap({
               locPart.length > 20 ? `${locPart.slice(0, 19)}…` : locPart;
             const fullLabel = `${trimmedLoc} · ${ann.countryIso2}`;
             const labelBoxWidth = Math.max(
-              86,
-              Math.min(182, fullLabel.length * 5.3 + 14)
+              88,
+              Math.min(184, fullLabel.length * 5.3 + 16)
             );
 
             return (
@@ -594,7 +610,7 @@ export function EuropeVectorMap({
                 tabIndex={!pickLocationMode && onSelectPin ? 0 : undefined}
                 aria-label={`${ann.institutionName} (${
                   ann.district ? `${ann.district}, ` : ""
-                }${ann.city}, ${ann.countryIso2}) - ${ann.actionCode}`}
+                }${ann.city}, ${ann.countryIso2}) - ${ann.actionCode} (${catStyle.shortLabelTr})`}
                 onClick={
                   !pickLocationMode && onSelectPin
                     ? (e) => {
@@ -621,49 +637,46 @@ export function EuropeVectorMap({
                 }
               >
                 {isOpenBroadcast && (
-                  <>
-                    <circle
-                      r={(isMini ? 11 : 15) / Math.sqrt(zoom)}
-                      fill="#22C55E"
-                      opacity="0.28"
-                      className="broadcast-ring"
-                    />
-                    <g
-                      className="broadcast-alarm-beacon"
-                      transform={`translate(0, ${
-                        (isMini ? -9 : -12) / Math.sqrt(zoom)
-                      }) scale(${(isMini ? 0.65 : 0.85) / Math.sqrt(zoom)})`}
-                    >
-                      <path
-                        d="M 0 0 L -8 -13 L -3 -13 L -3 -24 L 3 -24 L 3 -13 L 8 -13 Z"
-                        fill="#22C55E"
-                        stroke="#FFFFFF"
-                        strokeWidth="1.8"
-                        strokeLinejoin="round"
-                      />
-                      <circle cx="0" cy="-19" r="2.2" fill="#FFFFFF" />
-                    </g>
-                  </>
-                )}
-                {isSelected && (
                   <circle
-                    r={14 / Math.sqrt(zoom)}
-                    fill="none"
-                    stroke="#7033D5"
-                    strokeWidth={2.2 / Math.sqrt(zoom)}
+                    cy={-14 * pinScale}
+                    r={(isMini ? 11 : 14) / Math.sqrt(zoom)}
+                    fill={pinColor}
+                    opacity="0.26"
+                    className="broadcast-ring"
                   />
                 )}
-                <circle
-                  r={(isMini ? 5.5 : isSelected ? 7.5 : 6.2) / Math.sqrt(zoom)}
-                  fill={pinColor}
-                  stroke="#FFFFFF"
-                  strokeWidth={2 / Math.sqrt(zoom)}
-                />
+                <g transform={`scale(${pinScale})`}>
+                  {isSelected && (
+                    <circle
+                      cx="0"
+                      cy="-16"
+                      r="13.5"
+                      fill="none"
+                      stroke={pinColor}
+                      strokeWidth="2.6"
+                      opacity="0.92"
+                    />
+                  )}
+                  <path
+                    d="M 0 0 C -4 -5.5 -9.5 -10.5 -9.5 -16 A 9.5 9.5 0 1 1 9.5 -16 C 9.5 -10.5 4 -5.5 0 0 Z"
+                    fill={pinColor}
+                    stroke="#FFFFFF"
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                  />
+                  <circle
+                    cx="0"
+                    cy="-16"
+                    r="3"
+                    fill="#FFFFFF"
+                    fillOpacity="0.92"
+                  />
+                </g>
 
                 {isMini ? (
                   <text
                     x="0"
-                    y="15"
+                    y="12"
                     textAnchor="middle"
                     fontSize="11"
                     fontFamily="var(--font-space-mono), monospace"
@@ -677,7 +690,7 @@ export function EuropeVectorMap({
                   </text>
                 ) : (
                   <g
-                    transform={`translate(0, ${20 / Math.sqrt(zoom)}) scale(${
+                    transform={`translate(0, ${17 / Math.sqrt(zoom)}) scale(${
                       1 / Math.sqrt(zoom)
                     })`}
                   >
@@ -686,11 +699,11 @@ export function EuropeVectorMap({
                       y="-11"
                       width={labelBoxWidth}
                       height="15"
-                      rx="2"
-                      fill={isSelected ? "#7033D5" : "#FFFFFF"}
-                      fillOpacity="0.95"
+                      rx="3"
+                      fill={isSelected ? pinColor : "#FFFFFF"}
+                      fillOpacity="0.96"
                       stroke={pinColor}
-                      strokeWidth="1"
+                      strokeWidth={isSelected ? "1.6" : "1"}
                     />
                     <text
                       x="0"
@@ -771,6 +784,91 @@ export function EuropeVectorMap({
           )}
         </g>
       </svg>
+
+      {/* Proje Kodlarına Göre Renk Göstergesi (Etkileşimli Lejant) */}
+      {!isMini && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          aria-label="Proje kodlarına göre harita renk göstergesi"
+          className="hidden sm:flex flex-col gap-1 absolute bottom-2.5 left-2.5 z-20 bg-white/95 backdrop-blur-sm border border-light-outline-variant/80 rounded-sm p-2 shadow-md max-w-[218px]"
+        >
+          <div className="flex items-center justify-between gap-2 pb-1 border-b border-light-outline-variant/60">
+            <span className="font-label text-[11px] font-bold text-light-on-surface uppercase tracking-wide">
+              Proje Kodları
+            </span>
+            {activeActionFilter !== "all" && onToggleActionFilter && (
+              <button
+                type="button"
+                onClick={() => onToggleActionFilter(activeActionFilter)}
+                className="font-label text-[10px] font-semibold text-light-primary hover:underline"
+              >
+                Tümü
+              </button>
+            )}
+          </div>
+          <div className="flex flex-col gap-0.5">
+            {ACTION_CODE_COLOR_LIST.map((item) => {
+              const count = actionCounts[item.code] || 0;
+              const isActive = activeActionFilter === item.code;
+              const isDimmed = activeActionFilter !== "all" && !isActive;
+
+              const inner = (
+                <>
+                  <ActionPinIcon color={item.color} size={13} />
+                  <span className="flex flex-col items-start min-w-0 leading-tight flex-1">
+                    <span className="font-mono text-[10.5px] font-bold text-light-on-surface">
+                      {item.code}
+                    </span>
+                    <span className="text-[9.5px] text-light-on-surface-variant truncate w-full text-left">
+                      {item.shortLabelTr}
+                    </span>
+                  </span>
+                  <span
+                    className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums shrink-0"
+                    style={{
+                      backgroundColor: item.softBg,
+                      color: item.text,
+                    }}
+                  >
+                    {count}
+                  </span>
+                </>
+              );
+
+              return onToggleActionFilter ? (
+                <button
+                  key={item.code}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => onToggleActionFilter(item.code)}
+                  style={
+                    isActive
+                      ? {
+                          backgroundColor: item.softBg,
+                          borderColor: item.border,
+                        }
+                      : undefined
+                  }
+                  className={`flex items-center gap-1.5 px-1.5 py-0.5 rounded-sm border transition-all ${
+                    isActive
+                      ? ""
+                      : "border-transparent hover:bg-light-surface-container-low"
+                  } ${isDimmed ? "opacity-45 hover:opacity-100" : ""}`}
+                >
+                  {inner}
+                </button>
+              ) : (
+                <div
+                  key={item.code}
+                  className="flex items-center gap-1.5 px-1.5 py-0.5 rounded-sm"
+                >
+                  {inner}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

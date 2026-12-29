@@ -22,7 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { BrandLogo } from "@/components/brand/BrandLogo";
+import { AnimatedHeroLogo } from "@/components/brand/AnimatedHeroLogo";
 import { MiniEuropeMapCard } from "@/components/map/MiniEuropeMapCard";
 import { StepExampleDrawer } from "@/components/erasmus/StepExampleDrawer";
 import { ProjectShareModal } from "@/components/collaboration/ProjectShareModal";
@@ -716,6 +716,7 @@ export default function ProjectStudioPage() {
           institutionCity: profile.city,
           countryIso2: profile.countryIso2,
           applicationLanguage: locale,
+          previousScore: generatedFullProject?.expertPanelReport?.finalScore,
           participants: participants.map((p) => ({
             name: p.name,
             country: p.country,
@@ -941,7 +942,7 @@ export default function ProjectStudioPage() {
       {/* 3 Sütunlu Çalışma Alanı */}
       <div className="flex-1 w-full max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-[260px_1fr_256px] xl:grid-cols-[284px_1fr_276px]">
         {/* SOL SÜTUN: Harita, Çalışma Alanı Menüsü (Özet & İş Paketleri ve ErasMoveL Learn kaldırıldı), Dinamik Haber Akışı */}
-        <aside className="hidden lg:flex flex-col justify-between bg-light-surface-container-low border-r border-light-primary-container/70 p-gutter-md gap-gutter-md">
+        <aside className="em-glass-sidebar hidden lg:flex flex-col justify-between border-r border-light-primary-container/45 p-gutter-md gap-gutter-md">
           <div className="flex flex-col gap-gutter-md">
             <MiniEuropeMapCard />
 
@@ -1056,7 +1057,7 @@ export default function ProjectStudioPage() {
                   newsItems.map((item, idx) => (
                     <article
                       key={idx}
-                      className="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-gutter-xs"
+                      className="em-glass-card p-gutter-sm rounded-sm border border-light-outline-variant/70 flex flex-col gap-gutter-xs"
                     >
                       <div className="flex items-center justify-between gap-gutter-xs">
                         <span className={`font-mono text-mono-sm ${item.tagColor}`}>
@@ -1084,7 +1085,7 @@ export default function ProjectStudioPage() {
               aria-label="Projelerim ve Kayıtlı Taslaklar"
               className="relative z-10 w-full max-w-[780px] min-w-0 flex flex-col gap-gutter-md"
             >
-              <div className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
+              <div className="em-glass-panel rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-gutter-sm border-b border-light-outline-variant">
                   <div>
                     <span className="font-mono text-mono-sm text-light-primary uppercase">
@@ -1167,7 +1168,7 @@ export default function ProjectStudioPage() {
               aria-label="Örnek Proje Taslakları"
               className="relative z-10 w-full max-w-[780px] min-w-0 flex flex-col gap-gutter-md"
             >
-              <div className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
+              <div className="em-glass-panel rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-gutter-sm border-b border-light-outline-variant">
                   <div>
                     <span className="font-mono text-mono-sm text-light-secondary uppercase">
@@ -1442,14 +1443,27 @@ export default function ProjectStudioPage() {
             )}
 
             {/* Modüler Çalışma Alanı Kurulum Kartı */}
-            <article className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-gutter-md sm:p-gutter-xl flex flex-col gap-gutter-lg">
-              <div className="flex flex-wrap items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-light-outline-variant">
-                <div className="flex flex-wrap items-center gap-gutter-sm min-w-0">
-                  <BrandLogo size="sm" showTagline={true} />
-                  <span className="hidden sm:inline-block h-10 w-px bg-light-outline-variant shrink-0" />
-                  <p className="text-body-md font-medium text-light-on-surface-variant">
+            <article className="em-glass-panel relative overflow-hidden rounded-md p-gutter-md sm:p-gutter-xl flex flex-col gap-gutter-lg">
+              {/* Sanatçı dokunuşlu ince köşe dekoratif kemer */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 220 220"
+                fill="none"
+                className="pointer-events-none select-none absolute -top-12 -right-12 w-52 h-52 opacity-[0.09]"
+              >
+                <circle cx="110" cy="110" r="96" stroke="#7033D5" strokeWidth="1.2" strokeDasharray="5 7" />
+                <circle cx="110" cy="110" r="70" stroke="#EC4899" strokeWidth="1" />
+                <circle cx="110" cy="110" r="44" stroke="#06B6D4" strokeWidth="1" strokeDasharray="3 5" />
+              </svg>
+
+              <div className="relative flex flex-col items-center justify-center text-center gap-2 pb-gutter-md border-b border-light-primary-container/45">
+                <AnimatedHeroLogo />
+                <div className="flex items-center justify-center gap-3 w-full max-w-md pt-1">
+                  <span className="h-px flex-1 bg-gradient-to-r from-transparent via-light-primary-container to-light-primary/50" />
+                  <p className="text-body-md font-medium text-light-on-surface-variant tracking-tight">
                     {t.studioTagline}
                   </p>
+                  <span className="h-px flex-1 bg-gradient-to-l from-transparent via-light-primary-container to-light-primary/50" />
                 </div>
               </div>
 
@@ -1496,10 +1510,10 @@ export default function ProjectStudioPage() {
                         onClick={() =>
                           handleSelectProjectType(pt.code, pt.actionCode)
                         }
-                        className={`text-left p-gutter-md rounded-sm border flex flex-col gap-gutter-xs transition-colors duration-state-change ${
+                        className={`text-left p-gutter-md rounded-sm border flex flex-col gap-gutter-xs transition-all duration-state-change ${
                           selected
-                            ? "border-light-primary bg-light-surface-variant/40"
-                            : "border-light-outline-variant bg-light-surface-container-lowest hover:bg-light-surface-container-low"
+                            ? "border-light-primary bg-light-primary/[0.06] ring-2 ring-light-primary/20 shadow-sm"
+                            : "border-light-outline-variant/80 bg-white/85 hover:bg-white hover:border-light-primary/60 hover:shadow-md hover:-translate-y-[1px]"
                         }`}
                       >
                         <div className="flex items-center justify-between w-full">
@@ -1575,7 +1589,7 @@ export default function ProjectStudioPage() {
             <section
               id="participants-addition-section"
               aria-label={t.participantsTitle}
-              className="bg-light-surface-container-lowest border border-light-primary-container rounded-sm p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-sm"
+              className="em-glass-panel rounded-sm p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-gutter-xs">
                 <div className="flex items-center gap-gutter-xs">
@@ -1738,7 +1752,7 @@ export default function ProjectStudioPage() {
             <section
               id="custom-topic-section"
               aria-label={t.customTopicTitle}
-              className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-gutter-md flex flex-col gap-gutter-sm"
+              className="em-glass-panel rounded-sm p-gutter-md flex flex-col gap-gutter-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
                 <div className="flex items-center gap-gutter-xs">
@@ -1831,7 +1845,7 @@ export default function ProjectStudioPage() {
                 id="bottom-ai-start-btn"
                 disabled={aiGenerating}
                 onClick={handleGenerateWithAi}
-                className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-md rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-container hover:text-light-on-primary-container font-headline text-headline-md font-bold tracking-tight transition-colors duration-state-change disabled:opacity-60"
+                className="em-btn-ai-cta w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-md rounded-md font-headline text-headline-md font-bold tracking-tight transition-all duration-state-change disabled:opacity-60"
               >
                 <Sparkles className="w-6 h-6" aria-hidden="true" />
                 <span>
@@ -1845,7 +1859,7 @@ export default function ProjectStudioPage() {
         </main>
 
         {/* SAĞ SÜTUN: Arkadaşlarım, Proje Gruplarım, Başvuru Takvimi */}
-        <aside className="hidden lg:flex flex-col bg-light-surface-container-low border-l border-light-outline-variant p-gutter-md gap-gutter-lg">
+        <aside className="em-glass-sidebar hidden lg:flex flex-col border-l border-light-primary-container/45 p-gutter-md gap-gutter-lg">
           {/* Arkadaşlarım */}
           <section
             id="arkadaslarim-section"
@@ -1864,13 +1878,13 @@ export default function ProjectStudioPage() {
               type="button"
               id="add-friend-sidebar-btn"
               onClick={() => openSocialModal("add_friend")}
-              className="w-full inline-flex items-center justify-center gap-1.5 px-gutter-sm py-1.5 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-sm transition-colors"
+              className="em-btn-primary w-full inline-flex items-center justify-center gap-1.5 px-gutter-sm py-2 rounded-sm font-label text-label-sm transition-all"
             >
               <UserPlus className="w-4 h-4" aria-hidden="true" />
               <span>Arkadaş Ekle</span>
             </button>
 
-            <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-gutter-sm flex flex-col gap-gutter-sm">
+            <div className="em-glass-card border border-light-outline-variant/75 rounded-sm p-gutter-sm flex flex-col gap-gutter-sm">
               {colleagues.length === 0 ? (
                 <p className="text-[11.5px] text-light-on-surface-variant text-center py-2">
                   Henüz arkadaşınız yok. Yukarıdan arkadaş ekleyebilirsiniz.
@@ -1928,7 +1942,7 @@ export default function ProjectStudioPage() {
                 type="button"
                 id="open-all-friends-btn"
                 onClick={() => openSocialModal("friends")}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-gutter-sm py-1.5 rounded-sm bg-light-primary/10 text-light-primary border border-light-primary/40 hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors"
+                className="em-btn-subtle w-full inline-flex items-center justify-center gap-1.5 px-gutter-sm py-1.5 rounded-sm font-label text-label-sm transition-all"
               >
                 <Users className="w-4 h-4" />
                 <span>{t.allFriends}</span>
@@ -1954,13 +1968,13 @@ export default function ProjectStudioPage() {
               type="button"
               id="join-group-sidebar-btn"
               onClick={() => openSocialModal("join_group")}
-              className="w-full inline-flex items-center justify-center gap-1.5 px-gutter-sm py-1.5 rounded-sm bg-light-secondary text-light-on-secondary hover:opacity-90 font-label text-label-sm transition-opacity"
+              className="em-btn-secondary w-full inline-flex items-center justify-center gap-1.5 px-gutter-sm py-2 rounded-sm font-label text-label-sm transition-all"
             >
               <LogIn className="w-4 h-4" aria-hidden="true" />
               <span>Gruba Katıl</span>
             </button>
 
-            <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-gutter-sm flex flex-col gap-gutter-sm">
+            <div className="em-glass-card border border-light-outline-variant/75 rounded-sm p-gutter-sm flex flex-col gap-gutter-sm">
               {allGroups.length === 0 ? (
                 <p className="text-[11.5px] text-light-on-surface-variant text-center py-2">
                   Henüz bir proje grubunda değilsiniz. Yukarıdan gruba katılabilirsiniz.
@@ -2006,7 +2020,7 @@ export default function ProjectStudioPage() {
                 type="button"
                 id="open-all-project-groups-btn"
                 onClick={() => openSocialModal("groups")}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-gutter-sm py-1.5 rounded-sm bg-light-surface-container-low text-light-on-surface border border-light-outline-variant hover:border-light-primary hover:text-light-primary font-label text-label-sm transition-colors"
+                className="em-btn-subtle w-full inline-flex items-center justify-center gap-1.5 px-gutter-sm py-1.5 rounded-sm font-label text-label-sm transition-all"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -2040,7 +2054,7 @@ export default function ProjectStudioPage() {
               />
             </div>
 
-            <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-gutter-sm flex flex-col gap-gutter-xs">
+            <div className="em-glass-card border border-light-outline-variant/75 rounded-sm p-gutter-sm flex flex-col gap-gutter-xs">
               <div className="flex items-center justify-between pb-gutter-xs border-b border-light-outline-variant">
                 <span className="font-label text-label-md text-light-on-surface">
                   {calendarMonth === "feb" ? t.calendarMonthFeb : t.calendarMonthMay}
@@ -2291,8 +2305,11 @@ export default function ProjectStudioPage() {
                     </div>
                     <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-sm bg-emerald-700 text-white">
                       {generatedFullProject.expertPanelReport.averageScoreBefore} →{" "}
-                      {generatedFullProject.expertPanelReport.finalScore}/100 ·{" "}
-                      {generatedFullProject.expertPanelReport.approved ? "Onaylandı" : "Revizyon"}
+                      {generatedFullProject.expertPanelReport.finalScore}/100
+                      {typeof generatedFullProject.expertPanelReport.charUtilizationPct === "number"
+                        ? ` · ~%${generatedFullProject.expertPanelReport.charUtilizationPct} doluluk`
+                        : ""}{" "}
+                      · {generatedFullProject.expertPanelReport.approved ? "Onaylandı" : "Revizyon"}
                     </span>
                   </summary>
                   <div className="px-3 pb-3 pt-1 border-t border-emerald-500/25 flex flex-col gap-2">
