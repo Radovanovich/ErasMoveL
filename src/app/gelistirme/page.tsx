@@ -8,6 +8,7 @@ import {
   CheckSquare,
   Clock,
   FileCheck2,
+  FileUp,
   History,
   Layers,
   MessageSquarePlus,
@@ -23,6 +24,10 @@ import {
 import { AppShell } from "@/components/layout/AppShell";
 import { ActiveVariantBanner } from "@/components/erasmus/ActiveVariantBanner";
 import { ProjectShareModal } from "@/components/collaboration/ProjectShareModal";
+import {
+  ProjectImportMeta,
+  ProjectImportModal,
+} from "@/components/erasmus/ProjectImportModal";
 import { ManualFormEditor } from "@/components/erasmus/ManualFormEditor";
 import { AiProposalBuilder } from "@/components/erasmus/AiProposalBuilder";
 import { StepExampleDrawer } from "@/components/erasmus/StepExampleDrawer";
@@ -36,7 +41,12 @@ import {
   subscribeBubblesChannel,
 } from "@/components/erasmus/StepNoteBubble";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
-import { runConsistencyChecks } from "@/lib/erasmus/consistency";
+import {
+  ProjectPreparationDraft,
+  createEmptyDraftDefaults,
+  normalizeProjectDraft,
+  runConsistencyChecks,
+} from "@/lib/erasmus/consistency";
 import {
   ALL_FORM_SECTION_KEYS,
   ExampleTargetKey,
@@ -328,6 +338,7 @@ export default function CoDevelopmentPage() {
     null
   );
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
 
   // URL sorgu parametrelerini ve hash (#projelerim) yönlendirmesini oku
   useEffect(() => {
@@ -450,6 +461,128 @@ export default function CoDevelopmentPage() {
     addTask(newTaskTitle, newTaskAssignee, newTaskCountry, newTaskDue);
     setNewTaskTitle("");
     setNewTaskAssignee("");
+  };
+
+  const handleImportProject = (
+    draftPatch: Partial<ProjectPreparationDraft>,
+    meta: ProjectImportMeta
+  ) => {
+    if (meta.backupCurrentFirst) {
+      saveVersionSnapshot("İçe aktarma öncesi otomatik yedek");
+    }
+
+    const targetAction = meta.detectedActionCode || draft.actionCode;
+    const targetYear = meta.detectedCallYear || draft.callYear;
+    const spec = getActionRuleSpec(targetAction, targetYear);
+    const emptyBase = createEmptyDraftDefaults();
+
+    const coordinatorFromCurrent = draft.partners.find(
+      (p) => p.role === "applicant_coordinator"
+    );
+    const fallbackPartners =
+      coordinatorFromCurrent || profile.institutionName?.trim()
+        ? [
+            coordinatorFromCurrent ?? {
+              id: `p-import-coord-${Date.now()}`,
+              orgName: profile.institutionName || "Koordinatör Kurum",
+              oid: profile.oid || "",
+              countryIso2: profile.countryIso2 || "TR",
+              city: profile.city || "",
+              role: "applicant_coordinator" as const,
+              assignedResponsibility: "",
+            },
+          ]
+        : [];
+
+    const rawDuration = Number(draftPatch.durationMonths);
+    const safeDuration = Number.isFinite(rawDuration)
+      ? Math.min(
+          spec.durationMonths.max,
+          Math.max(spec.durationMonths.min, rawDuration)
+        )
+      : spec.durationMonths.min;
+
+    const rawLump = Number(draftPatch.selectedLumpSumEur);
+    const safeLumpSum =
+      spec.budgetModel === "lump_sum"
+        ? spec.lumpSumTiersEur?.includes(rawLump)
+          ? rawLump
+          : spec.lumpSumTiersEur?.[0] ?? 60000
+        : Number.isFinite(rawLump) && rawLump > 0
+        ? rawLump
+        : draft.selectedLumpSumEur;
+
+    const cleanBase: ProjectPreparationDraft = {
+      ...emptyBase,
+      id: `draft-import-${Date.now()}`,
+      title: "",
+      actionCode: targetAction,
+      callYear: targetYear,
+      callRound: "R1",
+      applicationLanguage: locale.toUpperCase(),
+      nationalAgencyCode: draft.nationalAgencyCode || "TR01",
+      startDate: `${targetYear}-06-01`,
+      durationMonths: safeDuration,
+      priorityTheme: "",
+      targetAgeGroup: "",
+      summary: "",
+      needsAnalysis: "",
+      objectives: "",
+      activitiesAndMethodology: "",
+      disseminationPlan: "",
+      sustainabilityPlan: "",
+      riskMitigation: "",
+      budgetJustification: "",
+      selectedLumpSumEur: safeLumpSum,
+      ka122UnitParams: {
+        ...draft.ka122UnitParams,
+      },
+      partners: fallbackPartners,
+      workPackages: [],
+      updatedAt: new Date().toISOString(),
+    };
+
+    const incomingPartners =
+      Array.isArray(draftPatch.partners) && draftPatch.partners.length > 0
+        ? draftPatch.partners
+        : fallbackPartners;
+
+    const normalized = normalizeProjectDraft(
+      {
+        ...draftPatch,
+        id: cleanBase.id,
+        title: meta.detectedTitle || draftPatch.title || "",
+        acronym: meta.detectedAcronym || draftPatch.acronym || "",
+        actionCode: targetAction,
+        callYear: targetYear,
+        durationMonths: safeDuration,
+        selectedLumpSumEur: safeLumpSum,
+        partners: incomingPartners,
+        updatedAt: new Date().toISOString(),
+      },
+      cleanBase
+    );
+
+    updateDraft(normalized);
+    if (meta.backupCurrentFirst) {
+      window.setTimeout(() => {
+        saveVersionSnapshot(
+          `Dokümandan içe aktarıldı: ${meta.fileName}`,
+          normalized
+        );
+      }, 10);
+    } else {
+      saveVersionSnapshot(
+        `Dokümandan içe aktarıldı: ${meta.fileName}`,
+        normalized
+      );
+    }
+    setActiveTab("manual_form");
+    setActiveManualStep("call_context");
+    setImportModalOpen(false);
+    setDraftSavedBanner(
+      `"${normalized.title || meta.fileName}" başarıyla içe aktarıldı (${meta.filledCount}/${meta.totalCount} aşama dolduruldu) ve Projelerim'e kaydedildi.`
+    );
   };
 
   return (
@@ -1075,16 +1208,26 @@ export default function CoDevelopmentPage() {
                       Kayıtlı herhangi bir projeyi tek tıkla 10 adımlı resmî başvuru editörüne yükleyip düzenleyebilirsiniz.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      duplicateDraft();
-                      setActiveTab("manual_form");
-                    }}
-                    className="px-3 py-1.5 rounded-sm border border-light-primary text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors"
-                  >
-                    {t.duplicateActiveProjectBtn}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setImportModalOpen(true)}
+                      className="em-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm font-label text-label-sm"
+                    >
+                      <FileUp className="w-4 h-4" aria-hidden="true" />
+                      <span>Proje Ekle (PDF / Word)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        duplicateDraft();
+                        setActiveTab("manual_form");
+                      }}
+                      className="px-3 py-1.5 rounded-sm border border-light-primary text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors"
+                    >
+                      {t.duplicateActiveProjectBtn}
+                    </button>
+                  </div>
                 </div>
 
                 <form
@@ -1248,6 +1391,14 @@ export default function CoDevelopmentPage() {
         draft={draft}
         ownerName={profile.coordinatorName || profile.institutionName}
         ownerEmail={profile.coordinatorEmail}
+      />
+
+      <ProjectImportModal
+        open={importModalOpen}
+        defaultActionCode={draft.actionCode}
+        defaultCallYear={draft.callYear}
+        onClose={() => setImportModalOpen(false)}
+        onImportProject={handleImportProject}
       />
     </AppShell>
   );

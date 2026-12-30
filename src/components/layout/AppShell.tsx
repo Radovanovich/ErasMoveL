@@ -17,10 +17,12 @@ import {
   Menu,
   MessageSquare,
   Search,
+  UserPlus,
   X,
 } from "lucide-react";
 import { AnimatedHeroLogo } from "@/components/brand/AnimatedHeroLogo";
 import { AmbientColorCloud } from "@/components/brand/AmbientColorCloud";
+import { InviteFriendsModal } from "@/components/collaboration/InviteFriendsModal";
 import { CountryLanguageBar } from "@/components/layout/CountryLanguageBar";
 import { PersistentWorkspaceShell } from "@/components/layout/PersistentSidebars";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
@@ -46,6 +48,7 @@ export function AppShell({
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [localSearch, setLocalSearch] = useState("");
 
   const userRef = useRef<HTMLDivElement>(null);
@@ -147,8 +150,19 @@ export function AppShell({
             <AnimatedHeroLogo variant="header" />
           </div>
 
-          {/* Sağ Araçlar: Dil Seçici, Bildirim Rozeti, Kullanıcı */}
+          {/* Sağ Araçlar: Davet Et, Dil Seçici, Bildirim Rozeti, Kullanıcı */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 justify-self-end">
+            <button
+              type="button"
+              onClick={() => setInviteOpen(true)}
+              aria-label="Arkadaşlarını Davet Et"
+              title="Arkadaşlarını Davet Et"
+              className="em-btn-secondary inline-flex items-center justify-center gap-1.5 w-8 h-8 sm:w-auto sm:h-9 sm:px-3 rounded-full font-label text-label-sm sm:text-label-md whitespace-nowrap shrink-0"
+            >
+              <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Davet Et</span>
+            </button>
+
             <CountryLanguageBar variant="header" />
 
             <Link
@@ -373,6 +387,12 @@ export function AppShell({
           </div>
         </div>
       </footer>
+      <InviteFriendsModal
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        inviterName={profile.coordinatorName}
+        institutionName={profile.institutionName}
+      />
     </div>
   );
 }

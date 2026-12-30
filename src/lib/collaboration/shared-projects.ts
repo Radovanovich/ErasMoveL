@@ -69,17 +69,20 @@ export interface PublicSharedProjectView {
 }
 
 const STORE_FILE = path.join(os.tmpdir(), "erasmovel-shared-projects.json");
+/** Disk doldurma (DoS) koruması: sunucu başına azami paylaşım odası */
+const MAX_SHARED_PROJECTS = 5000;
 
 function randomToken(bytes = 12): string {
   return crypto.randomBytes(bytes).toString("base64url");
 }
 
 export function generateShareId(): string {
-  return `prj-${crypto.randomBytes(5).toString("hex")}`;
+  // 64 bit rastgelelik: "Bağlantıya sahip herkes" modunda paylaşım kimliğinin tahmin edilmesini engeller
+  return `prj-${crypto.randomBytes(8).toString("hex")}`;
 }
 
 export function generateInviteToken(): string {
-  return randomToken(10);
+  return randomToken(16);
 }
 
 export function timingSafeEqualStr(a: string, b: string): boolean {
@@ -129,12 +132,16 @@ export function listSharedProjects(ownerEmail?: string): SharedProjectRecord[] {
 }
 
 export function getSharedProject(shareId: string): SharedProjectRecord | null {
+  if (typeof shareId !== "string" || !/^prj-[a-f0-9]{8,32}$/.test(shareId)) return null;
   const all = readAllFromDisk();
-  return all[shareId] || null;
+  return Object.prototype.hasOwnProperty.call(all, shareId) ? all[shareId] : null;
 }
 
 export function upsertSharedProject(record: SharedProjectRecord): SharedProjectRecord {
   const all = readAllFromDisk();
+  if (!all[record.shareId] && Object.keys(all).length >= MAX_SHARED_PROJECTS) {
+    throw new Error("Shared project store capacity reached.");
+  }
   all[record.shareId] = record;
   writeAllToDisk(all);
   return record;
@@ -249,7 +256,7 @@ export function createSharedProjectRecord(params: {
 
   const record: SharedProjectRecord = {
     shareId: params.shareId || generateShareId(),
-    ownerToken: randomToken(14),
+    ownerToken: randomToken(24),
     ownerName,
     ownerEmail,
     linkAccess: params.linkAccess || "restricted",

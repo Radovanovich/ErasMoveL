@@ -9,7 +9,8 @@ rules_version = '2';
 //
 // 1. Collection: users/{userId}
 //    Document ID: Firebase Auth UID (userId == uid)
-//    Access: Read by any authenticated user (coordinator/institution directory);
+//    Access: Get by any authenticated user; List bounded to limit <= 100
+//            (coordinator/institution directory);
 //            Create/Update by owner only; Delete disallowed.
 //    NOTE (PII Review): `email` is included in this directory document per app
 //    requirements. Before broad production rollout, consider moving personal
@@ -36,9 +37,12 @@ rules_version = '2';
 //
 // 2. Collection: announcements/{announcementId}
 //    Document ID: Auto-generated or slug ID
-//    Access: Publicly readable (European map works before sign-in);
-//            Create by authenticated user (authorUid == auth.uid);
+//    Access: Publicly readable (Get public; List bounded to limit <= 60 so
+//            the European map works before sign-in);
+//            Create by authenticated user (authorUid == auth.uid, server timestamps);
 //            Update/Delete by author only.
+//    NOTE (PII Review): `contactEmail` / `contactPhone` are publicly readable
+//    here; consider gating direct contact details behind auth or inquiry flow.
 //    Fields:
 //      - authorUid: string (required, immutable, == auth.uid)
 //      - authorName: string (optional, <= 120 chars)
@@ -75,11 +79,11 @@ rules_version = '2';
 //      - updatedAt: timestamp (required)
 //
 // 3. Collection: friendships/{friendshipId}
-//    Document ID: Deterministic pair ID or auto-ID
+//    Document ID: Deterministic sorted pair ID `<uidA>__<uidB>`
 //    Access: Read/Delete by participants in `users`;
-//            Create by requester (status == 'pending', users.size() == 2);
-//            Update by participants; only recipientUid may transition
-//            status from 'pending' -> 'accepted' | 'declined'.
+//            Create by requester (status == 'pending', users.size() == 2,
+//            recipient exists in `users`, server timestamps);
+//            Update only `status`/`updatedAt` by recipientUid ('pending' -> 'accepted' | 'declined').
 //    Fields:
 //      - users: list<string> (required, immutable, size == 2, distinct UIDs)
 //      - requesterUid: string (required, immutable)
@@ -95,8 +99,12 @@ rules_version = '2';
 //      - updatedAt: timestamp (required)
 //
 // 4. Collection: conversations/{threadId}
-//    Access: Read/Update by participants in `participantUids`;
-//            Create by authenticated user in `participantUids` with createdBy == auth.uid;
+//    Access: Read by participants in `participantUids`;
+//            Create by authenticated user in `participantUids` with createdBy == auth.uid
+//            (direct threads require deterministic `dm_<uidA>_<uidB>`, 2 distinct users,
+//            and peer existence in `users`);
+//            Update: participants may update only `lastMessageText`/`updatedAt`;
+//            only project_group `createdBy` may edit group metadata or `participantUids`.
 //            Delete disallowed.
 //    Fields:
 //      - participantUids: list<string> (required, 1..20 UIDs)
@@ -110,8 +118,9 @@ rules_version = '2';
 //      - updatedAt: timestamp (required)
 //
 //    Subcollection: conversations/{threadId}/messages/{messageId}
-//    Access: Read/Create by participants of parent conversation;
-//            senderUid must match auth.uid; Update/Delete disallowed.
+//    Access: Get by participants; List bounded to limit <= 80;
+//            Create by participants with senderUid == auth.uid and createdAt == request.time;
+//            Update/Delete disallowed.
 //    Fields:
 //      - senderUid: string (required, == auth.uid)
 //      - senderName: string (optional, <= 120 chars)
@@ -207,7 +216,8 @@ service cloud.firestore {
     function isValidUrl(url) {
       return url is string &&
         url.size() <= 500 &&
-        (url.matches("^https://.*") || url.matches("^http://.*"));
+        (url.matches("^https://[^\\s/?#]+([/?#][^\\s]*)?$") ||
+         url.matches("^http://[^\\s/?#]+([/?#][^\\s]*)?$"));
     }
 
     function isValidCountryIso2(code) {
@@ -248,19 +258,154 @@ service cloud.firestore {
       return !(field in data) || data[field] is timestamp;
     }
 
+    function isCreatedAtSafeOnUpdate() {
+      return (('createdAt' in resource.data) && areImmutableFieldsUnchanged(['createdAt'])) ||
+        (!('createdAt' in resource.data) &&
+         (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time));
+    }
+
+    function isValidUidAt(listVal, idx) {
+      return listVal.size() <= idx ||
+        (listVal[idx] is string && listVal[idx].size() >= 1 && listVal[idx].size() <= 128);
+    }
+
+    function isValidUidList20(listVal) {
+      return isValidList(listVal, 1, 20) &&
+        isValidUidAt(listVal, 0) && isValidUidAt(listVal, 1) && isValidUidAt(listVal, 2) &&
+        isValidUidAt(listVal, 3) && isValidUidAt(listVal, 4) && isValidUidAt(listVal, 5) &&
+        isValidUidAt(listVal, 6) && isValidUidAt(listVal, 7) && isValidUidAt(listVal, 8) &&
+        isValidUidAt(listVal, 9) && isValidUidAt(listVal, 10) && isValidUidAt(listVal, 11) &&
+        isValidUidAt(listVal, 12) && isValidUidAt(listVal, 13) && isValidUidAt(listVal, 14) &&
+        isValidUidAt(listVal, 15) && isValidUidAt(listVal, 16) && isValidUidAt(listVal, 17) &&
+        isValidUidAt(listVal, 18) && isValidUidAt(listVal, 19);
+    }
+
+    function isValidUidList25(listVal) {
+      return isValidList(listVal, 1, 25) &&
+        isValidUidAt(listVal, 0) && isValidUidAt(listVal, 1) && isValidUidAt(listVal, 2) &&
+        isValidUidAt(listVal, 3) && isValidUidAt(listVal, 4) && isValidUidAt(listVal, 5) &&
+        isValidUidAt(listVal, 6) && isValidUidAt(listVal, 7) && isValidUidAt(listVal, 8) &&
+        isValidUidAt(listVal, 9) && isValidUidAt(listVal, 10) && isValidUidAt(listVal, 11) &&
+        isValidUidAt(listVal, 12) && isValidUidAt(listVal, 13) && isValidUidAt(listVal, 14) &&
+        isValidUidAt(listVal, 15) && isValidUidAt(listVal, 16) && isValidUidAt(listVal, 17) &&
+        isValidUidAt(listVal, 18) && isValidUidAt(listVal, 19) && isValidUidAt(listVal, 20) &&
+        isValidUidAt(listVal, 21) && isValidUidAt(listVal, 22) && isValidUidAt(listVal, 23) &&
+        isValidUidAt(listVal, 24);
+    }
+
+    function isValidLanguageAt(listVal, idx) {
+      return listVal.size() <= idx ||
+        (listVal[idx] is string && listVal[idx].size() >= 1 && listVal[idx].size() <= 30);
+    }
+
+    function isValidLanguageList(listVal) {
+      return isValidList(listVal, 0, 15) &&
+        isValidLanguageAt(listVal, 0) && isValidLanguageAt(listVal, 1) && isValidLanguageAt(listVal, 2) &&
+        isValidLanguageAt(listVal, 3) && isValidLanguageAt(listVal, 4) && isValidLanguageAt(listVal, 5) &&
+        isValidLanguageAt(listVal, 6) && isValidLanguageAt(listVal, 7) && isValidLanguageAt(listVal, 8) &&
+        isValidLanguageAt(listVal, 9) && isValidLanguageAt(listVal, 10) && isValidLanguageAt(listVal, 11) &&
+        isValidLanguageAt(listVal, 12) && isValidLanguageAt(listVal, 13) && isValidLanguageAt(listVal, 14);
+    }
+
+    function isValidProposalAt(listVal, idx) {
+      return listVal.size() <= idx ||
+        (
+          listVal[idx] is map &&
+          listVal[idx].keys().hasOnly(['title', 'meta', 'description']) &&
+          listVal[idx].keys().hasAll(['title', 'meta', 'description']) &&
+          isValidString(listVal[idx].title, 1, 200) &&
+          isValidString(listVal[idx].meta, 0, 200) &&
+          isValidString(listVal[idx].description, 0, 2000)
+        );
+    }
+
+    function isValidProposalList(listVal) {
+      return isValidList(listVal, 0, 10) &&
+        isValidProposalAt(listVal, 0) && isValidProposalAt(listVal, 1) && isValidProposalAt(listVal, 2) &&
+        isValidProposalAt(listVal, 3) && isValidProposalAt(listVal, 4) && isValidProposalAt(listVal, 5) &&
+        isValidProposalAt(listVal, 6) && isValidProposalAt(listVal, 7) && isValidProposalAt(listVal, 8) &&
+        isValidProposalAt(listVal, 9);
+    }
+
+    function isValidEditorEntry(entry, uid) {
+      return entry is map &&
+        entry.keys().hasOnly(['uid', 'name', 'countryIso2', 'section', 'lastActiveIso']) &&
+        entry.keys().hasAll(['uid', 'name', 'countryIso2', 'section', 'lastActiveIso']) &&
+        entry.uid is string && entry.uid == uid &&
+        isValidString(entry.name, 1, 120) &&
+        isValidString(entry.countryIso2, 2, 10) &&
+        isValidString(entry.section, 1, 120) &&
+        isValidString(entry.lastActiveIso, 1, 64);
+    }
+
+    function isValidActiveEditorsCreate(data) {
+      return !('activeEditors' in data) ||
+        (
+          data.activeEditors is map &&
+          data.activeEditors.keys().hasOnly([request.auth.uid]) &&
+          (
+            !(request.auth.uid in data.activeEditors) ||
+            isValidEditorEntry(data.activeEditors[request.auth.uid], request.auth.uid)
+          )
+        );
+    }
+
+    function isValidActiveEditorsUpdate() {
+      return areImmutableFieldsUnchanged(['activeEditors']) ||
+        (
+          'activeEditors' in request.resource.data &&
+          request.resource.data.activeEditors is map &&
+          request.resource.data.activeEditors.keys().size() <= 30 &&
+          (
+            ('activeEditors' in resource.data) ||
+            (
+              request.resource.data.activeEditors.keys().hasOnly([request.auth.uid]) &&
+              (
+                !(request.auth.uid in request.resource.data.activeEditors) ||
+                isValidEditorEntry(request.resource.data.activeEditors[request.auth.uid], request.auth.uid)
+              )
+            )
+          ) &&
+          (
+            !('activeEditors' in resource.data) ||
+            (
+              (
+                request.resource.data.activeEditors.diff(resource.data.activeEditors).affectedKeys().hasOnly([request.auth.uid]) ||
+                (
+                  request.auth.uid == resource.data.ownerUid &&
+                  request.resource.data.activeEditors.diff(resource.data.activeEditors).addedKeys().hasOnly([request.auth.uid]) &&
+                  request.resource.data.activeEditors.diff(resource.data.activeEditors).changedKeys().hasOnly([request.auth.uid])
+                )
+              ) &&
+              (
+                !(request.auth.uid in request.resource.data.activeEditors) ||
+                isValidEditorEntry(request.resource.data.activeEditors[request.auth.uid], request.auth.uid)
+              )
+            )
+          )
+        );
+    }
+
+    function peerUidFromPair(pair) {
+      return pair[0] == request.auth.uid ? pair[1] : pair[0];
+    }
+
     // Parent existence + membership checks (prevents orphaned subcollection access)
     function isConversationParticipant(threadId) {
-      return exists(/databases/$(database)/documents/conversations/$(threadId)) &&
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/conversations/$(threadId)) &&
         request.auth.uid in get(/databases/$(database)/documents/conversations/$(threadId)).data.participantUids;
     }
 
     function isProjectMember(projectId) {
-      return exists(/databases/$(database)/documents/projects/$(projectId)) &&
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/projects/$(projectId)) &&
         request.auth.uid in get(/databases/$(database)/documents/projects/$(projectId)).data.memberUids;
     }
 
     function isProjectOwner(projectId) {
-      return exists(/databases/$(database)/documents/projects/$(projectId)) &&
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/projects/$(projectId)) &&
         get(/databases/$(database)/documents/projects/$(projectId)).data.ownerUid == request.auth.uid;
     }
 
@@ -290,7 +435,13 @@ service cloud.firestore {
         isValidOptionalString(data, 'institutionType', 0, 160) &&
         isValidOptionalString(data, 'coordinatorTitle', 0, 160) &&
         isValidOptionalBool(data, 'accredited') &&
-        (!('targetActions' in data) || isValidList(data.targetActions, 0, 10)) &&
+        (
+          !('targetActions' in data) ||
+          (
+            isValidList(data.targetActions, 0, 10) &&
+            data.targetActions.hasOnly(['KA122-SCH', 'KA122-ADU', 'KA121-VET', 'KA210-SCH', 'KA210-ADU', 'KA210-YOU', 'KA220-SCH'])
+          )
+        ) &&
         isValidOptionalBool(data, 'onboardingCompleted') &&
         isValidOptionalTimestamp(data, 'createdAt') &&
         data.updatedAt is timestamp;
@@ -331,7 +482,7 @@ service cloud.firestore {
         isValidString(data.summary, 1, 2000) &&
         isValidOptionalString(data, 'targetAgeRange', 0, 100) &&
         isValidOptionalString(data, 'studentStaffRatio', 0, 100) &&
-        (!('languages' in data) || isValidList(data.languages, 0, 15)) &&
+        (!('languages' in data) || isValidLanguageList(data.languages)) &&
         isValidOptionalInt(data, 'completedErasmusCount', 0, 1000) &&
         isValidOptionalInt(data, 'seekingPartnersCount', 1, 50) &&
         isValidOptionalInt(data, 'durationMonths', 1, 60) &&
@@ -341,8 +492,8 @@ service cloud.firestore {
         isValidOptionalString(data, 'contactPhone', 0, 50) &&
         isValidOptionalString(data, 'addressAndWeb', 0, 300) &&
         isValidOptionalString(data, 'publishedLabelTr', 0, 80) &&
-        (!('openProposals' in data) || isValidList(data.openProposals, 0, 10)) &&
-        isValidOptionalBool(data, 'isDemoData') &&
+        (!('openProposals' in data) || isValidProposalList(data.openProposals)) &&
+        (!('isDemoData' in data) || data.isDemoData == false) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -386,7 +537,7 @@ service cloud.firestore {
           'createdBy', 'createdAt', 'updatedAt'
         ]) &&
         hasRequiredFields(['participantUids', 'title', 'type', 'createdBy', 'updatedAt']) &&
-        isValidList(data.participantUids, 1, 20) &&
+        isValidUidList20(data.participantUids) &&
         isValidString(data.title, 1, 200) &&
         data.type in ['direct', 'project_group'] &&
         isValidOptionalString(data, 'actionBadge', 0, 30) &&
@@ -420,7 +571,7 @@ service cloud.firestore {
           'callYear', 'durationMonths', 'draft', 'updatedAt', 'updatedByUid'
         ]) &&
         isValidString(data.ownerUid, 1, 128) &&
-        isValidList(data.memberUids, 1, 25) &&
+        isValidUidList25(data.memberUids) &&
         data.ownerUid in data.memberUids &&
         isValidString(data.title, 1, 250) &&
         isValidActionCode(data.actionCode) &&
@@ -487,15 +638,22 @@ service cloud.firestore {
 
     // 1. Users / Institutional Coordinator Directory
     match /users/{userId} {
-      allow read: if isAuthenticated();
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated() &&
+        request.query.limit is int &&
+        request.query.limit >= 1 &&
+        request.query.limit <= 100;
 
       allow create: if isOwner(userId) &&
         uidUnchanged() &&
+        (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time) &&
+        request.resource.data.updatedAt == request.time &&
         isValidUser(request.resource.data, userId);
 
       allow update: if isOwner(userId) &&
         uidNotModified() &&
-        (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt'])) &&
+        isCreatedAtSafeOnUpdate() &&
+        request.resource.data.updatedAt == request.time &&
         isValidUser(request.resource.data, userId);
 
       allow delete: if false;
@@ -504,15 +662,21 @@ service cloud.firestore {
     // 2. European Map Partnership Announcements
     match /announcements/{announcementId} {
       // Explicitly public so the European partnership map renders before sign-in
-      allow read: if true;
+      allow get: if true;
+      allow list: if request.query.limit is int &&
+        request.query.limit >= 1 &&
+        request.query.limit <= 60;
 
       allow create: if isAuthenticated() &&
         request.resource.data.authorUid == request.auth.uid &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
         isValidAnnouncement(request.resource.data);
 
       allow update: if isAuthenticated() &&
         resource.data.authorUid == request.auth.uid &&
         areImmutableFieldsUnchanged(['authorUid', 'createdAt']) &&
+        request.resource.data.updatedAt == request.time &&
         isValidAnnouncement(request.resource.data);
 
       allow delete: if isAuthenticated() &&
@@ -528,20 +692,21 @@ service cloud.firestore {
         request.resource.data.requesterUid == request.auth.uid &&
         request.auth.uid in request.resource.data.users &&
         request.resource.data.users.size() == 2 &&
+        request.resource.data.users[0] < request.resource.data.users[1] &&
+        friendshipId == request.resource.data.users[0] + '__' + request.resource.data.users[1] &&
+        exists(/databases/$(database)/documents/users/$(request.resource.data.recipientUid)) &&
         request.resource.data.status == 'pending' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
         isValidFriendship(request.resource.data);
 
       allow update: if isAuthenticated() &&
         request.auth.uid in resource.data.users &&
-        areImmutableFieldsUnchanged(['requesterUid', 'recipientUid', 'users', 'createdAt']) &&
-        (
-          request.resource.data.status == resource.data.status ||
-          (
-            request.auth.uid == resource.data.recipientUid &&
-            resource.data.status == 'pending' &&
-            request.resource.data.status in ['accepted', 'declined']
-          )
-        ) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        request.auth.uid == resource.data.recipientUid &&
+        resource.data.status == 'pending' &&
+        request.resource.data.status in ['accepted', 'declined'] &&
+        request.resource.data.updatedAt == request.time &&
         isValidFriendship(request.resource.data);
 
       allow delete: if isAuthenticated() &&
@@ -556,14 +721,36 @@ service cloud.firestore {
       allow create: if isAuthenticated() &&
         request.auth.uid in request.resource.data.participantUids &&
         request.resource.data.createdBy == request.auth.uid &&
+        (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time) &&
+        request.resource.data.updatedAt == request.time &&
+        (
+          request.resource.data.type != 'direct' ||
+          (
+            request.resource.data.participantUids.size() == 2 &&
+            request.resource.data.participantUids[0] != request.resource.data.participantUids[1] &&
+            request.resource.data.participantUids[0] < request.resource.data.participantUids[1] &&
+            threadId == 'dm_' + request.resource.data.participantUids[0] + '_' + request.resource.data.participantUids[1] &&
+            exists(/databases/$(database)/documents/users/$(peerUidFromPair(request.resource.data.participantUids)))
+          )
+        ) &&
         isValidConversation(request.resource.data);
 
       allow update: if isAuthenticated() &&
         request.auth.uid in resource.data.participantUids &&
         areImmutableFieldsUnchanged(['createdBy', 'type']) &&
-        (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt'])) &&
+        isCreatedAtSafeOnUpdate() &&
+        request.resource.data.updatedAt == request.time &&
         (
-          request.resource.data.participantUids == resource.data.participantUids ||
+          (
+            request.resource.data.participantUids == resource.data.participantUids &&
+            (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessageText', 'updatedAt']) ||
+              (
+                resource.data.type == 'project_group' &&
+                request.auth.uid == resource.data.createdBy
+              )
+            )
+          ) ||
           (
             resource.data.type == 'project_group' &&
             request.auth.uid == resource.data.createdBy &&
@@ -575,12 +762,18 @@ service cloud.firestore {
       allow delete: if false;
 
       match /messages/{messageId} {
-        allow read: if isAuthenticated() &&
+        allow get: if isAuthenticated() &&
           isConversationParticipant(threadId);
+        allow list: if isAuthenticated() &&
+          isConversationParticipant(threadId) &&
+          request.query.limit is int &&
+          request.query.limit >= 1 &&
+          request.query.limit <= 80;
 
         allow create: if isAuthenticated() &&
           isConversationParticipant(threadId) &&
           request.resource.data.senderUid == request.auth.uid &&
+          request.resource.data.createdAt == request.time &&
           isValidMessage(request.resource.data);
 
         allow update, delete: if false;
@@ -596,13 +789,17 @@ service cloud.firestore {
         request.resource.data.ownerUid == request.auth.uid &&
         request.auth.uid in request.resource.data.memberUids &&
         request.resource.data.updatedByUid == request.auth.uid &&
+        (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time) &&
+        request.resource.data.updatedAt == request.time &&
+        isValidActiveEditorsCreate(request.resource.data) &&
         isValidProject(request.resource.data);
 
       allow update: if isAuthenticated() &&
         request.auth.uid in resource.data.memberUids &&
         areImmutableFieldsUnchanged(['ownerUid']) &&
-        (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt'])) &&
+        isCreatedAtSafeOnUpdate() &&
         request.resource.data.updatedByUid == request.auth.uid &&
+        request.resource.data.updatedAt == request.time &&
         (
           request.resource.data.memberUids == resource.data.memberUids ||
           (
@@ -610,6 +807,7 @@ service cloud.firestore {
             resource.data.ownerUid in request.resource.data.memberUids
           )
         ) &&
+        isValidActiveEditorsUpdate() &&
         isValidProject(request.resource.data);
 
       allow delete: if isAuthenticated() &&
@@ -622,6 +820,7 @@ service cloud.firestore {
         allow create: if isAuthenticated() &&
           isProjectMember(projectId) &&
           request.resource.data.authorUid == request.auth.uid &&
+          request.resource.data.createdAt == request.time &&
           isValidProjectComment(request.resource.data);
 
         allow update: if false;
@@ -638,11 +837,14 @@ service cloud.firestore {
         allow create: if isAuthenticated() &&
           isProjectMember(projectId) &&
           request.resource.data.createdByUid == request.auth.uid &&
+          request.resource.data.createdAt == request.time &&
+          (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt == request.time) &&
           isValidProjectTask(request.resource.data);
 
         allow update: if isAuthenticated() &&
           isProjectMember(projectId) &&
           areImmutableFieldsUnchanged(['createdByUid', 'createdAt']) &&
+          (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt == request.time) &&
           isValidProjectTask(request.resource.data);
 
         allow delete: if isAuthenticated() &&
@@ -657,6 +859,7 @@ service cloud.firestore {
         allow create: if isAuthenticated() &&
           isProjectMember(projectId) &&
           request.resource.data.authorUid == request.auth.uid &&
+          request.resource.data.createdAt == request.time &&
           isValidProjectVersion(request.resource.data);
 
         allow update, delete: if false;

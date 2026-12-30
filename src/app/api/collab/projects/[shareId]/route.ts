@@ -95,7 +95,23 @@ function mirrorNarrativeEditsToOfficial(
 function extractToken(req: NextRequest, bodyToken?: string): string | null {
   const fromQuery = new URL(req.url).searchParams.get("token");
   const fromHeader = req.headers.get("x-collab-token");
-  return (bodyToken || fromHeader || fromQuery || "").trim() || null;
+  const raw = (bodyToken || fromHeader || fromQuery || "").trim();
+  return raw ? raw.slice(0, 200) : null;
+}
+
+/**
+ * İşlemi yapan kişinin görünen adı: davetli üye / sahip için sunucudaki kayıtlı ad
+ * kullanılır (kimlik taklidi engellenir). Yalnızca anonim bağlantı kullanıcıları kendi
+ * adını girebilir ve bu ad "(Bağlantı)" etiketiyle işaretlenir.
+ */
+function resolveDisplayName(
+  actor: { name: string },
+  isAnonymousLink: boolean,
+  requestedName?: string
+): string {
+  if (!isAnonymousLink) return actor.name;
+  const clean = (requestedName || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60);
+  return clean ? `${clean} (Bağlantı)` : actor.name;
 }
 
 export async function GET(
@@ -129,11 +145,11 @@ export async function GET(
       project: toPublicProjectView(project, role, { isAnonymousLink }),
     });
   } catch (err) {
+    console.error("[ErasMoveL Collab] READ_FAILED", err);
     return NextResponse.json(
       {
         error: "READ_FAILED",
         messageTr: "Paylaşılan proje okunamadı.",
-        detail: err instanceof Error ? err.message : String(err),
       },
       { status: 500 }
     );
@@ -224,6 +240,12 @@ export async function PATCH(
       }
 
       const safePatch = pickEditableDraftPatch(body.draftPatch);
+      for (const key of Object.keys(safePatch) as EditableNarrativeField[]) {
+        const v = safePatch[key];
+        if (typeof v === "string" && v.length > 20000) {
+          safePatch[key] = v.slice(0, 20000);
+        }
+      }
       if (Object.keys(safePatch).length === 0) {
         return NextResponse.json(
           { error: "INVALID_PATCH", messageTr: "Düzenlenebilir geçerli alan bulunamadı." },
@@ -246,7 +268,7 @@ export async function PATCH(
       project.draft = nextDraft;
       project.version += 1;
       project.updatedAt = now;
-      project.updatedBy = (body.actorName || actor.name).trim() || actor.name;
+      project.updatedBy = resolveDisplayName(actor, isAnonymousLink, body.actorName);
 
       // Update lastActiveAt for invited collaborator
       if (token) {
@@ -280,10 +302,16 @@ export async function PATCH(
         );
       }
 
+      if (project.comments.length >= 500) {
+        return NextResponse.json(
+          { error: "COMMENT_LIMIT", messageTr: "Bu proje için yorum sınırına (500) ulaşıldı." },
+          { status: 400 }
+        );
+      }
       project.comments.push({
         id: `cmt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        sectionKey: (body.sectionKey || "Genel").trim(),
-        authorName: (body.actorName || actor.name).trim() || actor.name,
+        sectionKey: (body.sectionKey || "Genel").trim().slice(0, 80) || "Genel",
+        authorName: resolveDisplayName(actor, isAnonymousLink, body.actorName),
         authorEmail: actor.email,
         authorRole: role,
         body: text.slice(0, 1500),
@@ -308,8 +336,8 @@ export async function PATCH(
     }
 
     if (action === "add_collaborator") {
-      const email = (body.collaborator?.email || "").trim().toLowerCase();
-      const name = (body.collaborator?.name || email.split("@")[0] || "Davetli").trim();
+      const email = (body.collaborator?.email || "").trim().toLowerCase().slice(0, 200);
+      const name = (body.collaborator?.name || email.split("@")[0] || "Davetli").trim().slice(0, 80);
       const collabRole: Exclude<CollaboratorRole, "owner"> =
         body.collaborator?.role === "editor" ||
         body.collaborator?.role === "commenter" ||
@@ -325,6 +353,12 @@ export async function PATCH(
       }
 
       const existing = project.collaborators.find((c) => c.email === email);
+      if (!existing && project.collaborators.length >= 50) {
+        return NextResponse.json(
+          { error: "MEMBER_LIMIT", messageTr: "Bir projeye en fazla 50 ekip üyesi eklenebilir." },
+          { status: 400 }
+        );
+      }
       let inviteToken: string;
       if (existing) {
         existing.name = name || existing.name;
@@ -412,11 +446,11 @@ export async function PATCH(
       { status: 400 }
     );
   } catch (err) {
+    console.error("[ErasMoveL Collab] UPDATE_FAILED", err);
     return NextResponse.json(
       {
         error: "UPDATE_FAILED",
         messageTr: "Güncelleme işlenemedi.",
-        detail: err instanceof Error ? err.message : String(err),
       },
       { status: 400 }
     );

@@ -32,7 +32,7 @@
       "matches": [
         "http://localhost/*",
         "http://127.0.0.1/*",
-        "https://*.vercel.app/*",
+        "https://erasmovel.vercel.app/*",
         "https://*.erasmovel.com/*",
         "https://*.erasmovel.org/*"
       ],

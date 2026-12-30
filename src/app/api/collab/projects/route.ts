@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     const ownerEmailHeader = (req.headers.get("x-collab-owner-email") || "").trim().toLowerCase();
     const ownerTokenHeader = (req.headers.get("x-collab-owner-token") || "").trim();
 
-    if (!ownerEmailHeader || !ownerEmailHeader.includes("@")) {
+    if (!ownerEmailHeader || !ownerEmailHeader.includes("@") || !ownerTokenHeader) {
       return NextResponse.json(
         {
           error: "UNAUTHORIZED",
@@ -25,11 +25,11 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const rows = listSharedProjects(ownerEmailHeader).map((p) => {
-      const tokenMatches =
-        Boolean(ownerTokenHeader) && timingSafeEqualStr(ownerTokenHeader, p.ownerToken);
-      return {
-        ...(tokenMatches ? { shareId: p.shareId } : {}),
+    // Yalnızca sahip anahtarı eşleşen projeler döner (e-posta tek başına kimlik doğrulamaz)
+    const rows = listSharedProjects(ownerEmailHeader)
+      .filter((p) => timingSafeEqualStr(ownerTokenHeader, p.ownerToken))
+      .map((p) => ({
+        shareId: p.shareId,
         title: p.draft.title,
         actionCode: p.draft.actionCode,
         ownerName: p.ownerName,
@@ -37,15 +37,14 @@ export async function GET(req: NextRequest) {
         collaboratorCount: p.collaborators.length,
         version: p.version,
         updatedAt: p.updatedAt,
-      };
-    });
+      }));
     return NextResponse.json({ projects: rows });
   } catch (err) {
+    console.error("[ErasMoveL Collab] LIST_FAILED", err);
     return NextResponse.json(
       {
         error: "LIST_FAILED",
         messageTr: "Projeler okunamadı.",
-        detail: err instanceof Error ? err.message : String(err),
       },
       { status: 500 }
     );
@@ -76,8 +75,8 @@ export async function POST(req: NextRequest) {
 
     const record = createSharedProjectRecord({
       draft: safeDraft,
-      ownerName: body.ownerName,
-      ownerEmail: body.ownerEmail,
+      ownerName: typeof body.ownerName === "string" ? body.ownerName.slice(0, 120) : undefined,
+      ownerEmail: typeof body.ownerEmail === "string" ? body.ownerEmail.slice(0, 200) : undefined,
       linkAccess,
     });
 
@@ -96,11 +95,11 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (err) {
+    console.error("[ErasMoveL Collab] CREATE_FAILED", err);
     return NextResponse.json(
       {
         error: "CREATE_FAILED",
         messageTr: "Paylaşım odası oluşturulamadı.",
-        detail: err instanceof Error ? err.message : String(err),
       },
       { status: 400 }
     );

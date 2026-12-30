@@ -2513,11 +2513,11 @@ PROJE PARAMETRELERİ:
       expertPanelReport: report,
     });
   } catch (err) {
+    console.error("[ErasMoveL AI] generate-project INVALID_REQUEST", err);
     return NextResponse.json(
       {
         error: "INVALID_REQUEST",
         messageTr: "Proje üretim isteği işlenemedi.",
-        detail: err instanceof Error ? err.message : String(err),
       },
       { status: 400 }
     );

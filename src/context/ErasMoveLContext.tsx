@@ -1145,7 +1145,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
                 {
                   ownerUid: authUser.uid,
                   memberUids: [authUser.uid],
-                  title: draft.title,
+                  title: draft.title.trim() || "Yeni Taslak",
                   actionCode: draft.actionCode,
                   callYear: draft.callYear,
                   durationMonths: draft.durationMonths,
@@ -1169,7 +1169,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
               if (isOwner) {
                 await updateDoc(projectRef, {
                   memberUids: arrayUnion(authUser.uid),
-                  title: draft.title,
+                  title: draft.title.trim() || "Yeni Taslak",
                   actionCode: draft.actionCode,
                   callYear: draft.callYear,
                   durationMonths: draft.durationMonths,
@@ -1179,18 +1179,12 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
                 });
               } else if (isMember) {
                 await updateDoc(projectRef, {
-                  activeEditors: {
-                    ...(data.activeEditors &&
-                    typeof data.activeEditors === "object"
-                      ? data.activeEditors
-                      : {}),
-                    [authUser.uid]: {
-                      uid: authUser.uid,
-                      name: profile.coordinatorName,
-                      countryIso2: profile.countryIso2,
-                      section: "Proje Düzenleme",
-                      lastActiveIso: new Date().toISOString(),
-                    },
+                  [`activeEditors.${authUser.uid}`]: {
+                    uid: authUser.uid,
+                    name: profile.coordinatorName || "Koordinatör",
+                    countryIso2: profile.countryIso2 || "TR",
+                    section: "Proje Düzenleme",
+                    lastActiveIso: new Date().toISOString(),
                   },
                   updatedByUid: authUser.uid,
                   updatedAt: serverTimestamp(),
@@ -1486,9 +1480,10 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
           };
           const knownOwnerUid = activeProjectOwnerUidRef.current;
 
+          const safeTitleForSync = next.title.trim() || "Yeni Taslak";
           if (knownOwnerUid && knownOwnerUid !== authUser.uid) {
             void updateDoc(projectRef, {
-              title: next.title,
+              title: safeTitleForSync,
               actionCode: next.actionCode,
               callYear: next.callYear,
               durationMonths: next.durationMonths,
@@ -1508,7 +1503,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
               {
                 ownerUid: authUser.uid,
                 memberUids: arrayUnion(authUser.uid),
-                title: next.title,
+                title: safeTitleForSync,
                 actionCode: next.actionCode,
                 callYear: next.callYear,
                 durationMonths: next.durationMonths,
@@ -2368,10 +2363,11 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     if (fb && authUser?.isFirebaseAuth && friend.peerUid) {
       const sortedPair = [authUser.uid, friend.peerUid].sort();
       const convId = `dm_${sortedPair[0]}_${sortedPair[1]}`;
+      const convRef = doc(fb.db, "conversations", convId);
       try {
-        await setDoc(
-          doc(fb.db, "conversations", convId),
-          {
+        const existingSnap = await getDoc(convRef);
+        if (!existingSnap.exists()) {
+          await setDoc(convRef, {
             participantUids: sortedPair,
             title: friend.name,
             type: "direct",
@@ -2379,9 +2375,8 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
             createdBy: authUser.uid,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
-          },
-          { merge: true }
-        );
+          });
+        }
         setThreads((prev) =>
           prev.some((t) => t.id === convId)
             ? prev
@@ -2440,10 +2435,11 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     const fb = getFirebaseClient();
     if (fb && authUser?.isFirebaseAuth) {
       const convId = `grp_${group.id}`;
+      const convRef = doc(fb.db, "conversations", convId);
       try {
-        await setDoc(
-          doc(fb.db, "conversations", convId),
-          {
+        const existingSnap = await getDoc(convRef);
+        if (!existingSnap.exists()) {
+          await setDoc(convRef, {
             participantUids: [authUser.uid],
             title: group.title,
             type: "project_group",
@@ -2452,9 +2448,8 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
             createdBy: authUser.uid,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
-          },
-          { merge: true }
-        );
+          });
+        }
         setThreads((prev) =>
           prev.some((t) => t.id === convId)
             ? prev

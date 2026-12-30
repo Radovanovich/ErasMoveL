@@ -135,8 +135,8 @@ export async function GET(req: NextRequest) {
   }
 
   // 2. İleri Coğrafi Kodlama (İl / İlçe / Mahalle / Okul Konumu Araması)
-  const q = (searchParams.get("q") || "").trim();
-  const country = (searchParams.get("country") || "").trim().toUpperCase();
+  const q = (searchParams.get("q") || "").trim().slice(0, 120);
+  const country = (searchParams.get("country") || "").trim().toUpperCase().slice(0, 2);
 
   if (q.length < 2) {
     return NextResponse.json({ results: [] });

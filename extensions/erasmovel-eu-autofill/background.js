@@ -16,13 +16,51 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+const MAX_PAYLOAD_JSON_BYTES = 512 * 1024;
+
+function isTrustedSender(sender) {
+  if (!sender || sender.id !== chrome.runtime.id) return false;
+  const rawUrl = sender.url || sender.origin || "";
+  if (!rawUrl) return false;
+  if (rawUrl.startsWith(`chrome-extension://${chrome.runtime.id}/`)) return true;
+  try {
+    const u = new URL(rawUrl);
+    const h = u.hostname.toLowerCase();
+    if (u.protocol === "http:" && (h === "localhost" || h === "127.0.0.1")) return true;
+    if (u.protocol !== "https:") return false;
+    return (
+      h === "erasmovel.vercel.app" ||
+      h === "erasmovel.com" ||
+      h.endsWith(".erasmovel.com") ||
+      h === "erasmovel.org" ||
+      h.endsWith(".erasmovel.org") ||
+      h === "webgate.ec.europa.eu"
+    );
+  } catch {
+    return false;
+  }
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || typeof msg !== "object") return false;
+  if (!isTrustedSender(sender)) {
+    sendResponse({ ok: false, error: "untrusted_sender_origin" });
+    return false;
+  }
 
   if (msg.type === "ERASMOVEL_STORE_PAYLOAD") {
     const payload = msg.payload;
     if (!payload || payload.schemaVersion !== "euWebformSchemaV1" || !payload.euWebformPayload) {
       sendResponse({ ok: false, error: "invalid_schema_version" });
+      return false;
+    }
+    try {
+      if (JSON.stringify(payload).length > MAX_PAYLOAD_JSON_BYTES) {
+        sendResponse({ ok: false, error: "payload_too_large" });
+        return false;
+      }
+    } catch {
+      sendResponse({ ok: false, error: "invalid_payload" });
       return false;
     }
     const syncedAt = new Date().toISOString();
