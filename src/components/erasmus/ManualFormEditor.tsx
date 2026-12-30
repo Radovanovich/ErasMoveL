@@ -9,10 +9,18 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  MessageSquare,
+  MessageSquarePlus,
   Plus,
   Sparkles,
   Trash2,
 } from "lucide-react";
+import {
+  BubbleRecipientOption,
+  StepNoteBubbleDrawer,
+  StepNoteBubbleItem,
+  isBubbleUnreadForUser,
+} from "./StepNoteBubble";
 import {
   DraftPartnerEntry,
   DraftWorkPackageEntry,
@@ -61,6 +69,17 @@ interface ManualFormEditorProps {
     triggerRef: React.RefObject<HTMLElement | null>
   ) => void;
   onDraftStepWithAi: (step: FormSectionKey) => void;
+  noteBubbles?: StepNoteBubbleItem[];
+  noteRecipients?: BubbleRecipientOption[];
+  currentUserName?: string;
+  onCreateNoteBubble?: (
+    stepKey: FormSectionKey,
+    stepLabel: string,
+    targetUserName: string | null,
+    text: string
+  ) => void;
+  onMarkNoteBubbleRead?: (id: string) => void;
+  onDeleteNoteBubble?: (id: string) => void;
 }
 
 const INPUT_CLASS =
@@ -78,8 +97,15 @@ export function ManualFormEditor({
   onUpdateDraft,
   onOpenExample,
   onDraftStepWithAi,
+  noteBubbles = [],
+  noteRecipients = [],
+  currentUserName = "Koordinatör",
+  onCreateNoteBubble,
+  onMarkNoteBubbleRead,
+  onDeleteNoteBubble,
 }: ManualFormEditorProps) {
   const exampleBtnRef = useRef<HTMLButtonElement>(null);
+  const [bubbleDrawerOpen, setBubbleDrawerOpen] = useState(false);
 
   // Adım 5 (Ortak ekleme formu)
   const [newPartnerOrg, setNewPartnerOrg] = useState("");
@@ -403,6 +429,39 @@ export function ManualFormEditor({
                 >
                   i
                 </button>
+                {(() => {
+                  const stepBubbles = noteBubbles.filter(
+                    (b) => b.stepKey === step.key
+                  );
+                  const stepUnread = stepBubbles.filter((b) =>
+                    isBubbleUnreadForUser(b, currentUserName)
+                  ).length;
+                  if (stepBubbles.length === 0) return null;
+                  return (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectStep(step.key);
+                        setBubbleDrawerOpen(true);
+                      }}
+                      title={`${step.titleTr} — ${stepBubbles.length} not baloncuğu`}
+                      aria-label={`${step.titleTr} not baloncuklarını aç (${stepUnread} okunmamış)`}
+                      className={`relative w-5 h-5 rounded-full inline-flex items-center justify-center border transition-colors ${
+                        isActive
+                          ? "bg-white/25 border-white/70 text-white"
+                          : "bg-rose-50 border-rose-300 text-rose-700 hover:bg-rose-600 hover:text-white"
+                      }`}
+                    >
+                      <MessageSquare className="w-3 h-3" />
+                      {stepUnread > 0 && (
+                        <span className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-red-600 text-white font-mono text-[8.5px] font-bold flex items-center justify-center ring-1 ring-white">
+                          {stepUnread}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })()}
               </span>
             </div>
           );
@@ -458,8 +517,57 @@ export function ManualFormEditor({
               <Sparkles className="w-4 h-4" aria-hidden="true" />
               <span>YZ ile Taslakla</span>
             </button>
+
+            {onCreateNoteBubble && (() => {
+              const currentBubbles = noteBubbles.filter(
+                (b) => b.stepKey === currentStep.key
+              );
+              const currentUnread = currentBubbles.filter((b) =>
+                isBubbleUnreadForUser(b, currentUserName)
+              ).length;
+              return (
+                <button
+                  type="button"
+                  onClick={() => setBubbleDrawerOpen((v) => !v)}
+                  className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border font-label text-label-sm transition-colors ${
+                    bubbleDrawerOpen
+                      ? "bg-light-secondary text-white border-light-secondary"
+                      : "border-light-secondary/60 bg-rose-50/70 text-light-secondary hover:bg-light-secondary hover:text-white"
+                  }`}
+                >
+                  <MessageSquarePlus className="w-4 h-4" aria-hidden="true" />
+                  <span>
+                    Düzenleme Öner
+                    {currentBubbles.length > 0 ? ` (${currentBubbles.length})` : ""}
+                  </span>
+                  {currentUnread > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white font-mono text-[10px] font-bold flex items-center justify-center ring-2 ring-white">
+                      {currentUnread}
+                    </span>
+                  )}
+                </button>
+              );
+            })()}
           </div>
         </header>
+
+        {/* Adım İçi Mesaj / Düzenleme Öneri Baloncukları Paneli */}
+        {onCreateNoteBubble && onMarkNoteBubbleRead && onDeleteNoteBubble && (
+          <StepNoteBubbleDrawer
+            open={bubbleDrawerOpen}
+            stepKey={currentStep.key}
+            stepTitle={currentStep.titleTr}
+            currentUserName={currentUserName}
+            bubbles={noteBubbles.filter((b) => b.stepKey === currentStep.key)}
+            recipients={noteRecipients}
+            onClose={() => setBubbleDrawerOpen(false)}
+            onCreate={(target, text) =>
+              onCreateNoteBubble(currentStep.key, currentStep.titleTr, target, text)
+            }
+            onMarkRead={onMarkNoteBubbleRead}
+            onDelete={onDeleteNoteBubble}
+          />
+        )}
 
         {/* ADIM 1: Çağrı ve Proje Bilgileri */}
         {currentStep.key === "call_context" && (

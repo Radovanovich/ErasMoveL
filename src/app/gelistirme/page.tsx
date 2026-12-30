@@ -26,6 +26,15 @@ import { ProjectShareModal } from "@/components/collaboration/ProjectShareModal"
 import { ManualFormEditor } from "@/components/erasmus/ManualFormEditor";
 import { AiProposalBuilder } from "@/components/erasmus/AiProposalBuilder";
 import { StepExampleDrawer } from "@/components/erasmus/StepExampleDrawer";
+import {
+  BubbleRecipientOption,
+  StepNoteBubbleItem,
+  isBubbleVisibleToUser,
+  loadStoredBubbles,
+  parseCommentToBubble,
+  saveStoredBubbles,
+  subscribeBubblesChannel,
+} from "@/components/erasmus/StepNoteBubble";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
 import { runConsistencyChecks } from "@/lib/erasmus/consistency";
 import {
@@ -68,8 +77,218 @@ export default function CoDevelopmentPage() {
     joinCollaborativeRoom,
     activeEditors,
     firebaseEnabled,
+    colleagues,
+    directoryUsers,
   } = useErasMoveL();
   const t = getUiStrings(locale);
+
+  const currentUserName = profile.coordinatorName?.trim() || "Koordinatör";
+  const projectKey = activeRoomCode || "default";
+
+  // Adım içi düzenleme önerisi & mesaj baloncukları
+  const [noteBubbles, setNoteBubbles] = useState<StepNoteBubbleItem[]>([]);
+
+  useEffect(() => {
+    setNoteBubbles(loadStoredBubbles());
+    return subscribeBubblesChannel((items) => setNoteBubbles(items));
+  }, []);
+
+  // Uzaktan Firestore comments üzerinden gelen [BALONCUK] etiketli notları birleştir
+  useEffect(() => {
+    if (!comments.length) return;
+    setNoteBubbles((prev) => {
+      let changed = false;
+      const next = [...prev];
+      for (const cm of comments) {
+        const parsed = parseCommentToBubble(
+          cm.id,
+          projectKey,
+          cm.author,
+          cm.countryIso2,
+          cm.sectionLabel,
+          cm.text,
+          cm.createdAt,
+          "call_context"
+        );
+        if (!parsed) continue;
+        const alreadyExists = next.some(
+          (item) =>
+            item.id === parsed.id ||
+            (item.projectKey === parsed.projectKey &&
+              item.stepKey === parsed.stepKey &&
+              item.authorName.trim().toLowerCase() ===
+                parsed.authorName.trim().toLowerCase() &&
+              item.text.trim() === parsed.text.trim())
+        );
+        if (!alreadyExists) {
+          next.unshift(parsed);
+          changed = true;
+        }
+      }
+      if (changed) {
+        saveStoredBubbles(next);
+        return next;
+      }
+      return prev;
+    });
+  }, [comments, projectKey]);
+
+  const noteRecipients = useMemo<BubbleRecipientOption[]>(() => {
+    const me = currentUserName.trim().toLowerCase();
+    const seen = new Set<string>();
+    const list: BubbleRecipientOption[] = [];
+
+    for (const c of colleagues) {
+      const cleanName = c.name.trim();
+      const key = cleanName.toLowerCase();
+      if (!cleanName || key === me || seen.has(key)) continue;
+      seen.add(key);
+      list.push({
+        id: c.id,
+        name: cleanName,
+        subtitle: [c.countryIso2, c.institution || c.roleTitle]
+          .filter(Boolean)
+          .join(" · "),
+      });
+    }
+
+    for (const u of directoryUsers) {
+      const cleanName = u.displayName.trim();
+      const key = cleanName.toLowerCase();
+      if (!cleanName || key === me || seen.has(key)) continue;
+      seen.add(key);
+      list.push({
+        id: u.uid,
+        name: cleanName,
+        subtitle: [u.countryIso2, u.institutionName].filter(Boolean).join(" · "),
+      });
+    }
+
+    return list;
+  }, [colleagues, directoryUsers, currentUserName]);
+
+  const visibleNoteBubbles = useMemo(
+    () =>
+      noteBubbles.filter((b) =>
+        isBubbleVisibleToUser(b, projectKey, currentUserName)
+      ),
+    [noteBubbles, projectKey, currentUserName]
+  );
+
+  const visibleComments = useMemo(() => {
+    const me = currentUserName.trim().toLowerCase();
+    return comments
+      .map((cm) => {
+        const parsedBubble = parseCommentToBubble(
+          cm.id,
+          projectKey,
+          cm.author,
+          cm.countryIso2,
+          cm.sectionLabel,
+          cm.text,
+          cm.createdAt,
+          "call_context"
+        );
+        return { cm, parsedBubble };
+      })
+      .filter(({ parsedBubble }) => {
+        if (!parsedBubble) return true;
+        if (!isBubbleVisibleToUser(parsedBubble, projectKey, currentUserName)) {
+          return false;
+        }
+        const matchedLocal = noteBubbles.find(
+          (b) =>
+            b.id === parsedBubble.id ||
+            (b.projectKey === parsedBubble.projectKey &&
+              b.stepKey === parsedBubble.stepKey &&
+              b.authorName.trim().toLowerCase() ===
+                parsedBubble.authorName.trim().toLowerCase() &&
+              b.text.trim() === parsedBubble.text.trim())
+        );
+        if (
+          matchedLocal &&
+          (matchedLocal.dismissedBy || []).some(
+            (n) => n.trim().toLowerCase() === me
+          )
+        ) {
+          return false;
+        }
+        return true;
+      });
+  }, [comments, noteBubbles, projectKey, currentUserName]);
+
+  const handleCreateNoteBubble = (
+    stepKey: FormSectionKey,
+    stepLabel: string,
+    targetUserName: string | null,
+    text: string
+  ) => {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    const item: StepNoteBubbleItem = {
+      id: `nb-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      projectKey,
+      stepKey,
+      stepLabel,
+      authorName: currentUserName,
+      authorCountry: profile.countryIso2 || "TR",
+      targetUserName,
+      text,
+      createdAtLabel: `Bugün ${hh}:${mm}`,
+      readBy: [],
+      dismissedBy: [],
+    };
+    setNoteBubbles((prev) => {
+      const next = [item, ...prev];
+      saveStoredBubbles(next);
+      return next;
+    });
+    const encodedTarget = targetUserName?.trim() || "GENEL";
+    addComment(
+      stepLabel,
+      `[BALONCUK][STEP:${stepKey}][HEDEF:${encodedTarget}] ${text}`
+    );
+  };
+
+  const handleMarkNoteBubbleRead = (id: string) => {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    const me = currentUserName.trim().toLowerCase();
+    setNoteBubbles((prev) => {
+      const next = prev.map((b) => {
+        if (b.id !== id) return b;
+        if (b.readBy.some((r) => r.name.trim().toLowerCase() === me)) return b;
+        return {
+          ...b,
+          readBy: [
+            ...b.readBy,
+            { name: currentUserName, atLabel: `${hh}:${mm}` },
+          ],
+        };
+      });
+      saveStoredBubbles(next);
+      return next;
+    });
+  };
+
+  const handleDeleteNoteBubble = (id: string) => {
+    const me = currentUserName.trim().toLowerCase();
+    setNoteBubbles((prev) => {
+      const next = prev.map((b) => {
+        if (b.id !== id) return b;
+        const existing = b.dismissedBy || [];
+        if (existing.some((n) => n.trim().toLowerCase() === me)) return b;
+        return {
+          ...b,
+          dismissedBy: [...existing, currentUserName],
+        };
+      });
+      saveStoredBubbles(next);
+      return next;
+    });
+  };
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("manual_form");
   const [activeManualStep, setActiveManualStep] =
@@ -480,6 +699,12 @@ export default function CoDevelopmentPage() {
                   setAiFocusSection(step);
                   setActiveTab("ai_builder");
                 }}
+                noteBubbles={visibleNoteBubbles}
+                noteRecipients={noteRecipients}
+                currentUserName={currentUserName}
+                onCreateNoteBubble={handleCreateNoteBubble}
+                onMarkNoteBubbleRead={handleMarkNoteBubbleRead}
+                onDeleteNoteBubble={handleDeleteNoteBubble}
               />
             )}
 
@@ -930,29 +1155,40 @@ export default function CoDevelopmentPage() {
                 {t.reviewCommentsTitle}
               </span>
               <span className="font-mono text-mono-sm text-light-primary">
-                {comments.length}
+                {visibleComments.length}
               </span>
             </div>
 
             <div className="flex flex-col gap-2 max-h-[380px] overflow-y-auto pr-1">
-              {comments.map((cm) => (
-                <div
-                  key={cm.id}
-                  className="p-2.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1 text-body-sm"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-label text-label-sm text-light-primary">
-                      {cm.author} ({cm.countryIso2})
-                    </span>
-                    <span className="text-[11px] text-light-on-surface-variant">
-                      {cm.createdAt}
-                    </span>
+              {visibleComments.map(({ cm, parsedBubble }) => (
+                  <div
+                    key={cm.id}
+                    className="p-2.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1 text-body-sm"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-label text-label-sm text-light-primary">
+                        {cm.author} ({cm.countryIso2})
+                      </span>
+                      <span className="text-[11px] text-light-on-surface-variant">
+                        {cm.createdAt}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant w-fit">
+                        {cm.sectionLabel}
+                      </span>
+                      {parsedBubble && (
+                        <span className="font-label text-[10px] px-1.5 py-0.5 rounded-full bg-pink-100 text-pink-900 border border-pink-200 w-fit">
+                          {parsedBubble.targetUserName
+                            ? `Öneri · @${parsedBubble.targetUserName}`
+                            : "Öneri · Genel"}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-light-on-surface">
+                      {parsedBubble ? parsedBubble.text : cm.text}
+                    </p>
                   </div>
-                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant w-fit">
-                    {cm.sectionLabel}
-                  </span>
-                  <p className="text-light-on-surface">{cm.text}</p>
-                </div>
               ))}
             </div>
 
