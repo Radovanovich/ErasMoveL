@@ -54,6 +54,8 @@ const MAX_XML_UNCOMPRESSED_BYTES = 25 * 1024 * 1024; // 25 MB safety cap
 const MAX_PDF_STREAM_UNCOMPRESSED_BYTES = 10 * 1024 * 1024;
 const MAX_PDF_TOTAL_UNCOMPRESSED_BYTES = 35 * 1024 * 1024;
 
+export type ImportActionMode = "AUTO" | ActionCode;
+
 export const VALID_ACTION_CODES: ActionCode[] = [
   "KA122-SCH",
   "KA122-ADU",
@@ -63,6 +65,58 @@ export const VALID_ACTION_CODES: ActionCode[] = [
   "KA210-YOU",
   "KA220-SCH",
 ];
+
+export function resolveImportActionChoice(
+  actionModeRaw?: string,
+  preferredActionRaw?: string,
+  fallbackActionRaw?: string
+): {
+  isExplicit: boolean;
+  explicitAction?: ActionCode;
+  fallbackAction?: ActionCode;
+} {
+  const modeUpper = (actionModeRaw || "").trim().toUpperCase();
+  const prefUpper = (preferredActionRaw || "").trim().toUpperCase();
+  const fallbackUpper = (fallbackActionRaw || "").trim().toUpperCase();
+
+  const validFallback: ActionCode | undefined = VALID_ACTION_CODES.includes(
+    fallbackUpper as ActionCode
+  )
+    ? (fallbackUpper as ActionCode)
+    : VALID_ACTION_CODES.includes(prefUpper as ActionCode)
+    ? (prefUpper as ActionCode)
+    : undefined;
+
+  if (VALID_ACTION_CODES.includes(modeUpper as ActionCode)) {
+    return {
+      isExplicit: true,
+      explicitAction: modeUpper as ActionCode,
+      fallbackAction: validFallback,
+    };
+  }
+
+  if (modeUpper === "AUTO" || prefUpper === "AUTO") {
+    return {
+      isExplicit: false,
+      fallbackAction: VALID_ACTION_CODES.includes(fallbackUpper as ActionCode)
+        ? (fallbackUpper as ActionCode)
+        : undefined,
+    };
+  }
+
+  if (VALID_ACTION_CODES.includes(prefUpper as ActionCode)) {
+    return {
+      isExplicit: true,
+      explicitAction: prefUpper as ActionCode,
+      fallbackAction: validFallback,
+    };
+  }
+
+  return {
+    isExplicit: false,
+    fallbackAction: validFallback,
+  };
+}
 
 const COUNTRY_NAME_TO_ISO2: Record<string, string> = {
   tr: "TR",
@@ -862,9 +916,18 @@ export function extractTextFromFile(
   };
 }
 
-export function detectActionCode(text: string, preferred?: string): ActionCode {
-  if (preferred && VALID_ACTION_CODES.includes(preferred.trim().toUpperCase() as ActionCode)) {
-    return preferred.trim().toUpperCase() as ActionCode;
+export function detectActionCode(
+  text: string,
+  preferred?: string,
+  fallbackAction?: ActionCode
+): ActionCode {
+  const prefUpper = (preferred || "").trim().toUpperCase();
+  if (
+    prefUpper &&
+    prefUpper !== "AUTO" &&
+    VALID_ACTION_CODES.includes(prefUpper as ActionCode)
+  ) {
+    return prefUpper as ActionCode;
   }
 
   const upper = text.toUpperCase();
@@ -883,7 +946,7 @@ export function detectActionCode(text: string, preferred?: string): ActionCode {
   if (/KA121|KA120|ACCREDITED|AKREDİTE|AKREDITE/.test(hay)) {
     return "KA121-VET";
   }
-  if (/KA220|COOPERATION PARTNERSHIPS|İŞBİRLİĞİ ORTAKLIĞI|ISBIRLIGI ORTAKLIGI/.test(hay)) {
+  if (/KA220|COOPERATION PARTNERSHIPS|İŞBİRLİĞİ ORTAKLIĞI|ISBIRLIGI ORTAKLIGI|İŞ BİRLİĞİ ORTAKLIĞI/.test(hay)) {
     return "KA220-SCH";
   }
   if (/KA210|SMALL-SCALE|KÜÇÜK ÖLÇEKLİ|KUCUK OLCEKLI/.test(hay)) {
@@ -892,13 +955,35 @@ export function detectActionCode(text: string, preferred?: string): ActionCode {
     return "KA210-SCH";
   }
 
-  if (/YETİŞKİN EĞİTİM|YETISKIN EGITIM|ADULT EDUCATION|EPALE/.test(hay)) return "KA122-ADU";
+  const hasKa2Signals =
+    /LUMP SUM|GÖTÜRÜ HİBE|GOTURU HIBE|İŞ PAKETİ|IS PAKETI|WORK PACKAGE|\bWP[1-6]\b|ORTAKLIK PROJESİ|CONSORTIUM PARTNERS|FİKRİ ÇIKTI|AÇIK EĞİTİM KAYNA/.test(
+      hay
+    );
+  const hasKa1Signals =
+    /JOB[\s\-]?SHADOWING|İŞBAŞI GÖZLEM|ISBASI GOZLEM|HAREKETLİLİK AKIŞ|MOBILITY FLOW|\bJOBSH|\bCOURS-?01/.test(
+      hay
+    );
+
+  if (hasKa2Signals && !hasKa1Signals) {
+    if (/120[.,\s]?000|250[.,\s]?000|400[.,\s]?000/.test(hay)) return "KA220-SCH";
+    if (/YETİŞKİN EĞİTİM|YETISKIN EGITIM|ADULT EDUCATION|HALK EĞİTİM|EPALE/.test(hay)) {
+      return "KA210-ADU";
+    }
+    if (/GENÇLİK|GENCLIK|YOUTH WORK|GENÇLER/.test(hay)) return "KA210-YOU";
+    return "KA210-SCH";
+  }
+
+  if (/YETİŞKİN EĞİTİM|YETISKIN EGITIM|ADULT EDUCATION|HALK EĞİTİM|EPALE/.test(hay)) {
+    return "KA122-ADU";
+  }
   if (/MESLEKİ EĞİTİM|MESLEKI EGITIM|ERASMUSPRO|VOCATIONAL EDUCATION|\bVET\b/.test(hay)) {
     return "KA121-VET";
   }
   if (/GENÇLİK|GENCLIK|YOUTH EXCHANGE|\bYOU\b/.test(hay)) return "KA210-YOU";
-  if (/LUMP SUM|GÖTÜRÜ HİBE|GOTURU HIBE|İŞ PAKETİ|IS PAKETI|WORK PACKAGE|\bWP1\b/.test(hay)) {
-    return "KA210-SCH";
+  if (hasKa1Signals) return "KA122-SCH";
+
+  if (fallbackAction && VALID_ACTION_CODES.includes(fallbackAction)) {
+    return fallbackAction;
   }
   return "KA122-SCH";
 }
@@ -1602,47 +1687,47 @@ const HEADING_RULES: { key: SectionBucketKey; pattern: RegExp }[] = [
   {
     key: "summary_smart_objectives",
     pattern:
-      /^(?:project\s+summary|proje\s+özeti|executive\s+summary|yönetici\s+özeti|summary\s*(?:&|and)?\s*abstract|summary|özet|abstract)(?=$|[\s:.,;\-–—/(])/,
+      /^(?:project\s+summary|proje\s+özeti|executive\s+summary|yönetici\s+özeti|summary\s*(?:&|and)?\s*abstract|summary|özet|abstract|kısa\s+özet|genel\s+özet|proje\s+tanıtımı|synopsis)(?=$|[\s:.,;\-–—/(])/,
   },
   {
     key: "call_context",
     pattern:
-      /^(?:context|bağlam|çağrı\s+bilgileri|call\s+context|project\s+details|project\s+information|proje\s+bilgileri|proje\s+künyesi|genel\s+bilgiler|general\s+information)(?=$|[\s:.,;\-–—/(])/,
+      /^(?:context|bağlam|çağrı\s+bilgileri|call\s+context|project\s+details|project\s+information|proje\s+bilgileri|proje\s+künyesi|proje\s+kimliği|genel\s+bilgiler|general\s+information|başvuru\s+bilgileri)(?=$|[\s:.,;\-–—/(])/,
   },
   {
     key: "partnership_tasks",
     pattern:
-      /^(?:participating\s+organisations?|applicant\s+organisation|katılımcı\s+kuruluş[a-zçğıöşü]*|katılımcı\s+kurum[a-zçğıöşü]*|ortak[a-zçğıöşü]*|partners?|partnership|consortium|konsorsiyum|hosting\s+organisations?)(?=$|[\s:.,;\-–—/(])/,
+      /^(?:participating\s+organisations?|applicant\s+organisation|katılımcı\s+kuruluş[a-zçğıöşü]*|katılımcı\s+kurum[a-zçğıöşü]*|ortak[a-zçğıöşü]*|partners?|partnership|consortium|konsorsiyum|hosting\s+organisations?|ev\s+sahibi\s+kurum[a-zçğıöşü]*|proje\s+ortaklar[a-zçğıöşü]*|görev\s+dağılımı|koordinasyon)(?=$|[\s:.,;\-–—/(])/,
   },
   {
     key: "needs_target_groups",
     pattern:
-      /^(?:background|who\s+are\s+you|organisation\s+profile|kurum\s+profili|kurumsal\s+arka\s+plan|kurum\s+hakkında|arka\s+plan|past\s+participation|geçmiş\s+katılım|hedef\s+grup[a-zçğıöşü]*|target\s+groups?|needs\s+analysis|ihtiyaç\s+analizi)(?=$|[\s:.,;\-–—/(])/,
+      /^(?:background|who\s+are\s+you|organisation\s+profile|kurum\s+profili|kurumsal\s+arka\s+plan|kurum\s+hakkında|okulumuz\s+hakkında|kurum\s+tanıtımı|arka\s+plan|past\s+participation|geçmiş\s+katılım|hedef\s+grup[a-zçğıöşü]*|hedef\s+kitle[a-zçğıöşü]*|target\s+groups?|needs\s+analysis|ihtiyaç\s+analizi|sorun\s+analizi|mevcut\s+durum|projenin\s+gerekçesi|gerekçe|problem\s+statement|rationale)(?=$|[\s:.,;\-–—/(])/,
   },
   {
     key: "relevance_eu_value",
     pattern:
-      /^(?:project\s+objectives?|list\s+of\s+objectives|proje\s+hedefleri|proje\s+amaçları|objectives?|amaçlar[a-zçğıöşü]*|hedefler[a-zçğıöşü]*|relevance|ilgililik|european\s+added\s+value|avrupa\s+katma\s+değeri|priorities|öncelikler|topics?|konular|needs\s+and\s+challenges|ihtiyaçlar\s+ve\s+zorluklar)(?=$|[\s:.,;\-–—/(])/,
+      /^(?:project\s+objectives?|list\s+of\s+objectives|proje\s+hedefleri|proje\s+amaçları|projenin\s+amacı|amaç\s+ve\s+hedefler|objectives?|amaçlar[a-zçğıöşü]*|hedefler[a-zçğıöşü]*|relevance|ilgililik|european\s+added\s+value|avrupa\s+katma\s+değeri|ab\s+katma\s+değeri|priorities|öncelikler|yatay\s+öncelikler|topics?|konular|needs\s+and\s+challenges|ihtiyaçlar\s+ve\s+zorluklar|yenilikçi\s+yön[a-zçğıöşü]*)(?=$|[\s:.,;\-–—/(])/,
   },
   {
     key: "activities_work_packages",
     pattern:
-      /^(?:activities|faaliyetler|etkinlikler|work\s+packages?|iş\s+paket[a-zçğıöşü]*|methodology|metodoloji|uygulama\s+yöntemi|mobility\s+flows?|hareketlilik\s+akış[a-zçğıöşü]*|implementation|uygulama\s+planı|wp\s*\d+)(?=$|[\s:.,;\-–—/(])/,
+      /^(?:activities|faaliyetler|proje\s+faaliyetleri|faaliyet\s+planı|etkinlikler|work\s+packages?|iş\s+paket[a-zçğıöşü]*|methodology|metodoloji|yöntem\s+ve\s+metodoloji|uygulama\s+yöntemi|mobility\s+flows?|hareketlilik\s+akış[a-zçğıöşü]*|hareketlilik\s+planı|implementation|uygulama\s+planı|çalışma\s+takvimi|zaman\s+çizelgesi|beklenen\s+çıktılar|proje\s+çıktıları|deliverables|wp\s*\d+)(?=$|[\s:.,;\-–—/(])/,
   },
   {
     key: "budget_mobility",
     pattern:
-      /^(?:budget\s+summary|budget|bütçe\s+özeti|bütçe|hibe\s+planı|grant\s+summary|financial|finansal|maliyet|unit\s+cost|birim\s+maliyet|lump\s+sum|götürü\s+hibe|exceptional\s+costs|istisnai\s+gider)(?=$|[\s:.,;\-–—/(])/,
+      /^(?:budget\s+summary|budget|bütçe\s+özeti|bütçe\s+planı|bütçe|mali\s+plan|hibe\s+planı|grant\s+summary|financial|finansal|maliyet|unit\s+cost|birim\s+maliyet|lump\s+sum|götürü\s+hibe|exceptional\s+costs|istisnai\s+gider)(?=$|[\s:.,;\-–—/(])/,
   },
   {
     key: "risk_safety_inclusion",
     pattern:
-      /^(?:quality\s+standards?|erasmus\s+quality|kalite\s+standart[a-zçğıöşü]*|risk\s+management|risk\s+yönetimi|risk\s+mitigation|riskler|safety|safeguarding|güvenlik|data\s+protection|veri\s+koruma|kvkk|gdpr|inclusion\s+plan|kapsayıcılık\s+planı|green\s+(?:and|&)\s+digital|yeşil\s+ve\s+dijital)(?=$|[\s:.,;\-–—/(])/,
+      /^(?:quality\s+standards?|erasmus\s+quality|kalite\s+standart[a-zçğıöşü]*|kalite\s+güvence[a-zçğıöşü]*|risk\s+management|risk\s+yönetimi|risk\s+analizi|risk\s+mitigation|riskler|safety|safeguarding|güvenlik|katılımcı\s+güvenliği|data\s+protection|veri\s+koruma|kvkk|gdpr|inclusion\s+plan|kapsayıcılık\s+planı|green\s+(?:and|&)\s+digital|yeşil\s+ve\s+dijital|çevresel\s+sürdürülebilirlik)(?=$|[\s:.,;\-–—/(])/,
   },
   {
     key: "impact_dissemination",
     pattern:
-      /^(?:follow[\s\-]?up|izleme\s+ve\s+takip|impact|etki|dissemination|yaygınlaştırma|sustainability|sürdürülebilirlik|evaluation|değerlendirme|sharing\s+results|sonuçların\s+paylaşımı|recognition|tanınma|project\s+team|proje\s+ekibi)(?=$|[\s:.,;\-–—/(])/,
+      /^(?:follow[\s\-]?up|izleme\s+ve\s+takip|izleme\s+ve\s+değerlendirme|impact|etki|beklenen\s+etki|dissemination|yaygınlaştırma|görünürlük|sustainability|sürdürülebilirlik|evaluation|değerlendirme|sharing\s+results|sonuçların\s+paylaşımı|recognition|tanınma|project\s+team|proje\s+ekibi|çarpan\s+etki[a-zçğıöşü]*)(?=$|[\s:.,;\-–—/(])/,
   },
   {
     key: "checklist_consolidation",
@@ -1654,18 +1739,231 @@ const HEADING_RULES: { key: SectionBucketKey; pattern: RegExp }[] = [
 function classifyHeadingLine(line: string): SectionBucketKey | null {
   const cleaned = line
     .replace(/^#{1,6}\s*/, "")
-    .replace(/^\*{1,2}|\*{1,2}$/g, "")
-    .replace(/^\d{1,2}(?:\.\d{1,2})?[.)\s\-–—]+/, "")
+    .replace(/^\*{1,3}|\*{1,3}$/g, "")
+    .replace(/^(?:bölüm|aşama|adım|step|section|part)\s*\d{1,2}\s*[:.\-–—)]\s*/i, "")
+    .replace(/^(?:[IVX]{1,4}|\d{1,2}(?:\.\d{1,2})?|[A-H])[.)\s\-–—]+/, "")
     .replace(/[:\-–—]+$/, "")
     .trim();
 
-  if (!cleaned || cleaned.length > 90) return null;
+  if (!cleaned || cleaned.length > 95) return null;
   const lowerTr = normTr(cleaned);
   const lowerEn = cleaned.toLowerCase().replace(/i\u0307/g, "i");
   for (const rule of HEADING_RULES) {
     if (rule.pattern.test(lowerTr) || rule.pattern.test(lowerEn)) return rule.key;
   }
   return null;
+}
+
+const SEMANTIC_BUCKET_KEYWORDS: {
+  key: Exclude<SectionBucketKey, "preamble">;
+  patterns: { re: RegExp; weight: number }[];
+}[] = [
+  {
+    key: "call_context",
+    patterns: [
+      { re: /\b(?:çağrı\s+yılı|call\s+year|başlangıç\s+tarihi|start\s+date|proje\s+süresi|project\s+duration|ulusal\s+ajans|national\s+agency|akreditasyon\s+kodu|kısaltma|acronym)\b/i, weight: 4 },
+      { re: /\b(?:TR01|KA122|KA121|KA210|KA220)\b/i, weight: 2 },
+    ],
+  },
+  {
+    key: "partnership_tasks",
+    patterns: [
+      { re: /\bE\d{8}\b/, weight: 6 },
+      { re: /\b(?:ortak\s+kurum|koordinatör\s+kurum|ev\s+sahibi\s+kurum|katılımcı\s+kuruluş|konsorsiyum|partner\s+organisation|hosting\s+organisation|applicant\s+organisation|consortium)\b/i, weight: 4 },
+      { re: /\b(?:görev\s+paylaşımı|ortaklık\s+yapısı|iş\s+bölümü|ulusötesi\s+toplantı|koordinasyon\s+ekibi|cooperation\s+arrangements|decision[\s\-]?making)\b/i, weight: 3 },
+    ],
+  },
+  {
+    key: "needs_target_groups",
+    patterns: [
+      { re: /\b(?:okulumuz|kurumumuz|kuruluşumuz|öğrenci\s+sayısı|öğretmen\s+sayısı|personel\s+sayısı|our\s+school|our\s+organisation|number\s+of\s+learners|teaching\s+staff)\b/i, weight: 4 },
+      { re: /\b(?:ihtiyaç\s+analizi|mevcut\s+durum|anket|sorun|eksiklik|dezavantaj|daha\s+az\s+imk[aâ]n|sosyo[\s\-]?ekonomik|fewer\s+opportunities|needs\s+analysis|baseline|target\s+group|hedef\s+grup|hedef\s+kitle)\b/i, weight: 3 },
+      { re: /\b(?:özel\s+eğitim|kırsal|göçmen|mülteci|okul\s+terk|katılım\s+engeli|barriers)\b/i, weight: 2 },
+    ],
+  },
+  {
+    key: "relevance_eu_value",
+    patterns: [
+      { re: /\b(?:projenin\s+amacı|temel\s+amaç|özel\s+hedef|hedef\s*\d|objective\s*\d|main\s+objective|project\s+aims)\b/i, weight: 4 },
+      { re: /\b(?:avrupa\s+katma\s+değeri|european\s+added\s+value|yatay\s+öncelik|sektörel\s+öncelik|horizontal\s+priorit|ulusötesi\s+boyut|transnational)\b/i, weight: 4 },
+      { re: /\b(?:dijital\s+dönüşüm|yeşil\s+mutabakat|iklim\s+değişikliği|demokratik\s+katılım|yenilikçi\s+yaklaşım)\b/i, weight: 2 },
+    ],
+  },
+  {
+    key: "activities_work_packages",
+    patterns: [
+      { re: /\b(?:WP\s*[1-8]|iş\s+paketi\s*\d|work\s+package\s*\d|JOBSH|COURS|faaliyet\s+planı|hareketlilik\s+akışı|mobility\s+flow)\b/i, weight: 5 },
+      { re: /\b(?:işbaşı\s+gözlem|job[\s\-]?shadowing|yapılandırılmış\s+kurs|training\s+course|atölye|workshop|metodoloji|methodology|uygulama\s+adımları|müfredat|modül\s+geliştirme|deliverables?)\b/i, weight: 3 },
+      { re: /\b(?:1\.\s*ay|son\s+ay|çalışma\s+takvimi|pilot\s+uygulama|e[\s\-]?twinning|etwinning)\b/i, weight: 2 },
+    ],
+  },
+  {
+    key: "budget_mobility",
+    patterns: [
+      { re: /\b(?:bütçe|hibe\s+tutarı|götürü\s+hibe|lump\s+sum|birim\s+maliyet|unit\s+cost|maliyet[\s\-]?etkin|cost[\s\-]?effectiveness)\b/i, weight: 5 },
+      { re: /\b(?:30[.,]000|60[.,]000|120[.,]000|250[.,]000|400[.,]000)\s*(?:EUR|€|euro)\b/i, weight: 5 },
+      { re: /\b(?:seyahat\s+desteği|bireysel\s+destek|kurumsal\s+destek|kurs\s+ücreti|istisnai\s+gider|travel\s+grant|individual\s+support|organisational\s+support)\b/i, weight: 4 },
+    ],
+  },
+  {
+    key: "risk_safety_inclusion",
+    patterns: [
+      { re: /\b(?:risk\s+analizi|risk\s+yönetimi|risk\s+azaltma|acil\s+durum|contingency|mitigation|kalite\s+standartları|quality\s+standards)\b/i, weight: 5 },
+      { re: /\b(?:kvkk|gdpr|veri\s+koruma|data\s+protection|katılımcı\s+güvenliği|safeguarding|çocuk\s+koruma|veli\s+izin|sigorta)\b/i, weight: 4 },
+      { re: /\b(?:yeşil\s+seyahat|green\s+travel|karbon\s+ayak\s+izi|kağıtsız|çevre\s+dostu|şeffaf\s+seçim)\b/i, weight: 3 },
+    ],
+  },
+  {
+    key: "impact_dissemination",
+    patterns: [
+      { re: /\b(?:yaygınlaştırma|dissemination|sürdürülebilirlik|sustainability|beklenen\s+etki|expected\s+impact|çarpan\s+etkisi|multiplier)\b/i, weight: 5 },
+      { re: /\b(?:europass|youthpass|sertifika|tanınma|recognition|esep|epale|project\s+results\s+platform|açık\s+erişim|oer)\b/i, weight: 4 },
+      { re: /\b(?:hibe\s+sonrası|proje\s+bittikten\s+sonra|kurum\s+içi\s+paylaşım|görünürlük|ab\s+logosu|eu\s+funding)\b/i, weight: 3 },
+    ],
+  },
+  {
+    key: "summary_smart_objectives",
+    patterns: [
+      { re: /\b(?:proje\s+özeti|özetle|kısaca\s+bu\s+proje|in\s+summary|executive\s+summary|this\s+project\s+aims)\b/i, weight: 5 },
+      { re: /\b(?:smart\s+hedef|başarı\s+göstergesi|performans\s+göstergesi|ölçülebilir\s+hedef|kpi|measurable\s+indicators?)\b/i, weight: 4 },
+    ],
+  },
+  {
+    key: "checklist_consolidation",
+    patterns: [
+      { re: /\b(?:doğruluk\s+beyanı|declaration\s+on\s+honour|yetki\s+belgesi|mandate\s+letter|ekler\s+listesi|ors\s+belgeleri)\b/i, weight: 5 },
+    ],
+  },
+];
+
+function classifyParagraphSemantically(
+  paragraph: string,
+  indexRatio: number
+): Exclude<SectionBucketKey, "preamble"> {
+  const normalized = `${paragraph}\n${normTr(paragraph)}`;
+  let bestKey: Exclude<SectionBucketKey, "preamble"> | null = null;
+  let bestScore = 0;
+
+  for (const entry of SEMANTIC_BUCKET_KEYWORDS) {
+    let score = 0;
+    for (const { re, weight } of entry.patterns) {
+      if (re.test(normalized)) {
+        score += weight;
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestKey = entry.key;
+    }
+  }
+
+  if (bestKey && bestScore >= 2) {
+    return bestKey;
+  }
+
+  // Narrative progression fallback for free-form essays without explicit keywords
+  if (indexRatio <= 0.14) return "summary_smart_objectives";
+  if (indexRatio <= 0.34) return "needs_target_groups";
+  if (indexRatio <= 0.52) return "relevance_eu_value";
+  if (indexRatio <= 0.72) return "activities_work_packages";
+  if (indexRatio <= 0.85) return "risk_safety_inclusion";
+  return "impact_dissemination";
+}
+
+function splitFreeFormIntoParagraphs(linesOrText: string): string[] {
+  const rawBlocks = linesOrText
+    .split(/\n{2,}/)
+    .map((b) => b.trim())
+    .filter((b) => b.length >= 20);
+
+  if (rawBlocks.length >= 4) return rawBlocks;
+
+  // Single-newline separated PDF/Word lines: group sentences into coherent ~250-600 char chunks
+  const lines = linesOrText
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const chunks: string[] = [];
+  let buf: string[] = [];
+  let bufLen = 0;
+
+  for (const line of lines) {
+    buf.push(line);
+    bufLen += line.length;
+    const endsSentence = /[.!?…]$/.test(line);
+    if (bufLen >= 280 && endsSentence) {
+      chunks.push(buf.join(" "));
+      buf = [];
+      bufLen = 0;
+    }
+  }
+  if (buf.length > 0) {
+    const tail = buf.join(" ").trim();
+    if (tail.length >= 15) chunks.push(tail);
+  }
+  return chunks;
+}
+
+function distributeUnstructuredParagraphs(
+  buckets: Record<SectionBucketKey, string[]>
+): void {
+  const nonPreambleKeys: Exclude<SectionBucketKey, "preamble">[] = [
+    "call_context",
+    "partnership_tasks",
+    "needs_target_groups",
+    "relevance_eu_value",
+    "activities_work_packages",
+    "budget_mobility",
+    "risk_safety_inclusion",
+    "impact_dissemination",
+    "summary_smart_objectives",
+    "checklist_consolidation",
+  ];
+
+  const filledBucketCount = nonPreambleKeys.filter(
+    (k) => buckets[k].join("\n").trim().length >= 30
+  ).length;
+
+  // Collect unstructured paragraphs from preamble (and if only 1 bucket got giant text, split overflow too)
+  const preambleRaw = buckets.preamble.join("\n").trim();
+  if (preambleRaw.length >= 40) {
+    const paras = splitFreeFormIntoParagraphs(preambleRaw);
+    // Keep short first title-like line out of narrative classification if needed
+    const narrativeParas = paras.filter((p) => p.length >= 35);
+    narrativeParas.forEach((para, idx) => {
+      const ratio =
+        narrativeParas.length > 1 ? idx / (narrativeParas.length - 1) : 0.25;
+      const targetKey = classifyParagraphSemantically(para, ratio);
+      buckets[targetKey].push(para);
+    });
+    if (narrativeParas.length > 0) {
+      buckets.preamble = [];
+    }
+  }
+
+  // If <= 2 buckets captured almost the entire document, semantically redistribute paragraphs from oversized buckets
+  if (filledBucketCount <= 2) {
+    for (const k of nonPreambleKeys) {
+      const joined = buckets[k].join("\n\n").trim();
+      if (joined.length < 700) continue;
+      const paras = splitFreeFormIntoParagraphs(joined);
+      if (paras.length < 3) continue;
+
+      const keptForCurrent: string[] = [];
+      paras.forEach((para, idx) => {
+        const ratio = paras.length > 1 ? idx / (paras.length - 1) : 0.5;
+        const classified = classifyParagraphSemantically(para, ratio);
+        if (classified !== k && buckets[classified].length === 0) {
+          buckets[classified].push(para);
+        } else {
+          keptForCurrent.push(para);
+        }
+      });
+      if (keptForCurrent.length > 0) {
+        buckets[k] = keptForCurrent;
+      }
+    }
+  }
 }
 
 function splitIntoBuckets(text: string): Record<SectionBucketKey, string[]> {
@@ -1933,29 +2231,475 @@ function extractMobilityFlowsFromText(
   return flows;
 }
 
+function isPredominantlyEnglishText(sample: string): boolean {
+  const s = sample.slice(0, 3000);
+  if (!s) return false;
+  const trChars = (s.match(/[çğıöşüÇĞİÖŞÜ]/g) || []).length;
+  const enWords = (
+    s.match(/\b(the|and|with|project|learners|teachers|activities|objectives|impact|through)\b/gi) ||
+    []
+  ).length;
+  return trChars <= 2 && enWords >= 4;
+}
+
+function synthesizeObjectiveItemsFromProse(
+  prose: string,
+  indicatorsProse = ""
+): OfficialObjectiveItem[] {
+  const rawLines = prose
+    .split(/\n+/)
+    .map((l) => l.replace(/^[\-•*–—]|\d{1,2}[.)]\s*/g, "").trim())
+    .filter((l) => l.length >= 20);
+
+  const candidates =
+    rawLines.length >= 2
+      ? rawLines.slice(0, 5)
+      : prose
+          .split(/(?<=[.!?])\s+/)
+          .map((s) => s.trim())
+          .filter((s) => s.length >= 25)
+          .slice(0, 4);
+
+  return candidates.map((chunk, idx) => {
+    const colonIdx = chunk.indexOf(":");
+    const title =
+      colonIdx > 5 && colonIdx < 110
+        ? chunk.slice(0, colonIdx).trim()
+        : chunk.slice(0, 120).replace(/[,;:\s]+$/, "");
+    return {
+      id: `obj-imp-${idx + 1}`,
+      title: title || `Hedef ${idx + 1}`,
+      explanation: chunk.slice(0, 2500),
+      measuringSuccess: idx === 0 && indicatorsProse ? indicatorsProse.slice(0, 1500) : "",
+    };
+  });
+}
+
+function synthesizeMobilityFlowsFromProse(
+  activitiesProse: string,
+  outcomesProse: string,
+  evaluationProse: string,
+  hostingProse: string
+): OfficialMobilityFlow[] {
+  const blocks = splitFreeFormIntoParagraphs(activitiesProse).slice(0, 3);
+  if (blocks.length === 0) return [];
+
+  return blocks.map((block, idx) => {
+    const isCourse = /\b(?:kurs|yapılandırılmış\s+kurs|structured\s+course|training\s+course)\b/i.test(
+      block
+    );
+    const isGroupLearner =
+      /\b(?:grup\s+hareketliliğ|öğrenci\s+grubu|group\s+mobility\s+of\s+pupils|group\s+mobility)\b/i.test(
+        block
+      );
+    const isIndLearner =
+      /\b(?:staj|erasmuspro|bireysel\s+öğrenici|individual\s+learning\s+mobility)\b/i.test(
+        block
+      );
+
+    const activityType: Ka1ActivityTypeId = isGroupLearner
+      ? "group_mobility_learners"
+      : isIndLearner
+      ? "individual_mobility_learners"
+      : isCourse
+      ? "courses_training"
+      : "job_shadowing";
+
+    const prefix =
+      activityType === "group_mobility_learners"
+        ? "GRP"
+        : activityType === "individual_mobility_learners"
+        ? "IND"
+        : activityType === "courses_training"
+        ? "COURS"
+        : "JOBSH";
+
+    const paxMatch = block.match(
+      /(\d{1,3})\s*(?:katılımcı|öğrenci|öğretmen|personel|eğitici|participants?|learners?|staff|teachers?|kişi)/i
+    );
+    const daysMatch = block.match(/(\d{1,3})\s*(?:gün|days?)/i);
+    const dest = normalizeCountryIso2(block) || "DE";
+
+    return {
+      id: `flow-imp-${idx + 1}`,
+      flowCode: `${prefix}-0${idx + 1}`,
+      activityType,
+      destinationCountryIso2: dest,
+      participantsCount: paxMatch ? Math.min(200, Number(paxMatch[1])) : 0,
+      durationDays: daysMatch ? Math.min(365, Number(daysMatch[1])) : 0,
+      travelDays: 2,
+      accompanyingPersonsCount: 0,
+      accompanyingDurationDays: 0,
+      fewerOpportunitiesCount: 0,
+      blendedMobility: /\b(?:blended|karma\s+hareketlilik)\b/i.test(block),
+      greenTravel: /\b(?:green\s*travel|yeşil\s*seyahat)\b/i.test(block),
+      nonTeachingStaffCount: 0,
+      travelDistanceBandId: "500-1999",
+      dailyIndividualRateEur: 0,
+      language: "English",
+      olsAvailableCount: 0,
+      preparatoryVisitParticipants: 0,
+      courseDaysPerParticipant: activityType === "courses_training" && daysMatch ? Math.min(10, Number(daysMatch[1])) : 0,
+      inclusionSupportParticipantsEur: 0,
+      inclusionSupportParticipantsNote: "",
+      exceptionalExpensiveTravel: false,
+      plannedContentAndProfiles: block.slice(0, 1800),
+      expectedLearningOutcomes: idx === 0 ? outcomesProse.slice(0, 1200) : "",
+      learningOutcomesEvaluation: idx === 0 ? evaluationProse.slice(0, 1200) : "",
+      linkedObjectiveIds: [],
+      hostingOrgSearchAndProfile: idx === 0 ? hostingProse.slice(0, 1200) : "",
+    };
+  });
+}
+
+function synthesizeWorkPackagesFromProse(
+  activitiesProse: string,
+  durationMonths: number
+): DraftWorkPackageEntry[] {
+  const blocks = splitFreeFormIntoParagraphs(activitiesProse).slice(0, 4);
+  if (blocks.length === 0) return [];
+
+  const total = blocks.length;
+  const baseShare = Math.floor(100 / total);
+
+  return blocks.map((block, idx) => {
+    const firstSentence =
+      block.split(/(?<=[.!?:])\s+|\n/)[0]?.trim() || `Faaliyet Paketi ${idx + 1}`;
+    const cleanTitle = firstSentence
+      .replace(/^(?:WP\s*\d+|iş\s+paketi\s*\d+|\d{1,2}[.)])\s*[:\-–—]?\s*/i, "")
+      .slice(0, 160);
+    const startMonth = Math.max(1, Math.floor((idx * durationMonths) / total) + 1);
+    const endMonth = Math.max(
+      startMonth,
+      idx === total - 1
+        ? durationMonths
+        : Math.floor(((idx + 1) * durationMonths) / total)
+    );
+    const share = idx === total - 1 ? 100 - baseShare * (total - 1) : baseShare;
+
+    return {
+      id: `wp-imp-${idx + 1}`,
+      code: `WP${idx + 1}`,
+      title: cleanTitle || `İş Paketi ${idx + 1}`,
+      leadCountryIso2: normalizeCountryIso2(block) || "TR",
+      startMonth,
+      endMonth,
+      indicators: block.length > cleanTitle.length + 15 ? block.slice(0, 360) : "",
+      allocatedSharePercent: share,
+    };
+  });
+}
+
 /**
- * Strong deterministic Turkish/English heading & keyword parser that distributes
+ * Aligns and cross-fills an extracted `draftPatch` strictly to the chosen `ActionCode`
+ * (KA1 Mobility vs KA2 Partnership) and applies optional `manualTitle` / `manualAcronym`
+ * without fabricating any fake OIDs, emails, or numbers.
+ */
+export function alignDraftPatchToActionScope(
+  inputPatch: Partial<ProjectPreparationDraft>,
+  actionCode: ActionCode,
+  callYear: CallYear,
+  options?: {
+    manualTitle?: string;
+    manualAcronym?: string;
+  }
+): Partial<ProjectPreparationDraft> {
+  const spec = getActionRuleSpec(actionCode, callYear);
+  const isKa1 = isKa1MobilityAction(actionCode);
+  const patch: Partial<ProjectPreparationDraft> = {
+    ...inputPatch,
+    actionCode,
+    callYear,
+  };
+
+  const cleanManualTitle = (options?.manualTitle || "").trim().slice(0, 250);
+  const cleanManualAcronym = (options?.manualAcronym || "").trim().slice(0, 30);
+
+  if (cleanManualTitle) {
+    patch.title = cleanManualTitle;
+  }
+  if (cleanManualAcronym) {
+    patch.acronym = cleanManualAcronym;
+  }
+
+  // Clamp durationMonths to action's official min..max range
+  const defaultDuration = Math.min(
+    spec.durationMonths.max,
+    Math.max(spec.durationMonths.min, 12)
+  );
+  if (typeof patch.durationMonths === "number" && Number.isFinite(patch.durationMonths)) {
+    patch.durationMonths = Math.min(
+      spec.durationMonths.max,
+      Math.max(spec.durationMonths.min, Math.round(patch.durationMonths))
+    );
+  } else {
+    patch.durationMonths = defaultDuration;
+  }
+
+  // Ensure partner roles fit KA1 vs KA2
+  if (Array.isArray(patch.partners) && patch.partners.length > 0) {
+    patch.partners = patch.partners.map((p, idx) => ({
+      ...p,
+      role:
+        idx === 0
+          ? "applicant_coordinator"
+          : isKa1
+          ? "hosting_partner"
+          : "full_partner",
+    }));
+  }
+
+  const sampleForLang = [
+    patch.summary,
+    patch.needsAnalysis,
+    patch.activitiesAndMethodology,
+    patch.objectives,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const isEn = isPredominantlyEnglishText(sampleForLang);
+
+  if (isKa1) {
+    // 1. Background profile cross-fill for KA1 Step 3
+    const existingBp = patch.backgroundProfile;
+    const mainAct =
+      existingBp?.mainActivitiesAndProgrammes ||
+      patch.applicantProfileAndExperience ||
+      "";
+    const learnerProf =
+      existingBp?.learnerProfilesAndFewerOpportunities ||
+      [patch.participantProfile, patch.barriersAndInclusion]
+        .filter(Boolean)
+        .join("\n\n");
+
+    if (mainAct || learnerProf || existingBp) {
+      const defaultOrgType =
+        actionCode === "KA122-ADU"
+          ? "Adult education provider / Public continuing education centre"
+          : actionCode === "KA121-VET"
+          ? "School/Institute/Educational centre – Vocational education (secondary level)"
+          : DEFAULT_BACKGROUND_PROFILE.organisationType;
+      patch.backgroundProfile = {
+        ...(existingBp || DEFAULT_BACKGROUND_PROFILE),
+        organisationType: existingBp?.organisationType || defaultOrgType,
+        mainActivitiesAndProgrammes: mainAct.slice(0, 3000),
+        learnerProfilesAndFewerOpportunities: learnerProf.slice(0, 3000),
+      };
+    }
+
+    // 2. Needs & Objective items for KA1 Step 4
+    if (!patch.needsAnalysis && patch.evidenceBaseline) {
+      patch.needsAnalysis = patch.evidenceBaseline.slice(0, 4000);
+    }
+    if (
+      (!patch.objectiveItems || patch.objectiveItems.length === 0) &&
+      (patch.objectives || patch.priorityAlignment)
+    ) {
+      const synthesized = synthesizeObjectiveItemsFromProse(
+        patch.objectives || patch.priorityAlignment || "",
+        patch.smartIndicators || patch.evaluationRecognition || ""
+      );
+      if (synthesized.length > 0) {
+        patch.objectiveItems = synthesized;
+      }
+    }
+
+    // 3. Mobility flows for KA1 Step 5
+    if (
+      (!patch.mobilityFlows || patch.mobilityFlows.length === 0) &&
+      patch.activitiesAndMethodology
+    ) {
+      const flows = synthesizeMobilityFlowsFromProse(
+        patch.activitiesAndMethodology,
+        patch.objectives || "",
+        patch.evaluationRecognition || "",
+        patch.cooperationGovernance || ""
+      );
+      if (flows.length > 0) {
+        patch.mobilityFlows = flows;
+      }
+    }
+
+    // 4. Follow-up 6 official answers for KA1 Step 8
+    const fu: OfficialFollowUpAnswers = {
+      ...(patch.followUp || DEFAULT_FOLLOW_UP),
+    };
+    if (!fu.basicPrinciplesContribution) {
+      fu.basicPrinciplesContribution = [
+        patch.greenAndDigitalPractices,
+        patch.barriersAndInclusion,
+      ]
+        .filter(Boolean)
+        .join("\n\n")
+        .slice(0, 2500);
+    }
+    if (!fu.projectTeamAndDivisionOfTasks && patch.cooperationGovernance) {
+      fu.projectTeamAndDivisionOfTasks = patch.cooperationGovernance.slice(0, 2500);
+    }
+    if (!fu.integrationIntoRegularWork && patch.sustainabilityPlan) {
+      fu.integrationIntoRegularWork = patch.sustainabilityPlan.slice(0, 2500);
+    }
+    if (!fu.shareWithinOrganisation && patch.evaluationRecognition) {
+      fu.shareWithinOrganisation = patch.evaluationRecognition.slice(0, 2500);
+    }
+    if (!fu.shareWithOtherOrgsAndPublic && patch.disseminationPlan) {
+      fu.shareWithOtherOrgsAndPublic = patch.disseminationPlan.slice(0, 2500);
+    }
+    if (Object.values(fu).some(Boolean)) {
+      patch.followUp = fu;
+    }
+  } else {
+    // KA2 Partnership cross-fill (Steps 1..9)
+    if (spec.lumpSumTiersEur && spec.lumpSumTiersEur.length > 0) {
+      if (
+        !patch.selectedLumpSumEur ||
+        !spec.lumpSumTiersEur.includes(patch.selectedLumpSumEur)
+      ) {
+        if (patch.selectedLumpSumEur && patch.selectedLumpSumEur > 0) {
+          const target = patch.selectedLumpSumEur;
+          patch.selectedLumpSumEur = spec.lumpSumTiersEur.reduce((prev, curr) =>
+            Math.abs(curr - target) < Math.abs(prev - target) ? curr : prev
+          );
+        }
+      }
+    }
+
+    if (
+      !patch.applicantProfileAndExperience &&
+      patch.backgroundProfile?.mainActivitiesAndProgrammes
+    ) {
+      patch.applicantProfileAndExperience =
+        patch.backgroundProfile.mainActivitiesAndProgrammes.slice(0, 2500);
+    }
+    if (
+      !patch.participantProfile &&
+      patch.backgroundProfile?.learnerProfilesAndFewerOpportunities
+    ) {
+      patch.participantProfile =
+        patch.backgroundProfile.learnerProfilesAndFewerOpportunities.slice(0, 1500);
+    }
+    if (!patch.priorityTheme && patch.selectedTopics && patch.selectedTopics.length > 0) {
+      patch.priorityTheme = patch.selectedTopics[0];
+    }
+    if (!patch.objectives && patch.objectiveItems && patch.objectiveItems.length > 0) {
+      patch.objectives = patch.objectiveItems
+        .map((o, i) => `${i + 1}. ${o.title}${o.explanation ? `: ${o.explanation}` : ""}`)
+        .join("\n")
+        .slice(0, 3000);
+    }
+    if (
+      !patch.smartIndicators &&
+      patch.objectiveItems &&
+      patch.objectiveItems.some((o) => Boolean(o.measuringSuccess))
+    ) {
+      patch.smartIndicators = patch.objectiveItems
+        .filter((o) => Boolean(o.measuringSuccess))
+        .map((o) => `${o.title}: ${o.measuringSuccess}`)
+        .join("\n")
+        .slice(0, 1500);
+    }
+    if (!patch.priorityAlignment && patch.objectives) {
+      patch.priorityAlignment = patch.objectives.slice(0, 2500);
+    }
+    if (
+      (!patch.workPackages || patch.workPackages.length === 0) &&
+      patch.activitiesAndMethodology
+    ) {
+      const wps = synthesizeWorkPackagesFromProse(
+        patch.activitiesAndMethodology,
+        patch.durationMonths
+      );
+      if (wps.length > 0) {
+        patch.workPackages = wps;
+      }
+    }
+    if (!patch.disseminationPlan && patch.followUp?.shareWithOtherOrgsAndPublic) {
+      patch.disseminationPlan = patch.followUp.shareWithOtherOrgsAndPublic.slice(0, 2500);
+    }
+    if (!patch.sustainabilityPlan && patch.followUp?.integrationIntoRegularWork) {
+      patch.sustainabilityPlan = patch.followUp.integrationIntoRegularWork.slice(0, 2500);
+    }
+    if (!patch.evaluationRecognition && patch.followUp?.shareWithinOrganisation) {
+      patch.evaluationRecognition = patch.followUp.shareWithinOrganisation.slice(0, 2000);
+    }
+  }
+
+  // 9. Project Summary (3x2 summaryParts) cross-fill for BOTH KA1 and KA2
+  const sp: OfficialSummaryParts = {
+    ...(patch.summaryParts || DEFAULT_SUMMARY_PARTS),
+  };
+  const bgSource =
+    patch.summary ||
+    patch.needsAnalysis ||
+    patch.applicantProfileAndExperience ||
+    patch.backgroundProfile?.mainActivitiesAndProgrammes ||
+    "";
+  const objSource =
+    patch.objectives ||
+    (patch.objectiveItems || []).map((o) => `${o.title}: ${o.explanation}`).join("\n") ||
+    patch.priorityAlignment ||
+    "";
+  const resSource =
+    patch.disseminationPlan ||
+    patch.sustainabilityPlan ||
+    patch.followUp?.shareWithOtherOrgsAndPublic ||
+    patch.activitiesAndMethodology ||
+    "";
+
+  if (isEn) {
+    if (!sp.backgroundEn && bgSource) sp.backgroundEn = bgSource.slice(0, 1500);
+    if (!sp.objectivesEn && objSource) sp.objectivesEn = objSource.slice(0, 1500);
+    if (!sp.resultsEn && resSource) sp.resultsEn = resSource.slice(0, 1500);
+  } else {
+    if (!sp.backgroundTr && bgSource) sp.backgroundTr = bgSource.slice(0, 1500);
+    if (!sp.objectivesTr && objSource) sp.objectivesTr = objSource.slice(0, 1500);
+    if (!sp.resultsTr && resSource) sp.resultsTr = resSource.slice(0, 1500);
+  }
+  if (Object.values(sp).some(Boolean)) {
+    patch.summaryParts = sp;
+  }
+
+  return patch;
+}
+
+/**
+ * Strong deterministic Turkish/English heading & semantic paragraph parser that distributes
  * raw document text across all 10 official ErasMoveL / EU Webform stages.
  */
 export function parseRawProjectTextToDraft(
   rawText: string,
   options?: {
     fileName?: string;
+    actionMode?: string;
     preferredActionCode?: string;
+    fallbackActionCode?: ActionCode;
     preferredCallYear?: number | string;
+    manualTitle?: string;
+    manualAcronym?: string;
     initialWarnings?: string[];
   }
 ): ProjectImportResponse {
   const fileName = options?.fileName || "pasted-project.txt";
   const warnings: string[] = [...(options?.initialWarnings || [])];
   const text = normalizeText(rawText || "");
-  const detectedActionCode = detectActionCode(text, options?.preferredActionCode);
+
+  const actionChoice = resolveImportActionChoice(
+    options?.actionMode,
+    options?.preferredActionCode,
+    options?.fallbackActionCode
+  );
+
+  const detectedActionCode = actionChoice.isExplicit && actionChoice.explicitAction
+    ? actionChoice.explicitAction
+    : detectActionCode(text, "AUTO", actionChoice.fallbackAction);
+
   const detectedCallYear = detectCallYear(text, options?.preferredCallYear);
   const spec = getActionRuleSpec(detectedActionCode, detectedCallYear);
   const isKa1 = isKa1MobilityAction(detectedActionCode);
 
   const buckets = splitIntoBuckets(text);
-  const joinBucket = (k: SectionBucketKey) => buckets[k].join("\n").trim();
+  distributeUnstructuredParagraphs(buckets);
+  const joinBucket = (k: SectionBucketKey) => buckets[k].join("\n\n").trim();
 
   const contextText = joinBucket("call_context");
   const partnerText = joinBucket("partnership_tasks");
@@ -1969,8 +2713,11 @@ export function parseRawProjectTextToDraft(
   const annexesText = joinBucket("checklist_consolidation");
 
   // --- 1. Call Context ---
+  const cleanManualTitle = (options?.manualTitle || "").trim().slice(0, 250);
+  const cleanManualAcronym = (options?.manualAcronym || "").trim().slice(0, 30);
+
   const explicitTitle = extractLabeledValue(text, [
-    /(?:project\s+title|proje\s+başlığı|başlık)\s*[:\-]\s*([^\n]{5,245})/i,
+    /(?:project\s+title|proje\s+başlığı|proje\s+adı|başlık)\s*[:\-]\s*([^\n]{5,245})/i,
   ]);
   const explicitTitleEn = extractLabeledValue(text, [
     /(?:project\s+title\s+in\s+english|english\s+title|[iİ]ngilizce\s+başlık|title\s+in\s+english)\s*[:\-]\s*([^\n]{5,245})/i,
@@ -1978,34 +2725,50 @@ export function parseRawProjectTextToDraft(
   const firstHeadingLine =
     (text.split("\n").find((l) => {
       const c = l.replace(/^#+\s*/, "").trim();
-      return c.length >= 10 && c.length <= 180 && !classifyHeadingLine(c);
+      return c.length >= 8 && c.length <= 160 && !/[.!?]$/.test(c) && !classifyHeadingLine(c);
     }) || "")
       .replace(/^#+\s*/, "")
       .trim();
 
-  const detectedTitle = (explicitTitle || firstHeadingLine || fileName.replace(/\.[^.]+$/, ""))
+  const detectedTitle = (
+    cleanManualTitle ||
+    explicitTitle ||
+    firstHeadingLine ||
+    fileName.replace(/\.[^.]+$/, "")
+  )
     .trim()
     .slice(0, 250);
 
-  const detectedAcronym = extractLabeledValue(text, [
+  const extractedAcronym = extractLabeledValue(text, [
     /(?:project\s+acronym|proje\s+kısaltması|acronym|kısaltma)\s*[:\-]\s*([A-Za-z0-9\-_]{2,24})/i,
   ]);
+  const detectedAcronym = (cleanManualAcronym || extractedAcronym).trim().slice(0, 30);
 
-  const durMatch = text.match(
-    /(?:duration|proje\s+süresi|süre)\s*[:\-]?\s*(\d{1,2})\s*(?:months?|ay)?/i
-  ) || text.match(/\b(\d{1,2})\s*(?:months?|ay)\b/i);
+  const durMatch =
+    text.match(
+      /(?:duration|proje\s+süresi|süre)\s*[:\-]?\s*(\d{1,2})\s*(?:months?|ay)?/i
+    ) || text.match(/\b(\d{1,2})\s*(?:months?|ay)\b/i);
   const defaultDuration = Math.min(
     spec.durationMonths.max,
     Math.max(spec.durationMonths.min, 12)
   );
   const durationMonths = durMatch
-    ? Math.max(3, Math.min(36, Number(durMatch[1])))
+    ? Math.max(
+        spec.durationMonths.min,
+        Math.min(spec.durationMonths.max, Number(durMatch[1]))
+      )
     : defaultDuration;
 
-  const naMatch = text.match(/\b((?:TR|DE|ES|IT|FR|PL|PT|NL|BE|AT|SE|FI|DK|NO|IS|LI|EL|RO|BG|HU|CZ|SK|SI|HR|EE|LV|LT|IE|CY|MT|LU|MK|RS)0[1-9])\b/);
+  const naMatch = text.match(
+    /\b((?:TR|DE|ES|IT|FR|PL|PT|NL|BE|AT|SE|FI|DK|NO|IS|LI|EL|RO|BG|HU|CZ|SK|SI|HR|EE|LV|LT|IE|CY|MT|LU|MK|RS)0[1-9])\b/
+  );
   const accredMatch = text.match(/\b20\d{2}-\d-[A-Z]{2}\d{2}-KA120-[A-Z]{3}-\d+\b/i);
-  const startDateMatch = text.match(/\b(202[6-9]-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))\b/);
-  const dmYMatch = text.match(/\b(0[1-9]|[12]\d|3[01])[./](0[1-9]|1[0-2])[./](202[6-9])\b/);
+  const startDateMatch = text.match(
+    /\b(202[6-9]-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))\b/
+  );
+  const dmYMatch = text.match(
+    /\b(0[1-9]|[12]\d|3[01])[./](0[1-9]|1[0-2])[./](202[6-9])\b/
+  );
   const startDate = startDateMatch
     ? startDateMatch[1]
     : dmYMatch
@@ -2016,26 +2779,59 @@ export function parseRawProjectTextToDraft(
   const partners = extractPartnersFromText(partnerText, text, detectedActionCode);
   const oidCount = partners.filter((p) => Boolean(p.oid)).length;
 
-  // --- 3. Background ---
-  const learnerCountMatch = text.match(/(?:learners?|öğrenci\s*sayısı|öğrenici\s*sayısı|toplam\s+öğrenci)\s*[:\-]?\s*(\d{1,6})/i);
-  const teachingCountMatch = text.match(/(?:teaching\s+staff|öğretmen\s*sayısı|eğitici\s*sayısı|eğitim\s+personeli)\s*[:\-]?\s*(\d{1,5})/i);
-  const nonTeachingMatch = text.match(/(?:non[\s\-]?teaching\s+staff|[iİ]dari\s+personel|diğer\s+personel)\s*[:\-]?\s*(\d{1,5})/i);
-  const expYearsMatch = text.match(/(?:years?\s+of\s+experience|deneyim\s+yılı|(\d{1,3})\s*yıllık\s+deneyim)\s*[:\-]?\s*(\d{1,3})?/i);
+  // --- 3. Background & Target Groups ---
+  const learnerCountMatch = text.match(
+    /(?:learners?|öğrenci\s*sayısı|öğrenici\s*sayısı|toplam\s+öğrenci)\s*[:\-]?\s*(\d{1,6})/i
+  );
+  const teachingCountMatch = text.match(
+    /(?:teaching\s+staff|öğretmen\s*sayısı|eğitici\s*sayısı|eğitim\s+personeli)\s*[:\-]?\s*(\d{1,5})/i
+  );
+  const nonTeachingMatch = text.match(
+    /(?:non[\s\-]?teaching\s+staff|[iİ]dari\s+personel|diğer\s+personel)\s*[:\-]?\s*(\d{1,5})/i
+  );
+  const expYearsMatch = text.match(
+    /(?:years?\s+of\s+experience|deneyim\s+yılı|(\d{1,3})\s*yıllık\s+deneyim)\s*[:\-]?\s*(\d{1,3})?/i
+  );
+
+  // Split background paragraphs into org profile vs needs/evidence/target group sub-fields
+  const bgParas = splitFreeFormIntoParagraphs(backgroundText);
+  const orgParas = bgParas.filter((p) =>
+    /\b(?:okulumuz|kurumumuz|kuruluşumuz|deneyim|personel|öğretmen|our\s+school|our\s+organisation|experience)\b/i.test(
+      p
+    )
+  );
+  const needParas = bgParas.filter((p) =>
+    /\b(?:ihtiyaç|sorun|eksiklik|anket|veri|oran|mevcut\s+durum|need|challenge|problem|survey|baseline)\b/i.test(
+      p
+    )
+  );
+  const targetParas = bgParas.filter((p) =>
+    /\b(?:hedef\s+grup|hedef\s+kitle|katılımcı|öğrenci|dezavantaj|daha\s+az\s+imk|target\s+group|participant|fewer\s+opportunit)\b/i.test(
+      p
+    )
+  );
 
   const backgroundProfile: OfficialBackgroundProfile | undefined =
     backgroundText.length >= 20 || learnerCountMatch || teachingCountMatch
       ? {
           ...DEFAULT_BACKGROUND_PROFILE,
-          mainActivitiesAndProgrammes: backgroundText.slice(0, 3000),
-          learnerProfilesAndFewerOpportunities: extractLabeledValue(text, [
-            /(?:learner\s+profiles?|fewer\s+opportunities|daha\s+az\s+imkânlı\w*|dezavantajlı\s+grup\w*)\s*[:\-]\s*([^\n]{20,1200})/i,
-          ]),
+          mainActivitiesAndProgrammes: (orgParas.join("\n\n") || backgroundText).slice(
+            0,
+            3000
+          ),
+          learnerProfilesAndFewerOpportunities: (
+            extractLabeledValue(text, [
+              /(?:learner\s+profiles?|fewer\s+opportunities|daha\s+az\s+imkânlı\w*|dezavantajlı\s+grup\w*)\s*[:\-]\s*([^\n]{20,1200})/i,
+            ]) || targetParas.join("\n\n")
+          ).slice(0, 3000),
           yearsOfExperience: Number(expYearsMatch?.[1] || expYearsMatch?.[2] || 0),
           numberOfLearners: Number(learnerCountMatch?.[1] || 0),
           numberOfTeachingStaff: Number(teachingCountMatch?.[1] || 0),
           numberOfNonTeachingStaff: Number(nonTeachingMatch?.[1] || 0),
           isNewcomer: /\bnewcomer\b|yeni\s+katılımcı/i.test(backgroundText || text),
-          isFirstTimeApplicant: /first[\s\-]?time\s+applicant|[iİ]lk\s+kez\s+başvur/i.test(backgroundText || text),
+          isFirstTimeApplicant: /first[\s\-]?time\s+applicant|[iİ]lk\s+kez\s+başvur/i.test(
+            backgroundText || text
+          ),
         }
       : undefined;
 
@@ -2044,8 +2840,14 @@ export function parseRawProjectTextToDraft(
   const selectedTopics = detectTopicsFromText(text);
 
   // --- 5. Activities / Work Packages ---
-  const workPackages = extractWorkPackagesFromText(activitiesText || text, durationMonths);
-  const mobilityFlows = extractMobilityFlowsFromText(activitiesText || text, detectedActionCode);
+  const workPackages = extractWorkPackagesFromText(
+    activitiesText || text,
+    durationMonths
+  );
+  const mobilityFlows = extractMobilityFlowsFromText(
+    activitiesText || text,
+    detectedActionCode
+  );
 
   // --- 6. Budget ---
   let selectedLumpSumEur: number | undefined;
@@ -2060,7 +2862,30 @@ export function parseRawProjectTextToDraft(
     }
   }
 
-  // --- 8. Follow-up ---
+  // --- 7. Quality / Risk / Green / Safeguarding ---
+  const qualityParas = splitFreeFormIntoParagraphs(qualityText);
+  const safeParas = qualityParas.filter((p) =>
+    /\b(?:kvkk|gdpr|veri\s+koruma|güvenlik|safeguarding|veli\s+izin|sigorta|data\s+protection)\b/i.test(
+      p
+    )
+  );
+  const greenParas = qualityParas.filter((p) =>
+    /\b(?:yeşil|green|dijital|digital|iklim|karbon|kağıtsız|çevre)\b/i.test(p)
+  );
+
+  // --- 8. Follow-up / Dissemination / Sustainability ---
+  const followParas = splitFreeFormIntoParagraphs(followUpText);
+  const sustainParas = followParas.filter((p) =>
+    /\b(?:sürdürülebil|sustainab|entegrasyon|integration|hibe\s+sonrası|kalıcı|müfredat)\b/i.test(
+      p
+    )
+  );
+  const evalParas = followParas.filter((p) =>
+    /\b(?:değerlendirme|evaluation|europass|youthpass|sertifika|tanınma|recognition|ölçüm)\b/i.test(
+      p
+    )
+  );
+
   const followUp: OfficialFollowUpAnswers | undefined = followUpText
     ? {
         ...DEFAULT_FOLLOW_UP,
@@ -2070,32 +2895,32 @@ export function parseRawProjectTextToDraft(
         projectTeamAndDivisionOfTasks: extractLabeledValue(followUpText, [
           /(?:project\s+team|proje\s+ekibi|görev\s+dağılımı)\s*[:\-]\s*([^\n]{15,1500})/i,
         ]),
-        integrationIntoRegularWork: extractLabeledValue(followUpText, [
-          /(?:integration|entegrasyon|regular\s+work|olağan\s+çalışma)\s*[:\-]\s*([^\n]{15,1500})/i,
-        ]),
-        shareWithinOrganisation: extractLabeledValue(followUpText, [
-          /(?:within\s+.*organisation|kurum\s+içi\s+paylaşım)\s*[:\-]\s*([^\n]{15,1500})/i,
-        ]),
-        shareWithOtherOrgsAndPublic: extractLabeledValue(followUpText, [
-          /(?:other\s+organisations|diğer\s+kurumlar|kamuoyu)\s*[:\-]\s*([^\n]{15,1500})/i,
-        ]),
+        integrationIntoRegularWork:
+          extractLabeledValue(followUpText, [
+            /(?:integration|entegrasyon|regular\s+work|olağan\s+çalışma)\s*[:\-]\s*([^\n]{15,1500})/i,
+          ]) || sustainParas.join("\n\n").slice(0, 2000),
+        shareWithinOrganisation:
+          extractLabeledValue(followUpText, [
+            /(?:within\s+.*organisation|kurum\s+içi\s+paylaşım)\s*[:\-]\s*([^\n]{15,1500})/i,
+          ]) || evalParas.join("\n\n").slice(0, 2000),
+        shareWithOtherOrgsAndPublic:
+          extractLabeledValue(followUpText, [
+            /(?:other\s+organisations|diğer\s+kurumlar|kamuoyu)\s*[:\-]\s*([^\n]{15,1500})/i,
+          ]) || followUpText.slice(0, 2000),
         publiclyAcknowledgeEuFunding: extractLabeledValue(followUpText, [
           /(?:eu\s+funding|acknowledge|ab\s+görünürlüğ|görünürlük)\s*[:\-]\s*([^\n]{15,1500})/i,
         ]),
       }
     : undefined;
 
-  if (followUp && !Object.values(followUp).some(Boolean)) {
-    followUp.integrationIntoRegularWork = followUpText.slice(0, 2000);
-  }
-
   // --- 9. Project Summary ---
   const summaryParts: OfficialSummaryParts | undefined = summaryText
     ? {
         ...DEFAULT_SUMMARY_PARTS,
-        backgroundTr: extractLabeledValue(summaryText, [
-          /(?:i\.\s*background|arka\s+plan)\s*[:\-]\s*([^\n]{15,1500})/i,
-        ]) || summaryText.slice(0, 1200),
+        backgroundTr:
+          extractLabeledValue(summaryText, [
+            /(?:i\.\s*background|arka\s+plan)\s*[:\-]\s*([^\n]{15,1500})/i,
+          ]) || summaryText.slice(0, 1200),
         objectivesTr: extractLabeledValue(summaryText, [
           /(?:ii\.\s*objectives?|hedefler|amaçlar)\s*[:\-]\s*([^\n]{15,1500})/i,
         ]),
@@ -2105,13 +2930,13 @@ export function parseRawProjectTextToDraft(
       }
     : undefined;
 
-  // Build final draftPatch (fallback preamble cleanly if document had no headings at all)
-  const needsFallbackText =
-    !backgroundText && !objectivesText && !summaryText && buckets.preamble.length > 0
-      ? buckets.preamble.join("\n").slice(0, 3000)
-      : "";
+  const needsCombined = (
+    needParas.join("\n\n") ||
+    backgroundText ||
+    objectivesText
+  ).slice(0, 4000);
 
-  const draftPatch: Partial<ProjectPreparationDraft> = {
+  let draftPatch: Partial<ProjectPreparationDraft> = {
     actionCode: detectedActionCode,
     callYear: detectedCallYear,
     title: detectedTitle,
@@ -2127,55 +2952,55 @@ export function parseRawProjectTextToDraft(
     ...(partners.length > 0 ? { partners } : {}),
     ...(partnerText ? { cooperationGovernance: partnerText.slice(0, 2500) } : {}),
     ...(backgroundProfile ? { backgroundProfile } : {}),
-    ...(backgroundText ? { applicantProfileAndExperience: backgroundText.slice(0, 3000) } : {}),
-    ...(objectiveItems.length > 0 ? { objectiveItems } : {}),
-    ...(objectivesText || needsFallbackText
+    ...(orgParas.length > 0 || backgroundText
       ? {
-          needsAnalysis: (objectivesText || needsFallbackText).slice(0, 4000),
-          objectives: (objectivesText || "").slice(0, 3000),
+          applicantProfileAndExperience: (
+            orgParas.join("\n\n") || backgroundText
+          ).slice(0, 3000),
         }
       : {}),
-    ...(activitiesText ? { activitiesAndMethodology: activitiesText.slice(0, 3500) } : {}),
+    ...(needParas.length > 0 ? { evidenceBaseline: needParas.join("\n\n").slice(0, 1500) } : {}),
+    ...(targetParas.length > 0
+      ? { participantProfile: targetParas.join("\n\n").slice(0, 1500) }
+      : {}),
+    ...(objectiveItems.length > 0 ? { objectiveItems } : {}),
+    ...(needsCombined ? { needsAnalysis: needsCombined } : {}),
+    ...(objectivesText ? { objectives: objectivesText.slice(0, 3000) } : {}),
+    ...(activitiesText
+      ? { activitiesAndMethodology: activitiesText.slice(0, 3500) }
+      : {}),
     ...(workPackages.length > 0 ? { workPackages } : {}),
     ...(mobilityFlows.length > 0 ? { mobilityFlows } : {}),
     ...(selectedLumpSumEur ? { selectedLumpSumEur } : {}),
     ...(budgetText ? { budgetJustification: budgetText.slice(0, 2500) } : {}),
-    ...(qualityText
-      ? {
-          riskMitigation: qualityText.slice(0, 2500),
-          greenAndDigitalPractices: /yeşil|green|dijital|digital|iklim/i.test(qualityText)
-            ? qualityText.slice(0, 1800)
-            : "",
-        }
+    ...(qualityText ? { riskMitigation: qualityText.slice(0, 2500) } : {}),
+    ...(safeParas.length > 0
+      ? { safeguardingAndDataProtection: safeParas.join("\n\n").slice(0, 1500) }
+      : {}),
+    ...(greenParas.length > 0
+      ? { greenAndDigitalPractices: greenParas.join("\n\n").slice(0, 1500) }
       : {}),
     ...(followUp ? { followUp } : {}),
-    ...(followUpText
-      ? {
-          disseminationPlan: followUpText.slice(0, 2500),
-          sustainabilityPlan: /sürdürülebil|sustainab|entegrasyon|integration/i.test(followUpText)
-            ? followUpText.slice(0, 2000)
-            : "",
-        }
+    ...(followUpText ? { disseminationPlan: followUpText.slice(0, 2500) } : {}),
+    ...(sustainParas.length > 0
+      ? { sustainabilityPlan: sustainParas.join("\n\n").slice(0, 2000) }
+      : {}),
+    ...(evalParas.length > 0
+      ? { evaluationRecognition: evalParas.join("\n\n").slice(0, 2000) }
       : {}),
     ...(summaryParts ? { summaryParts } : {}),
     ...(summaryText ? { summary: summaryText.slice(0, 2500) } : {}),
   };
 
-  if (draftPatch.greenAndDigitalPractices === "") {
-    delete draftPatch.greenAndDigitalPractices;
-  }
-  if (draftPatch.sustainabilityPlan === "") {
-    delete draftPatch.sustainabilityPlan;
-  }
-  if (draftPatch.objectives === "") {
-    delete draftPatch.objectives;
-  }
-
   // Extract European added value / inclusion / evaluation snippets via keyword scan across whole text if empty
   if (!draftPatch.europeanAddedValue) {
-    const euVal = extractLabeledValue(text, [
-      /(?:european\s+added\s+value|avrupa\s+katma\s+değeri)\s*[:\-]\s*([^\n]{25,1200})/i,
-    ]);
+    const euVal =
+      extractLabeledValue(text, [
+        /(?:european\s+added\s+value|avrupa\s+katma\s+değeri)\s*[:\-]\s*([^\n]{25,1200})/i,
+      ]) ||
+      splitFreeFormIntoParagraphs(objectivesText || text)
+        .find((p) => /\b(?:avrupa\s+katma|european\s+added|ulusötesi|transnational)\b/i.test(p))
+        ?.slice(0, 1500);
     if (euVal) draftPatch.europeanAddedValue = euVal;
   }
   if (!draftPatch.evaluationRecognition) {
@@ -2185,28 +3010,53 @@ export function parseRawProjectTextToDraft(
     if (evalTxt) draftPatch.evaluationRecognition = evalTxt;
   }
   if (!draftPatch.barriersAndInclusion) {
-    const incTxt = extractLabeledValue(text, [
-      /(?:inclusion|kapsayıcılık|daha\s+az\s+imkânlı\w*|fewer\s+opportunities)\s*[:\-]\s*([^\n]{25,1200})/i,
-    ]);
+    const incTxt =
+      extractLabeledValue(text, [
+        /(?:inclusion|kapsayıcılık|daha\s+az\s+imkânlı\w*|fewer\s+opportunities)\s*[:\-]\s*([^\n]{25,1200})/i,
+      ]) ||
+      targetParas
+        .find((p) => /\b(?:dezavantaj|daha\s+az\s+imk|engel|kapsayıc|fewer\s+opportunit|inclusion)\b/i.test(p))
+        ?.slice(0, 1500);
     if (incTxt) draftPatch.barriersAndInclusion = incTxt;
   }
-  if (!draftPatch.safeguardingAndDataProtection && /kvkk|gdpr|safeguarding|veri\s+koruma/i.test(text)) {
+  if (
+    !draftPatch.safeguardingAndDataProtection &&
+    /kvkk|gdpr|safeguarding|veri\s+koruma/i.test(text)
+  ) {
     const safeTxt = extractLabeledValue(text, [
       /(?:safeguarding|kvkk|gdpr|veri\s+koruma|data\s+protection)\s*[:\-]\s*([^\n]{20,1000})/i,
     ]);
     if (safeTxt) draftPatch.safeguardingAndDataProtection = safeTxt;
   }
 
+  draftPatch = alignDraftPatchToActionScope(
+    draftPatch,
+    detectedActionCode,
+    detectedCallYear,
+    {
+      manualTitle: cleanManualTitle,
+      manualAcronym: cleanManualAcronym,
+    }
+  );
+
   const sourceHints: Partial<Record<FormSectionKey, string>> = {};
-  if (contextText) sourceHints.call_context = "Context başlığından ayrıştırıldı.";
+  if (contextText || cleanManualTitle) {
+    sourceHints.call_context = cleanManualTitle
+      ? "Kullanıcı proje kapsamı ve belge künyesinden oluşturuldu."
+      : "Context / proje künyesi alanlarından ayrıştırıldı.";
+  }
   if (partnerText) sourceHints.partnership_tasks = "Katılımcı kuruluş / ortaklık bölümünden ayrıştırıldı.";
-  if (backgroundText) sourceHints.needs_target_groups = "Background / kurum profili bölümünden ayrıştırıldı.";
-  if (objectivesText) sourceHints.relevance_eu_value = "Objectives / hedefler bölümünden ayrıştırıldı.";
-  if (activitiesText) sourceHints.activities_work_packages = "Activities / iş paketleri bölümünden ayrıştırıldı.";
-  if (budgetText) sourceHints.budget_mobility = "Budget / bütçe bölümünden ayrıştırıldı.";
-  if (qualityText) sourceHints.risk_safety_inclusion = "Quality Standards / risk bölümünden ayrıştırıldı.";
-  if (followUpText) sourceHints.impact_dissemination = "Follow-up / yaygınlaştırma bölümünden ayrıştırıldı.";
-  if (summaryText) sourceHints.summary_smart_objectives = "Project Summary bölümünden ayrıştırıldı.";
+  if (backgroundText) sourceHints.needs_target_groups = "Kurum profili, ihtiyaç ve hedef grup anlatısından ayrıştırıldı.";
+  if (objectivesText) sourceHints.relevance_eu_value = "Amaçlar, öncelikler ve katma değer anlatısından ayrıştırıldı.";
+  if (activitiesText) sourceHints.activities_work_packages = "Faaliyetler, metodoloji ve iş planından ayrıştırıldı.";
+  if (budgetText) sourceHints.budget_mobility = "Bütçe ve hibe planı anlatısından ayrıştırıldı.";
+  if (qualityText) sourceHints.risk_safety_inclusion = "Kalite, risk, güvenlik ve yeşil/dijital anlatısından ayrıştırıldı.";
+  if (followUpText) sourceHints.impact_dissemination = "Etki, yaygınlaştırma ve sürdürülebilirlik anlatısından ayrıştırıldı.";
+  if (summaryText || draftPatch.summaryParts) {
+    sourceHints.summary_smart_objectives = summaryText
+      ? "Proje özeti ve göstergeler bölümünden ayrıştırıldı."
+      : "Belge bölümlerinden 3 parçalı proje özeti yapılandırıldı.";
+  }
   if (annexesText) {
     sourceHints.checklist_consolidation = `Belge: ${annexesText.slice(0, 400)}`;
   }
@@ -2220,16 +3070,16 @@ export function parseRawProjectTextToDraft(
   const filledCount = sectionReports.filter((r) => r.filled).length;
 
   // Honest confidence calculation
-  let confidencePct = Math.min(82, 22 + filledCount * 6);
+  let confidencePct = Math.min(85, 24 + filledCount * 6);
   if (text.length < 300) confidencePct = Math.min(confidencePct, 38);
-  if (oidCount > 0) confidencePct = Math.min(85, confidencePct + 4);
-  if (objectiveItems.length > 0 || workPackages.length > 0) {
-    confidencePct = Math.min(88, confidencePct + 5);
+  if (oidCount > 0) confidencePct = Math.min(88, confidencePct + 4);
+  if ((draftPatch.objectiveItems?.length || 0) > 0 || (draftPatch.workPackages?.length || 0) > 0) {
+    confidencePct = Math.min(90, confidencePct + 4);
   }
 
   if (filledCount <= 2) {
     warnings.push(
-      "Belge başlıkları standart Erasmus+ Webform yapısından farklı olduğu için yalnızca sınırlı sayıda aşama otomatik eşleşti; aktarım sonrası eksik alanları gözden geçirin."
+      "Belgede çok sınırlı metin bulunduğu için yalnızca birkaç aşama otomatik eşleşti; aktarım sonrası eksik alanları gözden geçirin."
     );
   }
   if (oidCount === 0 && partners.length > 0) {

@@ -4,15 +4,23 @@ import { generateContentWithFallback } from "@/lib/ai/gemini-model";
 import {
   MAX_IMPORT_FILE_BYTES,
   ProjectImportResponse,
+  VALID_ACTION_CODES,
+  alignDraftPatchToActionScope,
   buildSectionReports,
   detectActionCode,
   detectCallYear,
   extractTextFromFile,
   extractTextFromPdfFallback,
   parseRawProjectTextToDraft,
+  resolveImportActionChoice,
   sanitizeDraftPatch,
 } from "@/lib/erasmus/project-import";
-import { ActionCode, CallYear } from "@/lib/erasmus/rules";
+import {
+  ActionCode,
+  CallYear,
+  getActionRuleSpec,
+  isKa1MobilityAction,
+} from "@/lib/erasmus/rules";
 
 export const runtime = "nodejs";
 
@@ -178,15 +186,19 @@ function buildImportResponseSchema(): Schema {
 
 function buildGeminiSystemPrompt(): string {
   return `Sen ErasMoveL için çalışan uzman bir Erasmus+ belge ayrıştırıcısısın.
-Görevin: Verilen PDF veya proje taslağı metnindeki GERÇEK bilgileri çıkarıp 10 resmî ErasMoveL / AB Webform aşamasına (Context, Participating Organisations, Background, Project Objectives, Activities/Work Packages, Budget, Quality Standards/Risk, Follow-up/Impact, Project Summary, Annexes) doğru ve kayıpsız biçimde dağıtmaktır.
+Görevin: Verilen PDF, Word (.docx/.doc) veya proje taslağı metnindeki GERÇEK bilgileri çıkarıp seçilen veya tespit edilen proje kapsamına göre 10 resmî ErasMoveL / AB Webform aşamasına (1. Context, 2. Participating Organisations, 3. Background/Relevance, 4. Objectives/Priorities, 5. Activities/Work Packages/Cooperation, 6. Budget, 7. Quality Standards/Risk, 8. Follow-up/Impact, 9. Project Summary, 10. Annexes) doğru, mantıklı ve kayıpsız biçimde dağıtmaktır.
 
 KESİN KURALLAR:
-1. UYDURMA BİLGİ KESİNLİKLE YASAKTIR: Belgede geçmeyen OID kodu, e-posta, bütçe rakamı, tarih, katılımcı sayısı, akreditasyon numarası veya kurum adı ASLA uydurma. Belgede yoksa boş string ("") bırak veya dizide yer verme.
+1. UYDURMA BİLGİ KESİNLİKLE YASAKTIR: Belgede geçmeyen OID kodu, e-posta, bütçe rakamı, tarih, katılımcı sayısı, akreditasyon numarası veya kurum adı ASLA uydurma. Belgede yoksa boş string ("") veya 0 bırak.
 2. GEÇERLİ EYLEM KODLARI: KA122-SCH, KA122-ADU, KA121-VET, KA210-SCH, KA210-ADU, KA210-YOU, KA220-SCH.
-3. ÇAĞRI YILI: 2026 veya 2027.
-4. "partners[].oid" alanına yalnızca belgede birebir geçen E+8 rakam (ör. E10234567) formatındaki gerçek OID kodlarını yaz.
-5. "selectedTopics" alanına en fazla 3 konu ekle.
-6. "backgroundProfile", "objectiveItems", "followUp", "summaryParts", "mobilityFlows" ve "workPackages" alanlarını belgede ilgili içerik varsa doldur.
+3. EYLEM TÜRÜNE ÖZEL 10 AŞAMA DAĞILIMI:
+   - Kullanıcı kesin bir Eylem Türü belirttiyse detectedActionCode ve draftPatch.actionCode olarak KESİNLİKLE o eylem kodunu kullan ve tüm metni o eylem türünün mimarisine göre yerleştir:
+     * KA1 Hareketlilik (KA122-SCH, KA122-ADU, KA121-VET): "backgroundProfile" (mainActivitiesAndProgrammes, learnerProfilesAndFewerOpportunities), "needsAnalysis", "objectiveItems" (title, explanation, measuringSuccess), "selectedTopics" (en fazla 3), "mobilityFlows" (flowCode, activityType, destinationCountryIso2, participantsCount, durationDays, plannedContentAndProfiles, expectedLearningOutcomes, learningOutcomesEvaluation, hostingOrgSearchAndProfile), "budgetJustification", "riskMitigation", "safeguardingAndDataProtection", "greenAndDigitalPractices", "followUp" (6 alt soru), "summaryParts" (background/objectives/results).
+     * KA2 Ortaklık (KA210-SCH, KA210-ADU, KA210-YOU, KA220-SCH): "partners" ve "cooperationGovernance", "applicantProfileAndExperience", "needsAnalysis", "evidenceBaseline", "participantProfile", "barriersAndInclusion", "consultedStakeholders", "priorityTheme", "selectedTopics" (en fazla 3), "priorityAlignment", "europeanAddedValue", "riskMitigation", "safeguardingAndDataProtection", "greenAndDigitalPractices", "activitiesAndMethodology", "workPackages" (WP1..WPn), "selectedLumpSumEur", "budgetJustification", "evaluationRecognition", "disseminationPlan", "sustainabilityPlan", "objectives", "smartIndicators", "summaryParts".
+   - Serbest biçimli (resmî başlıkları olmayan) Word/PDF taslaklarında bile paragrafları anlamsal konularına göre ayrıştırıp yukarıdaki ilgili aşamalara eksiksiz dağıt; tüm metni tek bir alana yığma!
+4. ÇAĞRI YILI: 2026 veya 2027.
+5. "partners[].oid" alanına yalnızca belgede birebir geçen E+8 rakam (ör. E10234567) formatındaki gerçek OID kodlarını yaz.
+6. Kullanıcı manuel bir Proje Başlığı veya Kısaltma (Acronym) belirttiyse bunları birebir koru ve 10 aşama dağılımını bu proje başlığı/kapsamı bağlamında hizala.
 7. Belgedeki anlatıların dilini koru (İngilizce ise İngilizce özetleri summaryParts.*En alanlarına, Türkçe içeriği *Tr ve genel metin alanlarına yerleştir). Eksik veya belirsiz noktaları "warnings" dizisinde Türkçe bildir.
 8. "confidencePct" alanını 0–100 arasında gerçekçi belirle.`;
 }
@@ -196,16 +208,48 @@ async function runGeminiImport(params: {
   fileName: string;
   pdfBuffer?: Buffer;
   textContent?: string;
-  preferredActionCode?: string;
+  actionChoice: {
+    isExplicit: boolean;
+    explicitAction?: ActionCode;
+    fallbackAction?: ActionCode;
+  };
   preferredCallYear?: string;
+  manualTitle?: string;
+  manualAcronym?: string;
   sourceVerificationText: string;
   initialWarnings: string[];
 }): Promise<ProjectImportResponse | null> {
   const ai = new GoogleGenAI({ apiKey: params.apiKey });
 
+  const targetYearHint: CallYear =
+    Number(params.preferredCallYear) === 2027 ? 2027 : 2026;
+  const explicitAction = params.actionChoice.isExplicit
+    ? params.actionChoice.explicitAction
+    : undefined;
+  const explicitSpec = explicitAction
+    ? getActionRuleSpec(explicitAction, targetYearHint)
+    : null;
+
+  const cleanManualTitle = (params.manualTitle || "").trim().slice(0, 250);
+  const cleanManualAcronym = (params.manualAcronym || "").trim().slice(0, 30);
+
   const hintLines = [
-    params.preferredActionCode ? `Kullanıcı eylem tercihi: ${params.preferredActionCode}` : "",
-    params.preferredCallYear ? `Kullanıcı çağrı yılı tercihi: ${params.preferredCallYear}` : "",
+    explicitAction && explicitSpec
+      ? `KESİN SEÇİLEN PROJE EYLEM TÜRÜ (ZORUNLU): ${explicitAction} — ${explicitSpec.titleTr} (${
+          isKa1MobilityAction(explicitAction)
+            ? "KA1 Hareketlilik Mimarisi"
+            : "KA2 Ortaklık / İş Paketi Mimarisi"
+        }). Tüm 10 aşamayı bu eylem türünün yapısına göre dağıt.`
+      : "PROJE EYLEM TÜRÜ MODU: OTOMATİK ALGILA (Belgenin içeriğinden en uygun Erasmus+ eylem kodunu tespit et ve 10 aşamayı o eylem türünün yapısına göre dağıt).",
+    params.preferredCallYear
+      ? `Çağrı yılı tercihi: ${params.preferredCallYear}`
+      : "",
+    cleanManualTitle
+      ? `KULLANICININ BELİRLEDİĞİ PROJE BAŞLIĞI (ZORUNLU): "${cleanManualTitle}" (detectedTitle ve draftPatch.title olarak birebir kullan ve aşama analizini bu kapsamda yap)`
+      : "",
+    cleanManualAcronym
+      ? `KULLANICININ BELİRLEDİĞİ PROJE KISALTMASI (ZORUNLU): "${cleanManualAcronym}"`
+      : "",
     `Dosya adı: ${params.fileName}`,
   ]
     .filter(Boolean)
@@ -223,12 +267,15 @@ async function runGeminiImport(params: {
               },
             },
             {
-              text: `${hintLines}\n\nBu PDF belgesindeki tüm gerçek Erasmus+ proje bilgilerini çıkar ve şemaya uygun JSON olarak döndür.`,
+              text: `${hintLines}\n\nBu PDF belgesindeki tüm gerçek Erasmus+ proje bilgilerini çıkar, belirtilen proje kapsamına göre 10 aşamaya mantıklı biçimde dağıt ve şemaya uygun JSON olarak döndür.`,
             },
           ],
         },
       ]
-    : `${hintLines}\n\nPROJE METNİ:\n${(params.textContent || "").slice(0, GEMINI_MAX_TEXT_CHARS)}`;
+    : `${hintLines}\n\nPROJE METNİ:\n${(params.textContent || "").slice(
+        0,
+        GEMINI_MAX_TEXT_CHARS
+      )}`;
 
   const { response } = await generateContentWithFallback(
     ai,
@@ -260,57 +307,89 @@ async function runGeminiImport(params: {
     return null;
   }
 
-  const fallbackAction: ActionCode = detectActionCode(
-    `${parsed.detectedActionCode || ""} ${params.sourceVerificationText}`,
-    params.preferredActionCode
-  );
-  const fallbackYear: CallYear = detectCallYear(
+  const resolvedAction: ActionCode = explicitAction
+    ? explicitAction
+    : detectActionCode(
+        `${parsed.detectedActionCode || ""}\n${params.sourceVerificationText}`,
+        "AUTO",
+        params.actionChoice.fallbackAction
+      );
+
+  const resolvedYear: CallYear = detectCallYear(
     `${parsed.detectedCallYear || ""} ${params.sourceVerificationText}`,
     params.preferredCallYear
   );
 
-  const sanitizedPatch = sanitizeDraftPatch(
-    parsed.draftPatch,
-    fallbackAction,
-    fallbackYear,
+  // If explicitAction is set, force raw draftPatch.actionCode before sanitizing
+  const rawDraftForSanitize: Record<string, unknown> = {
+    ...parsed.draftPatch,
+    actionCode: resolvedAction,
+    callYear: resolvedYear,
+  };
+
+  const sanitizedBase = sanitizeDraftPatch(
+    rawDraftForSanitize,
+    resolvedAction,
+    resolvedYear,
     params.sourceVerificationText
   );
 
-  const finalAction = sanitizedPatch.actionCode || fallbackAction;
-  const finalYear = sanitizedPatch.callYear || fallbackYear;
+  const alignedPatch = alignDraftPatchToActionScope(
+    sanitizedBase,
+    resolvedAction,
+    resolvedYear,
+    {
+      manualTitle: cleanManualTitle,
+      manualAcronym: cleanManualAcronym,
+    }
+  );
 
   const detectedTitle =
-    sanitizedPatch.title ||
-    (typeof parsed.detectedTitle === "string" ? parsed.detectedTitle.trim().slice(0, 250) : "") ||
+    cleanManualTitle ||
+    alignedPatch.title ||
+    (typeof parsed.detectedTitle === "string"
+      ? parsed.detectedTitle.trim().slice(0, 250)
+      : "") ||
     params.fileName.replace(/\.[^.]+$/, "");
 
   const detectedAcronym =
-    sanitizedPatch.acronym ||
-    (typeof parsed.detectedAcronym === "string" ? parsed.detectedAcronym.trim().slice(0, 30) : "");
+    cleanManualAcronym ||
+    alignedPatch.acronym ||
+    (typeof parsed.detectedAcronym === "string"
+      ? parsed.detectedAcronym.trim().slice(0, 30)
+      : "");
 
-  if (detectedTitle && !sanitizedPatch.title) {
-    sanitizedPatch.title = detectedTitle;
+  if (detectedTitle) {
+    alignedPatch.title = detectedTitle;
   }
-  if (detectedAcronym && !sanitizedPatch.acronym) {
-    sanitizedPatch.acronym = detectedAcronym;
+  if (detectedAcronym) {
+    alignedPatch.acronym = detectedAcronym;
   }
 
-  const sectionReports = buildSectionReports(sanitizedPatch, finalAction, finalYear);
+  const sectionReports = buildSectionReports(
+    alignedPatch,
+    resolvedAction,
+    resolvedYear
+  );
   const warnings: string[] = [
     ...params.initialWarnings,
     ...(Array.isArray(parsed.warnings)
-      ? parsed.warnings.filter((w): w is string => typeof w === "string" && Boolean(w.trim()))
+      ? parsed.warnings.filter(
+          (w): w is string => typeof w === "string" && Boolean(w.trim())
+        )
       : []),
   ];
 
   const baseCharCount =
     params.textContent?.length ||
-    (typeof parsed.extractedCharCount === "number" && parsed.extractedCharCount > 0
+    (typeof parsed.extractedCharCount === "number" &&
+    parsed.extractedCharCount > 0
       ? Math.round(parsed.extractedCharCount)
       : params.sourceVerificationText.length);
 
   const confidencePct =
-    typeof parsed.confidencePct === "number" && Number.isFinite(parsed.confidencePct)
+    typeof parsed.confidencePct === "number" &&
+    Number.isFinite(parsed.confidencePct)
       ? Math.max(0, Math.min(100, Math.round(parsed.confidencePct)))
       : Math.min(95, 45 + sectionReports.filter((s) => s.filled).length * 5);
 
@@ -319,12 +398,12 @@ async function runGeminiImport(params: {
     mode: "gemini",
     fileName: params.fileName,
     extractedCharCount: Math.max(0, baseCharCount),
-    detectedActionCode: finalAction,
-    detectedCallYear: finalYear,
+    detectedActionCode: resolvedAction,
+    detectedCallYear: resolvedYear,
     detectedTitle,
     detectedAcronym,
     confidencePct,
-    draftPatch: sanitizedPatch,
+    draftPatch: alignedPatch,
     sectionReports,
     warnings,
   };
@@ -334,8 +413,12 @@ export async function POST(req: NextRequest) {
   try {
     const contentType = (req.headers.get("content-type") || "").toLowerCase();
     let fileName = "pasted-project.txt";
+    let actionMode = "";
     let preferredActionCode = "";
+    let fallbackActionCode = "";
     let preferredCallYear = "";
+    let manualTitle = "";
+    let manualAcronym = "";
     let rawText = "";
     let fileBuffer: Buffer | null = null;
     let fileMimeType = "";
@@ -344,16 +427,29 @@ export async function POST(req: NextRequest) {
       const formData = await req.formData();
       const fileEntry = formData.get("file");
       const rawTextEntry = formData.get("rawText");
+      const actionModeEntry = formData.get("actionMode");
       const prefActionEntry = formData.get("preferredActionCode");
+      const fallbackActionEntry = formData.get("fallbackActionCode");
       const prefYearEntry = formData.get("preferredCallYear");
+      const manualTitleEntry = formData.get("manualTitle");
+      const manualAcronymEntry = formData.get("manualAcronym");
 
+      if (typeof actionModeEntry === "string") actionMode = actionModeEntry.trim();
       if (typeof prefActionEntry === "string") preferredActionCode = prefActionEntry.trim();
+      if (typeof fallbackActionEntry === "string") {
+        fallbackActionCode = fallbackActionEntry.trim();
+      }
       if (typeof prefYearEntry === "string") preferredCallYear = prefYearEntry.trim();
+      if (typeof manualTitleEntry === "string") manualTitle = manualTitleEntry.trim();
+      if (typeof manualAcronymEntry === "string") manualAcronym = manualAcronymEntry.trim();
       if (typeof rawTextEntry === "string") rawText = rawTextEntry.trim();
 
       if (fileEntry && typeof fileEntry !== "string") {
         if (fileEntry.size === 0) {
-          return errorResponse("Yüklenen dosya boş. Lütfen geçerli bir belge seçin.", 400);
+          return errorResponse(
+            "Yüklenen dosya boş. Lütfen geçerli bir belge seçin.",
+            400
+          );
         }
         if (fileEntry.size > MAX_IMPORT_FILE_BYTES) {
           return errorResponse(
@@ -370,8 +466,12 @@ export async function POST(req: NextRequest) {
       const body = (await req.json().catch(() => null)) as {
         rawText?: unknown;
         fileName?: unknown;
+        actionMode?: unknown;
         preferredActionCode?: unknown;
+        fallbackActionCode?: unknown;
         preferredCallYear?: unknown;
+        manualTitle?: unknown;
+        manualAcronym?: unknown;
       } | null;
 
       if (!body || typeof body !== "object") {
@@ -381,11 +481,23 @@ export async function POST(req: NextRequest) {
       if (typeof body.fileName === "string" && body.fileName.trim()) {
         fileName = body.fileName.trim().slice(0, 140);
       }
+      if (typeof body.actionMode === "string") {
+        actionMode = body.actionMode.trim();
+      }
       if (typeof body.preferredActionCode === "string") {
         preferredActionCode = body.preferredActionCode.trim();
       }
+      if (typeof body.fallbackActionCode === "string") {
+        fallbackActionCode = body.fallbackActionCode.trim();
+      }
       if (body.preferredCallYear !== undefined && body.preferredCallYear !== null) {
         preferredCallYear = String(body.preferredCallYear).trim();
+      }
+      if (typeof body.manualTitle === "string") {
+        manualTitle = body.manualTitle.trim();
+      }
+      if (typeof body.manualAcronym === "string") {
+        manualAcronym = body.manualAcronym.trim();
       }
     } else {
       return errorResponse(
@@ -401,13 +513,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const actionChoice = resolveImportActionChoice(
+      actionMode,
+      preferredActionCode,
+      fallbackActionCode
+    );
+    const validFallbackCode: ActionCode | undefined = VALID_ACTION_CODES.includes(
+      (actionChoice.fallbackAction || "") as ActionCode
+    )
+      ? actionChoice.fallbackAction
+      : undefined;
+
     const apiKey = (process.env.GEMINI_API_KEY || "").trim();
     const lowerName = fileName.toLowerCase();
     const isPdf =
       Boolean(fileBuffer) &&
       (lowerName.endsWith(".pdf") ||
         fileMimeType.toLowerCase() === "application/pdf" ||
-        (fileBuffer!.length >= 5 && fileBuffer!.subarray(0, 5).toString("ascii") === "%PDF-"));
+        (fileBuffer!.length >= 5 &&
+          fileBuffer!.subarray(0, 5).toString("ascii") === "%PDF-"));
 
     // --- Path A: Uploaded PDF with Gemini inlineData (highest accuracy) ---
     if (fileBuffer && isPdf) {
@@ -420,14 +544,16 @@ export async function POST(req: NextRequest) {
             apiKey,
             fileName,
             pdfBuffer: fileBuffer,
-            preferredActionCode,
+            actionChoice,
             preferredCallYear,
+            manualTitle,
+            manualAcronym,
             // Pass empty verification text if fallback extracted very little (e.g. CID font PDF)
-            sourceVerificationText: fallbackPdf.text.length >= 200 ? fallbackPdf.text : "",
+            sourceVerificationText:
+              fallbackPdf.text.length >= 200 ? fallbackPdf.text : "",
             initialWarnings: [],
           });
           if (geminiRes) {
-            // Preserve genuine char count estimate when Gemini succeeded on a PDF
             if (geminiRes.extractedCharCount < fallbackPdf.text.length) {
               geminiRes.extractedCharCount = fallbackPdf.text.length;
             }
@@ -453,8 +579,12 @@ export async function POST(req: NextRequest) {
         : fallbackPdf.text;
       const result = parseRawProjectTextToDraft(combinedText, {
         fileName,
+        actionMode,
         preferredActionCode,
+        fallbackActionCode: validFallbackCode,
         preferredCallYear,
+        manualTitle,
+        manualAcronym,
         initialWarnings: pdfWarnings,
       });
       return NextResponse.json(result);
@@ -500,8 +630,10 @@ export async function POST(req: NextRequest) {
           apiKey,
           fileName,
           textContent: extractedText,
-          preferredActionCode,
+          actionChoice,
           preferredCallYear,
+          manualTitle,
+          manualAcronym,
           sourceVerificationText: extractedText,
           initialWarnings,
         });
@@ -518,8 +650,12 @@ export async function POST(req: NextRequest) {
 
     const fallbackResult = parseRawProjectTextToDraft(extractedText, {
       fileName,
+      actionMode,
       preferredActionCode,
+      fallbackActionCode: validFallbackCode,
       preferredCallYear,
+      manualTitle,
+      manualAcronym,
       initialWarnings,
     });
     return NextResponse.json(fallbackResult);

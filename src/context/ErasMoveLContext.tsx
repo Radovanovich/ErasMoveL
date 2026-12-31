@@ -134,6 +134,13 @@ const LEGACY_BOT_COLLEAGUE_IDS = new Set([
 const LEGACY_BOT_THREAD_IDS = new Set(["th-greenlab", "th-lukas"]);
 const LEGACY_BOT_NOTIF_IDS = new Set(["n-1", "n-2", "n-3"]);
 
+function normTr(value?: string | null): string {
+  return (value || "").trim().toLocaleLowerCase("tr-TR");
+}
+
+const BUBBLE_COMMENT_REGEX =
+  /^\[BALONCUK\]\[STEP:([^\]]+)\]\[HEDEF:([^\]]+)\]\s*([\s\S]*)$/;
+
 export interface ActiveEditorPresence {
   uid: string;
   name: string;
@@ -388,6 +395,98 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const removedColleagueIdsRef = useRef<Set<string>>(new Set());
   const activeProjectOwnerUidRef = useRef<string | null>(null);
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+  const authUserRef = useRef(authUser);
+  authUserRef.current = authUser;
+  const activeRoomCodeRef = useRef(activeRoomCode);
+  activeRoomCodeRef.current = activeRoomCode;
+
+  const notifyIncomingBubbleComments = useCallback(
+    (
+      incoming: Array<CollaborativeComment & { authorUid?: string }>,
+      roomCodeOverride?: string
+    ) => {
+      if (!incoming.length) return;
+      const room =
+        roomCodeOverride || activeRoomCodeRef.current || "greenlab-2026";
+      const myUid = authUserRef.current?.uid || "";
+      const myNames = [
+        normTr(profileRef.current.coordinatorName),
+        normTr(authUserRef.current?.displayName),
+      ].filter(Boolean);
+
+      const toUpsert: NotificationItem[] = [];
+      for (const cm of incoming) {
+        const match = (cm.text || "").match(BUBBLE_COMMENT_REGEX);
+        if (!match) continue;
+        const stepKey = match[1].trim();
+        const targetRaw = match[2].trim();
+        const bodyText = match[3].trim();
+        if (!stepKey || !bodyText) continue;
+
+        if (cm.authorUid && myUid && cm.authorUid === myUid) continue;
+        const authorNorm = normTr(cm.author);
+        if (authorNorm && myNames.includes(authorNorm)) continue;
+
+        const cleanTarget = targetRaw.replace(/^@/, "").trim();
+        const isGeneral = normTr(cleanTarget) === "genel";
+        const isTargeted = !isGeneral;
+
+        if (isTargeted) {
+          const targetNorm = normTr(cleanTarget);
+          if (!targetNorm || !myNames.includes(targetNorm)) continue;
+        }
+
+        toUpsert.push({
+          id: `bubble-notif-${cm.id}`,
+          category: "comment",
+          title: isTargeted
+            ? `${cm.author} size özel düzenleme notu bıraktı`
+            : `${cm.author} projeye düzenleme notu bıraktı`,
+          body: `${cm.sectionLabel}: ${bodyText.slice(0, 110)}`,
+          timestamp: cm.createdAt || "Az önce",
+          read: false,
+          href: `/gelistirme?mode=manual&step=${encodeURIComponent(stepKey)}&openBubbles=1&room=${encodeURIComponent(room)}`,
+        });
+      }
+
+      if (toUpsert.length === 0) return;
+
+      setNotifications((prev) => {
+        let next = [...prev];
+        let changed = false;
+        for (const item of toUpsert) {
+          const existingById = next.find((n) => n.id === item.id);
+          if (existingById) {
+            if (
+              existingById.title !== item.title ||
+              existingById.body !== item.body ||
+              existingById.href !== item.href
+            ) {
+              next = next.map((n) =>
+                n.id === item.id ? { ...item, read: existingById.read } : n
+              );
+              changed = true;
+            }
+            continue;
+          }
+          const duplicateContent = next.some(
+            (n) =>
+              n.id.startsWith("bubble-notif-") &&
+              n.title === item.title &&
+              n.body === item.body &&
+              n.href === item.href
+          );
+          if (duplicateContent) continue;
+          next = [item, ...next];
+          changed = true;
+        }
+        return changed ? next : prev;
+      });
+    },
+    []
+  );
 
   // 1. Yerel kalıcılık + BroadcastChannel (aynı cihazda çoklu sekme gerçek zamanlı ortak düzenleme)
   useEffect(() => {
@@ -539,8 +638,9 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
           setAnnouncements(msg.payload);
         } else if (msg.type === "THREADS_SYNC" && msg.payload) {
           setThreads(msg.payload);
-        } else if (msg.type === "COMMENTS_SYNC" && msg.payload) {
+        } else if (msg.type === "COMMENTS_SYNC" && Array.isArray(msg.payload)) {
           setComments(msg.payload);
+          notifyIncomingBubbleComments(msg.payload as CollaborativeComment[]);
         } else if (msg.type === "TASKS_SYNC" && msg.payload) {
           setTasks(msg.payload);
         }
@@ -550,7 +650,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         channelRef.current = null;
       };
     }
-  }, []);
+  }, [notifyIncomingBubbleComments]);
 
   // 2. Firebase Auth oturum dinleyicisi (yapılandırılmışsa)
   useEffect(() => {
@@ -712,8 +812,9 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
       }
     );
 
-    // 3b. Gerçek Zamanlı Ortak Proje Odası (projects/{activeRoomCode})
+    // 3b. Gerçek Zamanlı Ortak Proje Odası (projects/{activeRoomCode}) ve Yorum/Baloncuklar
     let unsubProject: (() => void) | null = null;
+    let unsubComments: (() => void) | null = null;
     activeProjectOwnerUidRef.current = null;
     if (authUser?.isFirebaseAuth && activeRoomCode) {
       unsubProject = onSnapshot(
@@ -744,6 +845,73 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         (err) => {
           console.warn(
             "[ErasMoveL] Failed to subscribe to project room:",
+            err
+          );
+        }
+      );
+
+      const commentsQ = query(
+        collection(fb.db, "projects", activeRoomCode, "comments"),
+        orderBy("createdAt", "desc"),
+        limit(80)
+      );
+      unsubComments = onSnapshot(
+        commentsQ,
+        (snap) => {
+          const remoteWithUid: Array<
+            CollaborativeComment & { authorUid?: string }
+          > = snap.docs.map((d) => {
+            const cData = d.data();
+            const ts = cData.createdAt?.toDate
+              ? cData.createdAt.toDate().toLocaleTimeString("tr-TR", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })
+              : "Az önce";
+            return {
+              id: d.id,
+              authorUid:
+                typeof cData.authorUid === "string"
+                  ? cData.authorUid
+                  : undefined,
+              author: String(cData.author || "Koordinatör"),
+              countryIso2: String(cData.countryIso2 || "TR"),
+              sectionLabel: String(cData.sectionLabel || "Genel"),
+              text: String(cData.text || ""),
+              createdAt: ts,
+            };
+          });
+          const remoteComments: CollaborativeComment[] = remoteWithUid.map(
+            ({ id, author, countryIso2, sectionLabel, text, createdAt }) => ({
+              id,
+              author,
+              countryIso2,
+              sectionLabel,
+              text,
+              createdAt,
+            })
+          );
+          setComments((prev) => {
+            const remoteSig = new Set(
+              remoteComments.map(
+                (rc) =>
+                  `${normTr(rc.author)}::${rc.sectionLabel}::${rc.text.trim()}`
+              )
+            );
+            const localPending = prev.filter(
+              (lc) =>
+                lc.id.startsWith("cm-") &&
+                !remoteSig.has(
+                  `${normTr(lc.author)}::${lc.sectionLabel}::${lc.text.trim()}`
+                )
+            );
+            return [...localPending, ...remoteComments];
+          });
+          notifyIncomingBubbleComments(remoteWithUid, activeRoomCode);
+        },
+        (err) => {
+          console.warn(
+            "[ErasMoveL] Failed to subscribe to project comments:",
             err
           );
         }
@@ -968,12 +1136,13 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     return () => {
       unsubAnn();
       if (unsubProject) unsubProject();
+      if (unsubComments) unsubComments();
       if (unsubFriends) unsubFriends();
       if (unsubDirectory) unsubDirectory();
       if (unsubConversations) unsubConversations();
       for (const u of messageUnsubs) u();
     };
-  }, [authUser, activeRoomCode]);
+  }, [authUser, activeRoomCode, notifyIncomingBubbleComments]);
 
   // Yerel depolama kaydı
   useEffect(() => {

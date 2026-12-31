@@ -3,21 +3,17 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import {
-  AlertTriangle,
-  CheckCircle2,
-  ExternalLink,
+  FileUp,
   RotateCcw,
   Save,
   ShieldAlert,
   Sparkles,
+  UserPlus,
 } from "lucide-react";
-import {
-  ActionCode,
-  CallYear,
-  CALL_SOURCES,
-  getActionRuleSpec,
-} from "@/lib/erasmus/rules";
+import { useErasMoveL } from "@/context/ErasMoveLContext";
+import { ActionCode, CallYear } from "@/lib/erasmus/rules";
 import { ProjectPreparationDraft } from "@/lib/erasmus/consistency";
+import { getUiStrings } from "@/lib/i18n/translations";
 
 const ACTION_OPTIONS: { code: ActionCode; labelTr: string }[] = [
   { code: "KA122-ADU", labelTr: "KA122-ADU · Yetişkin Eğitimi Hareketliliği (KA1)" },
@@ -31,36 +27,40 @@ const ACTION_OPTIONS: { code: ActionCode; labelTr: string }[] = [
 
 interface ActiveVariantBannerProps {
   draft: ProjectPreparationDraft;
-  overallPct: number;
-  lastSavedAt: string | null;
-  hasUnsavedDirty: boolean;
+  overallPct?: number;
+  lastSavedAt?: string | null;
+  hasUnsavedDirty?: boolean;
   onChangeActionRulesOnly: (actionCode: ActionCode, callYear: CallYear) => void;
   onResetToActionTemplate: (actionCode: ActionCode, callYear: CallYear) => void;
   onClearDraftToBlank?: (actionCode: ActionCode, callYear: CallYear) => void;
   onSaveSnapshot: () => void;
+  onOpenImport?: () => void;
+  onSaveDraft?: () => void;
+  onOpenShare?: () => void;
 }
 
 export function ActiveVariantBanner({
   draft,
-  overallPct,
-  lastSavedAt,
-  hasUnsavedDirty,
   onChangeActionRulesOnly,
   onResetToActionTemplate,
   onClearDraftToBlank,
   onSaveSnapshot,
+  onOpenImport,
+  onSaveDraft,
+  onOpenShare,
 }: ActiveVariantBannerProps) {
+  const { locale } = useErasMoveL();
+  const t = getUiStrings(locale);
+  const importLabel =
+    (t as unknown as Record<string, string>).importProjectBtn ||
+    "Proje İçe Aktar";
+
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [wasResetBlank, setWasResetBlank] = useState(false);
   const [pendingVariant, setPendingVariant] = useState<{
     actionCode: ActionCode;
     callYear: CallYear;
   } | null>(null);
-
-  const spec = getActionRuleSpec(draft.actionCode, draft.callYear);
-  const callSource = CALL_SOURCES[draft.callYear];
-  const isUnverified =
-    callSource.verificationState === "needs_official_verification";
 
   const handleVariantRequest = (
     nextAction: ActionCode,
@@ -70,82 +70,24 @@ export function ActiveVariantBanner({
     setPendingVariant({ actionCode: nextAction, callYear: nextYear });
   };
 
+  const handleSaveDraftClick = () => {
+    if (onSaveDraft) {
+      onSaveDraft();
+    } else {
+      onSaveSnapshot();
+    }
+  };
+
   return (
     <section
-      aria-label="Aktif Eylem Kuralı ve Çağrı Durumu"
-      className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-4 sm:p-5 flex flex-col gap-3.5"
+      aria-label="Proje Türü ve Araç Çubuğu"
+      className="em-glass-panel bg-light-surface-container-lowest border border-light-primary-container rounded-md p-3 flex flex-col gap-2.5"
     >
-      {/* Üst Satır: Form Varyantı Seçici + Kayıt Durumu */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-col gap-1.5 min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-sm bg-light-primary text-light-on-primary">
-              {spec.code} · {spec.keyAction}
-            </span>
-            <span className="font-mono text-[11px] px-2 py-0.5 rounded-sm bg-light-secondary-container text-light-on-secondary-container">
-              {spec.sectorTr}
-            </span>
-            <span className="font-mono text-[11px] px-2 py-0.5 rounded-sm bg-light-surface-container text-light-on-surface border border-light-outline-variant">
-              {spec.budgetModel === "unit_cost"
-                ? "Bütçe Modeli: KA1 Birim Maliyet (Unit Cost)"
-                : `Bütçe Modeli: KA2 Götürü Hibe (${spec.lumpSumTiersEur
-                    ?.map((t) => t.toLocaleString("tr-TR") + "€")
-                    .join(" / ")})`}
-            </span>
-          </div>
-
-          <h1 className="font-headline text-title-lg sm:text-headline-md text-light-on-surface break-words">
-            {draft.title || "İsimsiz Erasmus+ Taslağı"}
-          </h1>
-          <p className="text-body-sm text-light-on-surface-variant">
-            {spec.titleTr} — Süre: <strong>{spec.durationMonths.min}–{spec.durationMonths.max} ay</strong> · Ortaklık:{" "}
-            {spec.partnershipRule.isSingleApplicantWithHostingPartners
-              ? "Tek başvuru sahibi + ev sahibi kurum(lar)"
-              : `En az ${spec.partnershipRule.minProgrammeCountries} Program Ülkesinden ${spec.partnershipRule.minOrganizations} kurum`}
-          </p>
-        </div>
-
-        {/* Sağ Kontrol Bloğu */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="px-3 py-1.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex items-center gap-2">
-            <span className="font-label text-label-sm text-light-on-surface-variant">
-              Tamamlanma
-            </span>
-            <span className="font-mono text-mono-sm font-bold text-light-primary">
-              %{overallPct}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={onSaveSnapshot}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-sm transition-colors"
-          >
-            <Save className="w-4 h-4" aria-hidden="true" />
-            <span>Sürüm Kaydet</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setWasResetBlank(false);
-              setConfirmResetOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low hover:border-light-error hover:text-light-error font-label text-label-sm transition-colors"
-          >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Şablonu Sıfırla</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Eylem Türü ve Çağrı Yılı Seçici Satırı */}
-      <div className="pt-3 border-t border-light-outline-variant grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-2.5 items-end">
-        <label className="flex flex-col gap-1 min-w-0">
-          <span className="font-label text-label-sm text-light-on-surface-variant">
-            Aktif Form Varyantı (Eylem &amp; Sektör)
-          </span>
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+        {/* Sol Blok: Proje Türü + Çağrı Yılı + Şablonu Sıfırla */}
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0 flex-1">
           <select
+            aria-label="Proje Türü"
             value={draft.actionCode}
             onChange={(e) =>
               handleVariantRequest(
@@ -153,7 +95,7 @@ export function ActiveVariantBanner({
                 draft.callYear
               )
             }
-            className="w-full px-3 py-2 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface focus:border-light-primary outline-none"
+            className="min-w-0 flex-1 sm:max-w-[380px] px-3 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface focus:border-light-primary outline-none"
           >
             {ACTION_OPTIONS.map((opt) => (
               <option key={opt.code} value={opt.code}>
@@ -161,13 +103,9 @@ export function ActiveVariantBanner({
               </option>
             ))}
           </select>
-        </label>
 
-        <label className="flex flex-col gap-1">
-          <span className="font-label text-label-sm text-light-on-surface-variant">
-            Çağrı Yılı
-          </span>
           <select
+            aria-label="Çağrı Yılı"
             value={draft.callYear}
             onChange={(e) =>
               handleVariantRequest(
@@ -175,81 +113,54 @@ export function ActiveVariantBanner({
                 Number(e.target.value) as CallYear
               )
             }
-            className="px-3 py-2 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface focus:border-light-primary outline-none"
+            className="px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface focus:border-light-primary outline-none shrink-0"
           >
-            <option value={2026}>2026 (Doğrulandı)</option>
-            <option value={2027}>2027 (Doğrulama Bekliyor)</option>
+            <option value={2026}>2026</option>
+            <option value={2027}>2027</option>
           </select>
-        </label>
 
-        <div className="flex flex-col items-start md:items-end justify-center text-[11px] font-mono text-light-on-surface-variant pb-1">
-          <span>
-            {hasUnsavedDirty
-              ? "Taslak güncelleniyor..."
-              : lastSavedAt
-              ? `Tarayıcıda kayıtlı · ${lastSavedAt}`
-              : "Yerel depolama etkin"}
-          </span>
-          <span className="text-light-primary">
-            Manuel ↔ YZ Tek Veri Modeli
-          </span>
-        </div>
-      </div>
-
-      {/* Resmî Rehber Doğrulama & Kaynak Çubuğu */}
-      <div
-        className={`p-3 rounded-sm border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-body-sm ${
-          isUnverified
-            ? "bg-amber-50/80 border-amber-600/40 text-amber-950"
-            : "bg-light-surface-container-low border-light-outline-variant text-light-on-surface"
-        }`}
-      >
-        <div className="flex items-start gap-2">
-          {isUnverified ? (
-            <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-          ) : (
-            <CheckCircle2 className="w-4 h-4 text-green-700 shrink-0 mt-0.5" aria-hidden="true" />
-          )}
-          <div className="flex flex-col gap-0.5">
-            <span className="font-label text-label-sm">
-              {callSource.versionLabel}
-            </span>
-            {callSource.missingOrPendingNote && (
-              <span className="text-[12px] text-light-on-surface-variant">
-                {callSource.missingOrPendingNote}
-              </span>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setWasResetBlank(false);
+              setConfirmResetOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low hover:border-light-error hover:text-light-error font-label text-label-sm transition-colors shrink-0"
+          >
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Şablonu Sıfırla</span>
+          </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0 text-[12px] font-label">
-          <a
-            href={callSource.sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-light-tertiary hover:underline"
+        {/* Sağ Blok: İçe Aktar + Taslak Kaydet + Projeye Dahil Et */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => onOpenImport?.()}
+            title="PDF veya Word dokümanından projeyi içe aktar"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-primary/50 bg-light-primary/10 text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors"
           >
-            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Programme Guide</span>
-          </a>
-          <a
-            href={callSource.nationalAgencyUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-light-tertiary hover:underline"
+            <FileUp className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{importLabel}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSaveDraftClick}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-sm transition-colors"
           >
-            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>ua.gov.tr</span>
-          </a>
-          <a
-            href="https://webgate.ec.europa.eu/erasmus-esc"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-light-tertiary hover:underline"
+            <Save className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Projeyi Taslak Olarak Kaydet</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenShare?.()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-primary text-light-primary bg-white hover:bg-light-primary/5 font-label text-label-sm transition-colors"
           >
-            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>AB Portalı</span>
-          </a>
+            <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Projeye Dahil Et</span>
+          </button>
         </div>
       </div>
 
@@ -323,7 +234,7 @@ export function ActiveVariantBanner({
             <button
               type="button"
               onClick={() => {
-                onSaveSnapshot();
+                handleSaveDraftClick();
                 if (onClearDraftToBlank) {
                   onClearDraftToBlank(draft.actionCode, draft.callYear);
                 } else {

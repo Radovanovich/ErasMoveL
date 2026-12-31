@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -11,6 +11,7 @@ import {
   ChevronUp,
   Download,
   ExternalLink,
+  Loader2,
   MessageSquare,
   MessageSquarePlus,
   PanelLeftClose,
@@ -72,7 +73,8 @@ interface ManualFormEditorProps {
     key: ExampleTargetKey,
     triggerRef: React.RefObject<HTMLElement | null>
   ) => void;
-  onDraftStepWithAi: (step: FormSectionKey) => void;
+  onDraftStepWithAi?: (step: FormSectionKey) => void;
+  openBubblesSignal?: number;
   noteBubbles?: StepNoteBubbleItem[];
   noteRecipients?: BubbleRecipientOption[];
   currentUserName?: string;
@@ -100,7 +102,7 @@ export function ManualFormEditor({
   onSelectStep,
   onUpdateDraft,
   onOpenExample,
-  onDraftStepWithAi,
+  openBubblesSignal,
   noteBubbles = [],
   noteRecipients = [],
   currentUserName = "Koordinatör",
@@ -112,6 +114,28 @@ export function ManualFormEditor({
   const [bubbleDrawerOpen, setBubbleDrawerOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(true);
   const [mobileRailExpanded, setMobileRailExpanded] = useState(false);
+  const [autoFillLoadingStep, setAutoFillLoadingStep] =
+    useState<FormSectionKey | null>(null);
+  const [autoFillDoneStep, setAutoFillDoneStep] =
+    useState<FormSectionKey | null>(null);
+  const [autoFillError, setAutoFillError] = useState<string | null>(null);
+  const autoFillTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (openBubblesSignal && openBubblesSignal > 0) {
+      setBubbleDrawerOpen(true);
+    }
+  }, [openBubblesSignal]);
+
+  useEffect(() => {
+    setAutoFillError(null);
+  }, [activeStep]);
+
+  useEffect(() => {
+    return () => {
+      if (autoFillTimerRef.current) clearTimeout(autoFillTimerRef.current);
+    };
+  }, []);
 
   // Adım 5 (Ortak ekleme formu)
   const [newPartnerOrg, setNewPartnerOrg] = useState("");
@@ -171,13 +195,14 @@ export function ManualFormEditor({
 
   const renderFieldHeader = (
     label: string,
-    portalHint: string,
+    _portalHint: string,
     required: boolean,
     value: string | number,
     minChars?: number,
     maxCharsHint?: number,
     verificationNoteTr?: string
   ) => {
+    void _portalHint;
     const strLen = typeof value === "string" ? value.trim().length : 0;
     const tooShort =
       required && minChars && typeof value === "string" && strLen < minChars;
@@ -199,14 +224,11 @@ export function ManualFormEditor({
               </span>
             )}
           </span>
-          <span className="font-mono text-[11px] text-light-on-surface-variant">
-            Portal: {portalHint}
-            {typeof value === "string" && maxCharsHint
-              ? ` · ${strLen}/${maxCharsHint}`
-              : typeof value === "string"
-              ? ` · ${strLen} krk`
-              : ""}
-          </span>
+          {typeof value === "string" && (
+            <span className="font-mono text-[11px] text-light-on-surface-variant tabular-nums">
+              {maxCharsHint ? `${strLen}/${maxCharsHint}` : `${strLen}`}
+            </span>
+          )}
         </div>
         {verificationNoteTr && (
           <span className="text-[11px] text-amber-800 bg-amber-50/70 border border-amber-500/30 px-2 py-0.5 rounded-sm w-fit">
@@ -394,6 +416,135 @@ export function ManualFormEditor({
 
   const stripLeadingNumber = (title: string) =>
     title.replace(/^\d+\.\s*/, "");
+
+  const handleAutoFillCurrentStep = async () => {
+    const targetStep = currentStep.key;
+    if (autoFillLoadingStep) return;
+    setAutoFillLoadingStep(targetStep);
+    setAutoFillDoneStep(null);
+    setAutoFillError(null);
+
+    try {
+      const res = await fetch("/api/ai/generate-project", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "single_section",
+          draft,
+          sectionKey: targetStep,
+        }),
+      });
+      const data = (await res.json()) as {
+        patch?: Partial<ProjectPreparationDraft>;
+        updatedDraft?: ProjectPreparationDraft;
+        messageTr?: string;
+      };
+      if (!res.ok) {
+        throw new Error(
+          data.messageTr || "Aşama otomatik doldurulurken bir hata oluştu."
+        );
+      }
+
+      const rawPatch: Partial<ProjectPreparationDraft> =
+        data.patch && typeof data.patch === "object" ? { ...data.patch } : {};
+
+      // KA2 form alanlarının da tek tıkta eksiksiz doldurulmasını sağla
+      if (!isKa1) {
+        if (targetStep === "call_context" && !rawPatch.acronym && !draft.acronym?.trim()) {
+          const baseWords = (rawPatch.titleEn || rawPatch.title || draft.title || "ERASMUS")
+            .replace(/[^A-Za-z0-9\s]/g, " ")
+            .trim()
+            .split(/\s+/)
+            .filter(Boolean);
+          rawPatch.acronym = (
+            baseWords.length >= 2
+              ? baseWords.map((w) => w.slice(0, 3)).join("")
+              : baseWords[0] || "ERASMUS"
+          )
+            .toUpperCase()
+            .slice(0, 12);
+        } else if (targetStep === "needs_target_groups" && rawPatch.backgroundProfile) {
+          const bp = rawPatch.backgroundProfile;
+          rawPatch.needsAnalysis =
+            rawPatch.needsAnalysis || bp.mainActivitiesAndProgrammes;
+          rawPatch.participantProfile =
+            rawPatch.participantProfile || bp.learnerProfilesAndFewerOpportunities;
+          rawPatch.barriersAndInclusion =
+            rawPatch.barriersAndInclusion || bp.learnerProfilesAndFewerOpportunities;
+          rawPatch.evidenceBaseline =
+            rawPatch.evidenceBaseline || bp.pastParticipationComments;
+          if (!draft.consultedStakeholders?.trim()) {
+            rawPatch.consultedStakeholders =
+              "Proje yürütme ekibi, eğitmen zümreleri ve hedef grup temsilcileri";
+          }
+        } else if (targetStep === "relevance_eu_value") {
+          if (!rawPatch.priorityAlignment && rawPatch.needsAnalysis) {
+            rawPatch.priorityAlignment = rawPatch.needsAnalysis;
+          }
+          if (!rawPatch.europeanAddedValue) {
+            const objPreview = (rawPatch.objectiveItems || [])
+              .map((o) => `${o.title}: ${o.explanation}`)
+              .join(" ");
+            if (objPreview) rawPatch.europeanAddedValue = objPreview;
+          }
+        } else if (targetStep === "impact_dissemination" && rawPatch.followUp) {
+          const fu = rawPatch.followUp;
+          rawPatch.evaluationRecognition =
+            rawPatch.evaluationRecognition || fu.basicPrinciplesContribution;
+          rawPatch.disseminationPlan =
+            rawPatch.disseminationPlan ||
+            [fu.shareWithinOrganisation, fu.shareWithOtherOrgsAndPublic]
+              .filter(Boolean)
+              .join(" ");
+          rawPatch.sustainabilityPlan =
+            rawPatch.sustainabilityPlan || fu.integrationIntoRegularWork;
+        } else if (targetStep === "risk_safety_inclusion") {
+          if (!rawPatch.safeguardingAndDataProtection && !draft.safeguardingAndDataProtection?.trim()) {
+            rawPatch.safeguardingAndDataProtection =
+              "Katılımcı güvenliği, veli/kurum onay süreçleri, acil durum irtibat protokolü ve KVKK/GDPR veri koruma ilkeleri tüm ortaklarda eksiksiz uygulanır.";
+          }
+          if (!rawPatch.greenAndDigitalPractices && !draft.greenAndDigitalPractices?.trim()) {
+            rawPatch.greenAndDigitalPractices =
+              "Çevrimiçi eşgüdüm toplantıları, kâğıtsız dijital çalışma materyalleri ve sürdürülebilir seyahat tercihleriyle karbon ayak izi azaltılır.";
+          }
+        } else if (targetStep === "summary_smart_objectives" && rawPatch.summaryParts) {
+          const sp = rawPatch.summaryParts;
+          rawPatch.summary =
+            rawPatch.summary ||
+            [sp.backgroundTr, sp.objectivesTr, sp.resultsTr]
+              .filter(Boolean)
+              .join(" ");
+          rawPatch.summaryEn =
+            rawPatch.summaryEn ||
+            [sp.backgroundEn, sp.objectivesEn, sp.resultsEn]
+              .filter(Boolean)
+              .join(" ");
+          rawPatch.objectives = rawPatch.objectives || sp.objectivesTr;
+          rawPatch.smartIndicators = rawPatch.smartIndicators || sp.resultsTr;
+        }
+      }
+
+      if (Object.keys(rawPatch).length > 0) {
+        onUpdateDraft(rawPatch);
+      } else if (data.updatedDraft) {
+        onUpdateDraft(data.updatedDraft);
+      }
+
+      setAutoFillDoneStep(targetStep);
+      if (autoFillTimerRef.current) clearTimeout(autoFillTimerRef.current);
+      autoFillTimerRef.current = setTimeout(() => {
+        setAutoFillDoneStep((prev) => (prev === targetStep ? null : prev));
+      }, 4500);
+    } catch (err) {
+      setAutoFillError(
+        err instanceof Error
+          ? err.message
+          : "Otomatik doldurma sırasında bağlantı hatası oluştu."
+      );
+    } finally {
+      setAutoFillLoadingStep(null);
+    }
+  };
 
   return (
     <div className="flex flex-col md:grid md:grid-cols-[auto_minmax(0,1fr)] gap-3.5 items-start min-w-0">
@@ -732,11 +883,17 @@ export function ManualFormEditor({
                     >
                       <div className="w-72 rounded-md bg-light-surface-container-lowest/98 backdrop-blur-md border border-light-primary-container shadow-xl p-3 flex flex-col gap-2 text-left">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-light-secondary-container text-light-on-secondary-container">
-                            ADIM {step.stepNumber} / 10
-                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onSelectStep(step.key)}
+                            className="text-left group/title min-w-0"
+                          >
+                            <span className="text-[13px] font-semibold text-light-on-surface group-hover/title:text-light-primary leading-snug transition-colors">
+                              {step.titleTr}
+                            </span>
+                          </button>
                           <span
-                            className={`inline-flex items-center gap-1 font-mono text-[10.5px] font-medium px-1.5 py-0.5 rounded border ${
+                            className={`shrink-0 inline-flex items-center gap-1 font-mono text-[10.5px] font-medium px-1.5 py-0.5 rounded border ${
                               status === "complete"
                                 ? "bg-emerald-50 text-emerald-800 border-emerald-300"
                                 : status === "has_error"
@@ -764,19 +921,6 @@ export function ManualFormEditor({
                           </span>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => onSelectStep(step.key)}
-                          className="text-left group/title flex flex-col gap-0.5"
-                        >
-                          <span className="text-[13px] font-semibold text-light-on-surface group-hover/title:text-light-primary leading-snug transition-colors">
-                            {step.titleTr}
-                          </span>
-                          <span className="font-mono text-[10.5px] text-light-on-surface-variant">
-                            AB Webform: {step.portalSectionEn}
-                          </span>
-                        </button>
-
                         {comp && comp.placeholderCount > 0 && (
                           <span className="text-[10.5px] font-mono text-amber-900 bg-amber-50 border border-amber-300/80 px-1.5 py-0.5 rounded w-fit">
                             ?{comp.placeholderCount} doğrulama bekleyen yer tutucu
@@ -792,16 +936,11 @@ export function ManualFormEditor({
                                 current: e.currentTarget,
                               });
                             }}
-                            title={`${step.titleTr} — Örnek Senaryo`}
-                            className="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-light-tertiary/50 bg-light-tertiary/10 text-light-tertiary hover:bg-light-tertiary hover:text-light-on-tertiary font-label text-[11px] font-medium transition-colors"
+                            title="Örnek Senaryo"
+                            aria-label="Örnek senaryo panelini aç"
+                            className="w-7 h-7 rounded-full border border-light-tertiary/60 bg-light-tertiary/10 text-light-tertiary hover:bg-light-tertiary hover:text-white font-mono text-xs font-bold inline-flex items-center justify-center transition-colors"
                           >
-                            <span
-                              aria-hidden="true"
-                              className="w-4 h-4 rounded-full bg-light-tertiary text-light-on-tertiary inline-flex items-center justify-center font-mono text-[10px] font-bold"
-                            >
-                              i
-                            </span>
-                            <span>Örnek Senaryo</span>
+                            i
                           </button>
 
                           {(stepBubbles.length > 0 || onCreateNoteBubble) && (
@@ -879,19 +1018,8 @@ export function ManualFormEditor({
                       >
                         {step.stepNumber}
                       </span>
-                      <span className="flex flex-col min-w-0">
-                        <span className="text-[12px] leading-snug truncate">
-                          {stripLeadingNumber(step.titleTr)}
-                        </span>
-                        <span
-                          className={`font-mono text-[9.5px] truncate ${
-                            isActive
-                              ? "text-white/80"
-                              : "text-light-on-surface-variant"
-                          }`}
-                        >
-                          {step.portalSectionEn}
-                        </span>
+                      <span className="text-[12px] leading-snug truncate">
+                        {stripLeadingNumber(step.titleTr)}
                       </span>
                     </button>
 
@@ -980,25 +1108,24 @@ export function ManualFormEditor({
       {/* Ana Form Adımı Alanı */}
       <section
         aria-label={currentStep.titleTr}
-        className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-4 sm:p-6 flex flex-col gap-5 min-w-0"
+        className="relative bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-4 sm:p-6 flex flex-col gap-5 min-w-0"
       >
-        {/* Adım Üst Başlığı + Zorunlu Örnek / i Butonu */}
-        <header className="pb-3.5 border-b border-light-outline-variant flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-          <div className="flex flex-col gap-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[11px] px-2 py-0.5 rounded-sm bg-light-secondary-container text-light-on-secondary-container">
-                ADIM {currentStep.stepNumber} / 10
-              </span>
-              <span className="font-mono text-[11px] text-light-on-surface-variant">
-                AB Webform: {currentStep.portalSectionEn}
-              </span>
-            </div>
+        {/* Adım Üst Başlığı + Aksiyonlar */}
+        <header className="pb-3.5 border-b border-light-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <h2 className="font-headline text-title-lg text-light-on-surface">
               {currentStep.titleTr}
             </h2>
-            <p className="text-[12px] text-light-on-surface-variant">
-              {currentStep.actionApplicabilityTr}
-            </p>
+            {autoFillDoneStep === currentStep.key && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 font-label text-[11px] font-medium">
+                Bu aşama otomatik dolduruldu ✓
+              </span>
+            )}
+            {autoFillError && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-50 border border-rose-300 text-light-error text-[11px]">
+                {autoFillError}
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1006,25 +1133,30 @@ export function ManualFormEditor({
               ref={exampleBtnRef}
               type="button"
               onClick={() => onOpenExample(currentStep.key, exampleBtnRef)}
-              aria-label={`${currentStep.titleTr} için aşama açıklaması ve örnek senaryo panelini aç`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-tertiary bg-light-surface-container-low text-light-tertiary hover:bg-light-tertiary hover:text-light-on-tertiary font-label text-label-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary"
+              title="Örnek Senaryo"
+              aria-label="Örnek senaryo panelini aç"
+              className="w-8 h-8 rounded-full border border-light-tertiary/60 bg-light-tertiary/10 text-light-tertiary hover:bg-light-tertiary hover:text-white font-mono text-sm font-bold inline-flex items-center justify-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary"
             >
-              <span
-                aria-hidden="true"
-                className="w-4 h-4 rounded-full bg-light-tertiary text-light-on-tertiary inline-flex items-center justify-center font-mono text-[10px] font-bold"
-              >
-                i
-              </span>
-              <span>Aşama &amp; Örnek Senaryo</span>
+              i
             </button>
 
             <button
               type="button"
-              onClick={() => onDraftStepWithAi(currentStep.key)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-primary bg-light-primary/10 text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors"
+              disabled={Boolean(autoFillLoadingStep)}
+              onClick={handleAutoFillCurrentStep}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-primary bg-light-primary/10 text-light-primary hover:bg-light-primary hover:text-light-on-primary disabled:opacity-60 font-label text-label-sm transition-colors"
             >
-              <Sparkles className="w-4 h-4" aria-hidden="true" />
-              <span>YZ ile Taslakla</span>
+              {autoFillLoadingStep === currentStep.key ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  <span>Dolduruluyor...</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4" aria-hidden="true" />
+                  <span>YZ ile Otomatik Doldur</span>
+                </>
+              )}
             </button>
 
             {onCreateNoteBubble && (() => {
@@ -1040,8 +1172,8 @@ export function ManualFormEditor({
                   onClick={() => setBubbleDrawerOpen((v) => !v)}
                   className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border font-label text-label-sm transition-colors ${
                     bubbleDrawerOpen
-                      ? "bg-light-secondary text-white border-light-secondary"
-                      : "border-light-secondary/60 bg-rose-50/70 text-light-secondary hover:bg-light-secondary hover:text-white"
+                      ? "bg-amber-500 text-white border-amber-500 shadow-xs"
+                      : "border-amber-400/80 bg-amber-50/80 text-amber-950 hover:bg-amber-500 hover:text-white hover:border-amber-500"
                   }`}
                 >
                   <MessageSquarePlus className="w-4 h-4" aria-hidden="true" />
@@ -1060,23 +1192,35 @@ export function ManualFormEditor({
           </div>
         </header>
 
-        {/* Adım İçi Mesaj / Düzenleme Öneri Baloncukları Paneli */}
-        {onCreateNoteBubble && onMarkNoteBubbleRead && onDeleteNoteBubble && (
-          <StepNoteBubbleDrawer
-            open={bubbleDrawerOpen}
-            stepKey={currentStep.key}
-            stepTitle={currentStep.titleTr}
-            currentUserName={currentUserName}
-            bubbles={noteBubbles.filter((b) => b.stepKey === currentStep.key)}
-            recipients={noteRecipients}
-            onClose={() => setBubbleDrawerOpen(false)}
-            onCreate={(target, text) =>
-              onCreateNoteBubble(currentStep.key, currentStep.titleTr, target, text)
-            }
-            onMarkRead={onMarkNoteBubbleRead}
-            onDelete={onDeleteNoteBubble}
-          />
-        )}
+        {/* Microsoft Word Tarzı Sağ Üst Kenar Yorum Kutucuğu */}
+        {bubbleDrawerOpen &&
+          onCreateNoteBubble &&
+          onMarkNoteBubbleRead &&
+          onDeleteNoteBubble && (
+            <div className="sm:absolute sm:top-[62px] sm:right-5 z-30 w-full sm:w-[340px] lg:w-[340px] sm:ml-auto">
+              <StepNoteBubbleDrawer
+                open={bubbleDrawerOpen}
+                stepKey={currentStep.key}
+                stepTitle={currentStep.titleTr}
+                currentUserName={currentUserName}
+                bubbles={noteBubbles.filter(
+                  (b) => b.stepKey === currentStep.key
+                )}
+                recipients={noteRecipients}
+                onClose={() => setBubbleDrawerOpen(false)}
+                onCreate={(target, text) =>
+                  onCreateNoteBubble(
+                    currentStep.key,
+                    currentStep.titleTr,
+                    target,
+                    text
+                  )
+                }
+                onMarkRead={onMarkNoteBubbleRead}
+                onDelete={onDeleteNoteBubble}
+              />
+            </div>
+          )}
 
         {/* ADIM 1: Çağrı ve Proje Bilgileri */}
         {currentStep.key === "call_context" && (
@@ -1276,7 +1420,7 @@ export function ManualFormEditor({
 
               <div className="flex flex-col gap-1">
                 <span className="font-label text-label-sm text-light-on-surface-variant">
-                  Bitiş Tarihi (Otomatik · Webform)
+                  Bitiş Tarihi (Otomatik)
                 </span>
                 <div className="px-3 py-2 rounded-sm border border-light-outline-variant bg-light-surface-container-low font-mono text-body-sm text-light-on-surface">
                   {computedEndDate}
@@ -2280,7 +2424,7 @@ export function ManualFormEditor({
             <div className="flex flex-col gap-4">
             <div className="p-3.5 rounded-sm bg-light-surface-container-low/70 border border-light-primary-container flex flex-col gap-2">
               <span className="font-label text-label-md text-light-primary">
-                AB Webform · Erasmus Kalite Standartları Taahhüdü (Erasmus Quality Standards)
+                Erasmus Kalite Standartları Taahhüdü
               </span>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-body-sm">
                 {[

@@ -470,6 +470,7 @@ export interface UiStrings {
   saveProjectToVersionsBtn: string;
   duplicateActiveProjectBtn: string;
   loadAndEditBtn: string;
+  importProjectBtn: string;
   drawerWhatIsStep: string;
   drawerExampleScenario: string;
   drawerEvaluatorNote: string;
@@ -605,6 +606,7 @@ const TR_STRINGS: UiStrings = {
   saveProjectToVersionsBtn: "Projeyi Sürümlere Kaydet",
   duplicateActiveProjectBtn: "Aktif Projeyi Kopyala",
   loadAndEditBtn: "Yükle ve Düzenle →",
+  importProjectBtn: "Proje İçe Aktar",
   drawerWhatIsStep: "Bu Aşama Nedir?",
   drawerExampleScenario: "Örnek Senaryo & Durum",
   drawerEvaluatorNote: "Değerlendirici Notu & Dikkat Edilecekler",
@@ -740,6 +742,7 @@ const EN_STRINGS: UiStrings = {
   saveProjectToVersionsBtn: "Save Project Version",
   duplicateActiveProjectBtn: "Duplicate Active Project",
   loadAndEditBtn: "Load & Edit →",
+  importProjectBtn: "Import Project",
   drawerWhatIsStep: "What Is This Step?",
   drawerExampleScenario: "Example Scenario & Case",
   drawerEvaluatorNote: "Evaluator Notes & Pitfalls",
@@ -873,6 +876,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     saveProjectToVersionsBtn: "Projektversion speichern",
     duplicateActiveProjectBtn: "Aktives Projekt duplizieren",
     loadAndEditBtn: "Laden & Bearbeiten →",
+    importProjectBtn: "Projekt importieren",
     drawerWhatIsStep: "Was ist dieser Schritt?",
     drawerExampleScenario: "Beispielszenario & Fall",
     drawerEvaluatorNote: "Gutachterhinweise & Tipps",
@@ -1004,6 +1008,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     saveProjectToVersionsBtn: "Enregistrer la version",
     duplicateActiveProjectBtn: "Dupliquer le projet",
     loadAndEditBtn: "Charger et modifier →",
+    importProjectBtn: "Importer un projet",
     drawerWhatIsStep: "Qu'est-ce que cette étape ?",
     drawerExampleScenario: "Scénario & Exemple concret",
     drawerEvaluatorNote: "Conseils d'évaluation",
@@ -1135,6 +1140,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     saveProjectToVersionsBtn: "Salva Versione",
     duplicateActiveProjectBtn: "Duplica Progetto",
     loadAndEditBtn: "Carica e Modifica →",
+    importProjectBtn: "Importa progetto",
     drawerWhatIsStep: "Cos'è questa fase?",
     drawerExampleScenario: "Scenario & Caso di Esempio",
     drawerEvaluatorNote: "Note per la Valutazione",
@@ -1266,6 +1272,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     saveProjectToVersionsBtn: "Guardar Versión",
     duplicateActiveProjectBtn: "Duplicar Proyecto",
     loadAndEditBtn: "Cargar y Editar →",
+    importProjectBtn: "Importar proyecto",
     drawerWhatIsStep: "¿Qué es este paso?",
     drawerExampleScenario: "Escenario y Caso Práctico",
     drawerEvaluatorNote: "Notas de Evaluación",
@@ -1349,6 +1356,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     openInEditorBtn: "Abrir no Editor (10 Passos) →",
     regenerateBtn: "Gerar novamente",
     editThisStepBtn: "Editar este passo →",
+    importProjectBtn: "Importar projeto",
     drawerWhatIsStep: "O que é esta etapa?",
     drawerExampleScenario: "Cenário de Exemplo",
     drawerEvaluatorNote: "Notas de Avaliação",
@@ -1423,6 +1431,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     closeLabel: "Sluiten",
     openInEditorBtn: "Openen in editor (10 stappen) →",
     regenerateBtn: "Opnieuw genereren",
+    importProjectBtn: "Project importeren",
     drawerWhatIsStep: "Wat is deze stap?",
     drawerExampleScenario: "Voorbeeldscenario",
     drawerEvaluatorNote: "Beoordelaarstips",
@@ -1503,6 +1512,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     openInEditorBtn: "Otwórz w edytorze (10 kroków) →",
     regenerateBtn: "Wygeneruj ponownie",
     editThisStepBtn: "Edytuj ten krok →",
+    importProjectBtn: "Importuj projekt",
     drawerWhatIsStep: "Czym jest ten etap?",
     drawerExampleScenario: "Przykładowy scenariusz",
     drawerEvaluatorNote: "Uwagi oceniających",
@@ -1569,6 +1579,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerExampleScenario: "Παράδειγμα Σεναρίου",
     drawerOfficialSource: "Επίσημη Πηγή",
     drawerBackToForm: "Επιστροφή στη Φόρμα",
+    importProjectBtn: "Εισαγωγή έργου",
   },
   RO: {
     back: "Înapoi",
@@ -1623,6 +1634,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "Ce reprezintă această etapă?",
     drawerExampleScenario: "Scenariu de exemplu",
     drawerBackToForm: "Înapoi la formular",
+    importProjectBtn: "Importă proiect",
   },
   BG: {
     back: "Назад",
@@ -1670,6 +1682,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "Какво е този етап?",
     drawerExampleScenario: "Примерен сценарий",
     drawerBackToForm: "Към формуляра",
+    importProjectBtn: "Импортиране на проект",
   },
   CS: {
     back: "Zpět",
@@ -1716,6 +1729,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "Co je tento krok?",
     drawerExampleScenario: "Ukázkový scénář",
     drawerBackToForm: "Zpět do formuláře",
+    importProjectBtn: "Importovat projekt",
   },
   SK: {
     back: "Späť",
@@ -1759,6 +1773,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "Čo je tento krok?",
     drawerExampleScenario: "Ukážkový scenár",
     drawerBackToForm: "Späť na formulár",
+    importProjectBtn: "Importovať projekt",
   },
   HU: {
     back: "Vissza",
@@ -1802,6 +1817,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "Mi ez a lépés?",
     drawerExampleScenario: "Példa forgatókönyv",
     drawerBackToForm: "Vissza az űrlaphoz",
+    importProjectBtn: "Projekt importálása",
   },
   SV: {
     back: "Tillbaka",
@@ -1845,6 +1861,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "Vad är detta steg?",
     drawerExampleScenario: "Exempelscenario",
     drawerBackToForm: "Tillbaka till formuläret",
+    importProjectBtn: "Importera projekt",
   },
   FI: {
     back: "Takaisin",
@@ -1888,6 +1905,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "Mikä tämä vaihe on?",
     drawerExampleScenario: "Esimerkkitapaus",
     drawerBackToForm: "Takaisin lomakkeeseen",
+    importProjectBtn: "Tuo projekti",
   },
   DA: {
     back: "Tilbage",
@@ -1931,6 +1949,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "Hvad er dette trin?",
     drawerExampleScenario: "Eksempelscenarie",
     drawerBackToForm: "Tilbage til formular",
+    importProjectBtn: "Importer projekt",
   },
   HR: {
     back: "Natrag",
@@ -1971,6 +1990,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "Što je ovaj korak?",
     drawerExampleScenario: "Primjer scenarija",
     drawerBackToForm: "Natrag na obrazac",
+    importProjectBtn: "Uvezi projekt",
   },
   SL: {
     back: "Nazaj",
@@ -2011,6 +2031,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "Kaj je ta korak?",
     drawerExampleScenario: "Primer scenarija",
     drawerBackToForm: "Nazaj na obrazec",
+    importProjectBtn: "Uvozi projekt",
   },
   ET: {
     back: "Tagasi",
@@ -2051,6 +2072,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "Mis see samm on?",
     drawerExampleScenario: "Näidisstsenaarium",
     drawerBackToForm: "Tagasi vormile",
+    importProjectBtn: "Impordi projekt",
   },
   LV: {
     back: "Atpakaļ",
@@ -2091,6 +2113,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "Kas ir šis posms?",
     drawerExampleScenario: "Piemēra scenārijs",
     drawerBackToForm: "Atpakaļ uz veidlapu",
+    importProjectBtn: "Importēt projektu",
   },
   LT: {
     back: "Atgal",
@@ -2131,6 +2154,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "Kas yra šis žingsnis?",
     drawerExampleScenario: "Pavyzdinis scenarijus",
     drawerBackToForm: "Grįžti į formą",
+    importProjectBtn: "Importuoti projektą",
   },
   GA: {
     back: "Ar ais",
@@ -2171,6 +2195,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "Cad é an chéim seo?",
     drawerExampleScenario: "Cás Samplach",
     drawerBackToForm: "Ar ais chuig an bhFoirm",
+    importProjectBtn: "Iompórtáil Tionscadal",
   },
   MT: {
     back: "Lura",
@@ -2211,6 +2236,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "X'inhu dan il-pass?",
     drawerExampleScenario: "Xenarju ta' Eżempju",
     drawerBackToForm: "Lura għall-Formola",
+    importProjectBtn: "Importa Proġett",
   },
   NO: {
     back: "Tilbake",
@@ -2251,6 +2277,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "Hva er dette steget?",
     drawerExampleScenario: "Eksempelscenario",
     drawerBackToForm: "Tilbake til skjemaet",
+    importProjectBtn: "Importer prosjekt",
   },
   IS: {
     back: "Til baka",
@@ -2291,6 +2318,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "Hvað er þetta skref?",
     drawerExampleScenario: "Dæmi um atburðarás",
     drawerBackToForm: "Til baka á eyðublað",
+    importProjectBtn: "Flytja inn verkefni",
   },
   SR: {
     back: "Назад",
@@ -2331,6 +2359,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "Шта је овај корак?",
     drawerExampleScenario: "Пример сценарија",
     drawerBackToForm: "Назад на формулар",
+    importProjectBtn: "Увези пројекат",
   },
   MK: {
     back: "Назад",
@@ -2371,6 +2400,7 @@ const LOCALE_OVERRIDES: Partial<Record<UiLocale, Partial<UiStrings>>> = {
     drawerWhatIsStep: "Што е овој чекор?",
     drawerExampleScenario: "Пример сценарио",
     drawerBackToForm: "Назад кон формуларот",
+    importProjectBtn: "Увези проект",
   },
 };
 

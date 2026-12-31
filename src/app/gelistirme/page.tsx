@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -19,7 +18,6 @@ import {
   ThumbsDown,
   ThumbsUp,
   TrendingUp,
-  UserPlus,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { ActiveVariantBanner } from "@/components/erasmus/ActiveVariantBanner";
@@ -45,7 +43,6 @@ import {
   ProjectPreparationDraft,
   createEmptyDraftDefaults,
   normalizeProjectDraft,
-  runConsistencyChecks,
 } from "@/lib/erasmus/consistency";
 import {
   ALL_FORM_SECTION_KEYS,
@@ -65,12 +62,17 @@ type WorkspaceTab =
   | "tasks_calendar"
   | "versions_approvals";
 
+const ManualFormEditorWithSignal = ManualFormEditor as React.ComponentType<
+  React.ComponentProps<typeof ManualFormEditor> & {
+    openBubblesSignal?: number;
+  }
+>;
+
 export default function CoDevelopmentPage() {
   const {
     locale,
     profile,
     draft,
-    lastSavedAt,
     updateDraft,
     duplicateDraft,
     resetDraftToTemplate,
@@ -85,8 +87,6 @@ export default function CoDevelopmentPage() {
     restoreVersionSnapshot,
     activeRoomCode,
     joinCollaborativeRoom,
-    activeEditors,
-    firebaseEnabled,
     colleagues,
     directoryUsers,
   } = useErasMoveL();
@@ -321,7 +321,7 @@ export default function CoDevelopmentPage() {
   });
 
   // Ortak çalışma & yorum durumu
-  const [roomInput, setRoomInput] = useState(activeRoomCode);
+  const [openBubblesSignal, setOpenBubblesSignal] = useState(0);
   const [commentSection, setCommentSection] = useState("WP2 · Metodoloji");
   const [commentInput, setCommentInput] = useState("");
   const [versionNote, setVersionNote] = useState("");
@@ -340,28 +340,54 @@ export default function CoDevelopmentPage() {
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
 
+  const activeRoomCodeRef = useRef(activeRoomCode);
+  activeRoomCodeRef.current = activeRoomCode;
+  const joinRoomRef = useRef(joinCollaborativeRoom);
+  joinRoomRef.current = joinCollaborativeRoom;
+
   // URL sorgu parametrelerini ve hash (#projelerim) yönlendirmesini oku
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const modeParam = params.get("mode");
-    const stepParam = params.get("step") as FormSectionKey | null;
 
-    if (params.get("completed") === "1") {
-      setActiveTab("ai_review");
-    } else if (modeParam === "ai") {
-      setActiveTab("ai_builder");
-    } else if (modeParam === "manual") {
-      setActiveTab("manual_form");
-    }
+    const applyUrlParams = () => {
+      const params = new URLSearchParams(window.location.search);
+      const modeParam = params.get("mode");
+      const stepParam = params.get("step") as FormSectionKey | null;
+      const roomParam = params.get("room")?.trim();
+      const openBubblesParam = params.get("openBubbles");
 
-    if (stepParam && ALL_FORM_SECTION_KEYS.includes(stepParam)) {
-      setActiveManualStep(stepParam);
-    }
+      if (roomParam && roomParam !== activeRoomCodeRef.current) {
+        joinRoomRef.current(roomParam);
+      }
 
-    if (window.location.hash === "#projelerim") {
-      setActiveTab("versions_approvals");
-    }
+      if (params.get("completed") === "1") {
+        setActiveTab("ai_review");
+      } else if (modeParam === "ai") {
+        setActiveTab("ai_builder");
+      } else if (modeParam === "manual" || openBubblesParam === "1") {
+        setActiveTab("manual_form");
+      }
+
+      if (stepParam && ALL_FORM_SECTION_KEYS.includes(stepParam)) {
+        setActiveManualStep(stepParam);
+      }
+
+      if (openBubblesParam === "1") {
+        setOpenBubblesSignal((n) => n + 1);
+      }
+
+      if (window.location.hash === "#projelerim") {
+        setActiveTab("versions_approvals");
+      }
+    };
+
+    applyUrlParams();
+    window.addEventListener("popstate", applyUrlParams);
+    window.addEventListener("hashchange", applyUrlParams);
+    return () => {
+      window.removeEventListener("popstate", applyUrlParams);
+      window.removeEventListener("hashchange", applyUrlParams);
+    };
   }, []);
 
   // Bekleyen uygulanmamış YZ önerileri varken sayfadan çıkışta uyar
@@ -434,13 +460,10 @@ export default function CoDevelopmentPage() {
     }
   };
 
-  const checks = useMemo(() => runConsistencyChecks(draft), [draft]);
   const completeness = useMemo(
     () => evaluateStepCompleteness(draft),
     [draft]
   );
-  const okChecks = checks.filter((c) => c.severity === "ok").length;
-  const progressPct = Math.round((okChecks / Math.max(1, checks.length)) * 100);
 
   const handleAddComment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -588,12 +611,9 @@ export default function CoDevelopmentPage() {
   return (
     <AppShell pageBadge={t.devPageBadge}>
       <main className="w-full max-w-[1360px] mx-auto px-gutter-sm sm:px-gutter-md lg:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-md min-w-0">
-        {/* Aktif Eylem Varyantı, Kurallar, Tamamlanma & Kayıt Çubuğu */}
+        {/* Aktif Eylem Varyantı ve Hızlı Proje İşlemleri */}
         <ActiveVariantBanner
           draft={draft}
-          overallPct={completeness.overallPct}
-          lastSavedAt={lastSavedAt}
-          hasUnsavedDirty={false}
           onChangeActionRulesOnly={handleChangeActionRulesOnly}
           onResetToActionTemplate={resetDraftToTemplate}
           onClearDraftToBlank={clearDraftToBlank}
@@ -602,118 +622,15 @@ export default function CoDevelopmentPage() {
               `Resmî form kaydı (%${completeness.overallPct} dolu · ${draft.actionCode})`
             )
           }
+          onOpenImport={() => setImportModalOpen(true)}
+          onSaveDraft={() => {
+            saveVersionSnapshot(
+              `Taslak Kaydedildi: ${(draft.title || draft.actionCode).slice(0, 60)}`
+            );
+            setDraftSavedBanner("Proje taslak olarak kaydedildi.");
+          }}
+          onOpenShare={() => setShareModalOpen(true)}
         />
-
-        {/* Ortak Oda Kodu ve Özet Göstergeleri */}
-        <section
-          aria-label="Ortak Çalışma Odası ve Özet Göstergeleri"
-          className="grid grid-cols-1 md:grid-cols-[1.5fr_1fr_1fr_1fr] gap-3"
-        >
-          <div className="bg-light-surface-container-lowest border border-light-primary-container rounded-sm p-3 flex flex-col justify-between gap-2">
-            <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-mono">
-              <span className="text-green-900">
-                {firebaseEnabled
-                  ? "Firestore Canlı Eşitleme"
-                  : "Çoklu Sekme + Yerel Kayıt Aktif"}
-              </span>
-              <Link
-                href="/studyo"
-                className="text-light-primary hover:underline font-label"
-              >
-                {t.backToWorkspaceLink}
-              </Link>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="text"
-                value={roomInput}
-                onChange={(e) => setRoomInput(e.target.value)}
-                aria-label="Ortak proje oda kodu"
-                className="px-2.5 py-1 rounded-sm border border-light-outline-variant bg-light-surface-container-low font-mono text-mono-sm w-36 min-w-0"
-              />
-              <button
-                type="button"
-                onClick={() => joinCollaborativeRoom(roomInput)}
-                className="px-2.5 py-1 rounded-sm bg-light-primary/10 border border-light-primary text-light-primary font-label text-label-sm hover:bg-light-primary hover:text-light-on-primary transition-colors"
-              >
-                {t.joinRoomBtn}
-              </button>
-              <span className="font-mono text-[11px] text-light-on-surface-variant truncate">
-                {activeEditors.length > 0
-                  ? activeEditors.map((e) => e.name).join(", ")
-                  : `Oda: ${activeRoomCode}`}
-              </span>
-            </div>
-          </div>
-
-          <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-3 flex flex-col gap-1">
-            <div className="flex items-center justify-between">
-              <span className="font-label text-label-sm text-light-on-surface-variant">
-                {t.technicalConsistency}
-              </span>
-              <span className="font-mono text-mono-sm text-light-primary font-bold">
-                %{progressPct}
-              </span>
-            </div>
-            <div className="w-full h-1.5 rounded-full bg-light-surface-container overflow-hidden">
-              <div
-                className="h-full bg-light-primary rounded-full"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
-            <span className="text-[11px] text-light-on-surface-variant">
-              {okChecks}/{checks.length} ölçüt ·{" "}
-              {completeness.unresolvedPlaceholders.length} açık yer tutucu
-            </span>
-          </div>
-
-          <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-3 flex flex-col gap-0.5">
-            <span className="font-label text-label-sm text-light-on-surface-variant">
-              {t.partnershipHosting}
-            </span>
-            <span className="font-title text-title-md text-light-on-surface">
-              {draft.partners.length} Kurum
-            </span>
-            <span className="text-[11px] text-light-on-surface-variant truncate">
-              {draft.partners.map((p) => p.countryIso2).join(" · ")}
-            </span>
-          </div>
-
-          <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm p-3 flex flex-col gap-1.5">
-            <span className="font-label text-label-sm text-light-on-surface-variant">
-              Taslak Kaydı &amp; Devam Et
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                saveVersionSnapshot(
-                  `Taslak Kaydedildi: ${draft.title.slice(0, 60)}`
-                );
-                setDraftSavedBanner(
-                  "Proje taslak olarak kaydedildi! 'Kayıtlı Taslaklarım' sekmesinden istediğiniz zaman devam edebilirsiniz."
-                );
-              }}
-              className="px-3 py-1.5 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-sm text-center"
-            >
-              Projeyi Taslak Olarak Kaydet
-            </button>
-            <button
-              type="button"
-              onClick={() => setShareModalOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-sm border border-light-primary text-light-primary bg-white hover:bg-light-primary/5 font-label text-label-sm"
-            >
-              <UserPlus className="w-4 h-4" aria-hidden="true" />
-              <span>Projeye Dahil Et</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("versions_approvals")}
-              className="text-[11px] font-label text-light-secondary hover:underline text-left"
-            >
-              Kayıtlı Taslaklarım ({versions.length}) · Devam Et →
-            </button>
-          </div>
-        </section>
 
         {draftSavedBanner && (
           <div className="p-2.5 rounded-sm bg-emerald-50 border border-emerald-700/30 text-emerald-950 text-body-sm flex items-center justify-between gap-2">
@@ -820,7 +737,7 @@ export default function CoDevelopmentPage() {
         <div className="flex flex-col gap-gutter-md min-w-0">
           <div className="min-w-0">
             {activeTab === "manual_form" && (
-              <ManualFormEditor
+              <ManualFormEditorWithSignal
                 draft={draft}
                 activeStep={activeManualStep}
                 completenessSteps={completeness.steps}
@@ -838,6 +755,7 @@ export default function CoDevelopmentPage() {
                 onCreateNoteBubble={handleCreateNoteBubble}
                 onMarkNoteBubbleRead={handleMarkNoteBubbleRead}
                 onDeleteNoteBubble={handleDeleteNoteBubble}
+                openBubblesSignal={openBubblesSignal}
               />
             )}
 
@@ -1215,7 +1133,10 @@ export default function CoDevelopmentPage() {
                       className="em-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm font-label text-label-sm"
                     >
                       <FileUp className="w-4 h-4" aria-hidden="true" />
-                      <span>Proje Ekle (PDF / Word)</span>
+                      <span>
+                        {(t as unknown as Record<string, string>)
+                          .importProjectBtn || "Proje İçe Aktar"}
+                      </span>
                     </button>
                     <button
                       type="button"

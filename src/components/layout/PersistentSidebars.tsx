@@ -4,8 +4,10 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BookOpen,
   Calendar,
   Edit3,
+  ExternalLink,
   FileText,
   LogIn,
   Map as MapIcon,
@@ -237,6 +239,21 @@ export function PersistentWorkspaceShell({
                 <MessageSquare className="w-4 h-4 text-light-tertiary shrink-0" aria-hidden="true" />
                 <span className="font-label text-label-md">{t.messages}</span>
               </Link>
+
+              <a
+                href="https://erasmus-plus.ec.europa.eu/erasmus-programme-guide"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full flex items-center justify-between gap-gutter-xs px-gutter-sm py-gutter-xs mt-1 pt-2 border-t border-light-outline-variant/60 rounded-sm text-light-on-surface-variant hover:text-light-primary hover:bg-light-surface-container transition-colors"
+              >
+                <span className="flex items-center gap-gutter-sm min-w-0">
+                  <BookOpen className="w-4 h-4 text-light-primary shrink-0" aria-hidden="true" />
+                  <span className="font-label text-label-sm truncate">
+                    Erasmus+ Program Rehberi
+                  </span>
+                </span>
+                <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
+              </a>
             </nav>
           </div>
         </aside>

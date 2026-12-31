@@ -1,15 +1,16 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
   CircleDashed,
+  Eye,
   FileText,
   FileUp,
-  Info,
   Loader2,
   Sparkles,
   Trash2,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import { ProjectPreparationDraft } from "@/lib/erasmus/consistency";
 import { FormSectionKey } from "@/lib/erasmus/form-workflow";
+import type { ImportActionMode } from "@/lib/erasmus/project-import";
 import { ActionCode, CallYear } from "@/lib/erasmus/rules";
 
 export interface ProjectImportSectionReport {
@@ -116,33 +118,49 @@ export function ProjectImportModal({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
 
+  const [mounted, setMounted] = useState(false);
+
   const [inputMode, setInputMode] = useState<InputMode>("file");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [rawText, setRawText] = useState("");
-  const [preferredActionCode, setPreferredActionCode] =
-    useState<ActionCode>(defaultActionCode);
+
+  // Pre-import scope setup
+  const [actionMode, setActionMode] = useState<ImportActionMode>("AUTO");
   const [preferredCallYear, setPreferredCallYear] =
     useState<CallYear>(defaultCallYear);
-  const [isDragging, setIsDragging] = useState(false);
+  const [manualTitle, setManualTitle] = useState("");
+  const [manualAcronym, setManualAcronym] = useState("");
+  const [directPlaceToEditor, setDirectPlaceToEditor] = useState(true);
+  const [backupCurrentFirst, setBackupCurrentFirst] = useState(true);
 
-  const [analyzing, setAnalyzing] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [analyzingMode, setAnalyzingMode] = useState<"direct" | "preview" | null>(
+    null
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<ProjectImportSuccessResponse | null>(
     null
   );
 
+  // Editable preview overrides (Step 2)
   const [editableTitle, setEditableTitle] = useState("");
   const [editableAcronym, setEditableAcronym] = useState("");
-  const [backupCurrentFirst, setBackupCurrentFirst] = useState(true);
+  const [editableActionCode, setEditableActionCode] =
+    useState<ActionCode>(defaultActionCode);
 
-  // Modal açıldığında varsayılanları eşitle ve eski hata durumunu temizle
+  const analyzing = analyzingMode !== null;
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Modal açıldığında varsayılan çağrı yılını eşitle ve hata durumunu sıfırla
   useEffect(() => {
     if (!open) return;
-    setPreferredActionCode(defaultActionCode);
     setPreferredCallYear(defaultCallYear);
     setErrorMsg(null);
     setIsDragging(false);
-  }, [open, defaultActionCode, defaultCallYear]);
+  }, [open, defaultCallYear]);
 
   // Escape tuşu ile modalı kapat
   useEffect(() => {
@@ -172,7 +190,7 @@ export function ProjectImportModal({
   const coveragePct =
     totalStages > 0 ? Math.round((filledCount / totalStages) * 100) : 0;
 
-  if (!open) return null;
+  if (!open || !mounted || typeof document === "undefined") return null;
 
   const validateAndPickFile = (file: File | null) => {
     setErrorMsg(null);
@@ -184,12 +202,16 @@ export function ProjectImportModal({
       return;
     }
     if (file.size === 0) {
-      setErrorMsg("Seçilen dosya boş görünüyor. Lütfen içeriği olan bir dosya yükleyin.");
+      setErrorMsg(
+        "Seçilen dosya boş görünüyor. Lütfen içeriği olan bir dosya yükleyin."
+      );
       return;
     }
     if (file.size > MAX_FILE_SIZE_BYTES) {
       setErrorMsg(
-        `Dosya boyutu çok büyük (${formatFileSize(file.size)}). En fazla 15 MB boyutunda dosya yükleyebilirsiniz.`
+        `Dosya boyutu çok büyük (${formatFileSize(
+          file.size
+        )}). En fazla 15 MB boyutunda dosya yükleyebilirsiniz.`
       );
       return;
     }
@@ -214,25 +236,87 @@ export function ProjectImportModal({
   };
 
   const canAnalyze =
-    inputMode === "file"
-      ? Boolean(selectedFile)
-      : rawText.trim().length >= 30;
+    inputMode === "file" ? Boolean(selectedFile) : rawText.trim().length >= 20;
 
-  const handleAnalyze = async () => {
+  const finalizeAndApplyPayload = (
+    payload: ProjectImportSuccessResponse,
+    overrides?: {
+      title?: string;
+      acronym?: string;
+      actionCode?: ActionCode;
+    }
+  ) => {
+    const resolvedAction: ActionCode =
+      overrides?.actionCode ||
+      (actionMode !== "AUTO" ? actionMode : payload.detectedActionCode) ||
+      defaultActionCode;
+
+    const finalTitle =
+      (overrides?.title ?? manualTitle).trim() ||
+      payload.detectedTitle ||
+      payload.draftPatch?.title ||
+      "İçe Aktarılan Proje Taslağı";
+
+    const finalAcronym =
+      (overrides?.acronym ?? manualAcronym).trim() ||
+      payload.detectedAcronym ||
+      payload.draftPatch?.acronym ||
+      "";
+
+    const payloadFilledCount = payload.sectionReports.filter(
+      (s) => s.filled
+    ).length;
+    const payloadTotalCount = payload.sectionReports.length || 10;
+
+    const mergedDraftPatch: Partial<ProjectPreparationDraft> = {
+      ...payload.draftPatch,
+      title: finalTitle,
+      acronym: finalAcronym,
+      actionCode: resolvedAction,
+      callYear: payload.detectedCallYear || preferredCallYear,
+    };
+
+    const meta: ProjectImportMeta = {
+      fileName: payload.fileName || selectedFile?.name || "Yapıştırılan Metin",
+      mode: payload.mode,
+      detectedActionCode: resolvedAction,
+      detectedCallYear: payload.detectedCallYear || preferredCallYear,
+      detectedTitle: finalTitle,
+      detectedAcronym: finalAcronym,
+      confidencePct: payload.confidencePct,
+      filledCount: payloadFilledCount,
+      totalCount: payloadTotalCount,
+      backupCurrentFirst,
+    };
+
+    onImportProject(mergedDraftPatch, meta);
+    setResult(null);
+    setSelectedFile(null);
+    setRawText("");
+    setManualTitle("");
+    setManualAcronym("");
+    setErrorMsg(null);
+  };
+
+  const runImportAnalysis = async (forcePreview: boolean) => {
     setErrorMsg(null);
 
     if (inputMode === "file" && !selectedFile) {
-      setErrorMsg("Lütfen analiz edilecek bir PDF, Word veya metin dosyası seçin.");
+      setErrorMsg(
+        "Lütfen içe aktarılacak bir PDF (.pdf), Word (.docx / .doc) veya metin dosyası seçin."
+      );
       return;
     }
-    if (inputMode === "text" && rawText.trim().length < 30) {
+    if (inputMode === "text" && rawText.trim().length < 20) {
       setErrorMsg(
-        "Lütfen ayrıştırma için en az 30 karakterlik bir proje metni yapıştırın."
+        "Lütfen ayrıştırma için en az 20 karakterlik bir proje metni yapıştırın."
       );
       return;
     }
 
-    setAnalyzing(true);
+    const shouldDirectApply = !forcePreview && directPlaceToEditor;
+    setAnalyzingMode(shouldDirectApply ? "direct" : "preview");
+
     try {
       const formData = new FormData();
       if (inputMode === "file" && selectedFile) {
@@ -240,8 +324,19 @@ export function ProjectImportModal({
       } else {
         formData.append("rawText", rawText.trim());
       }
-      formData.append("preferredActionCode", preferredActionCode);
+      formData.append("actionMode", actionMode);
+      formData.append(
+        "preferredActionCode",
+        actionMode === "AUTO" ? "AUTO" : actionMode
+      );
+      formData.append("fallbackActionCode", defaultActionCode);
       formData.append("preferredCallYear", String(preferredCallYear));
+      if (manualTitle.trim()) {
+        formData.append("manualTitle", manualTitle.trim());
+      }
+      if (manualAcronym.trim()) {
+        formData.append("manualAcronym", manualAcronym.trim());
+      }
 
       const response = await fetch("/api/ai/import-project", {
         method: "POST",
@@ -264,61 +359,45 @@ export function ProjectImportModal({
         return;
       }
 
+      if (shouldDirectApply) {
+        finalizeAndApplyPayload(payload);
+        return;
+      }
+
       setResult(payload);
       setEditableTitle(
-        payload.detectedTitle || payload.draftPatch?.title || ""
+        manualTitle.trim() ||
+          payload.detectedTitle ||
+          payload.draftPatch?.title ||
+          ""
       );
       setEditableAcronym(
-        payload.detectedAcronym || payload.draftPatch?.acronym || ""
+        manualAcronym.trim() ||
+          payload.detectedAcronym ||
+          payload.draftPatch?.acronym ||
+          ""
+      );
+      setEditableActionCode(
+        actionMode !== "AUTO"
+          ? actionMode
+          : payload.detectedActionCode || defaultActionCode
       );
     } catch {
       setErrorMsg(
         "İçe aktarma servisine bağlanılamadı. Ağ bağlantınızı kontrol edip tekrar deneyin."
       );
     } finally {
-      setAnalyzing(false);
+      setAnalyzingMode(null);
     }
   };
 
-  const handleConfirmImport = () => {
+  const handleConfirmPreviewImport = () => {
     if (!result) return;
-    const finalTitle =
-      editableTitle.trim() ||
-      result.detectedTitle ||
-      result.draftPatch?.title ||
-      "İçe Aktarılan Proje Taslağı";
-    const finalAcronym =
-      editableAcronym.trim() ||
-      result.detectedAcronym ||
-      result.draftPatch?.acronym ||
-      "";
-
-    const mergedDraftPatch: Partial<ProjectPreparationDraft> = {
-      ...result.draftPatch,
-      title: finalTitle,
-      acronym: finalAcronym,
-      actionCode: result.detectedActionCode || preferredActionCode,
-      callYear: result.detectedCallYear || preferredCallYear,
-    };
-
-    const meta: ProjectImportMeta = {
-      fileName: result.fileName || selectedFile?.name || "Yapıştırılan Metin",
-      mode: result.mode,
-      detectedActionCode: result.detectedActionCode || preferredActionCode,
-      detectedCallYear: result.detectedCallYear || preferredCallYear,
-      detectedTitle: finalTitle,
-      detectedAcronym: finalAcronym,
-      confidencePct: result.confidencePct,
-      filledCount,
-      totalCount: totalStages,
-      backupCurrentFirst,
-    };
-
-    onImportProject(mergedDraftPatch, meta);
-    setResult(null);
-    setSelectedFile(null);
-    setRawText("");
-    setErrorMsg(null);
+    finalizeAndApplyPayload(result, {
+      title: editableTitle,
+      acronym: editableAcronym,
+      actionCode: editableActionCode,
+    });
   };
 
   const handleClose = () => {
@@ -327,9 +406,9 @@ export function ProjectImportModal({
     onClose();
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[3px] flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-[120] bg-black/50 backdrop-blur-[3px] flex items-center justify-center p-3 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="project-import-modal-title"
@@ -338,14 +417,14 @@ export function ProjectImportModal({
         if (e.target === e.currentTarget) handleClose();
       }}
     >
-      <div className="em-glass-panel w-full max-w-[820px] rounded-md overflow-hidden flex flex-col max-h-[92vh] bg-white/95">
+      <div className="em-glass-panel w-full max-w-[820px] rounded-md overflow-hidden flex flex-col max-h-[92vh] bg-white shadow-2xl border border-light-outline-variant/80">
         {/* Prizmatik üst çizgi */}
         <div className="h-1 w-full em-prism-bar shrink-0" aria-hidden="true" />
 
         {/* Başlık */}
-        <header className="px-5 py-4 border-b border-light-outline-variant/70 bg-white/75 flex items-start justify-between gap-3 shrink-0">
+        <header className="px-5 py-3.5 border-b border-light-outline-variant/70 bg-white flex items-start justify-between gap-3 shrink-0">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-md bg-light-primary/10 border border-light-primary/30 text-light-primary flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-md bg-light-primary/10 border border-light-primary/30 text-light-primary flex items-center justify-center shrink-0 mt-0.5">
               <FileUp className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
@@ -354,16 +433,16 @@ export function ProjectImportModal({
                 className="font-headline text-title-md sm:text-title-lg text-light-on-surface"
               >
                 {result
-                  ? "Ayrıştırma Önizlemesi · 10 Aşama Dağılımı"
-                  : "Proje Ekle · PDF, Word veya Metin İçe Aktar"}
+                  ? "10 Aşama Dağılım Önizlemesi"
+                  : "Proje İçe Aktar · PDF veya Word Taslağını 10 Aşamaya Dağıt"}
               </h2>
               <p
                 id="project-import-modal-desc"
                 className="text-body-sm text-light-on-surface-variant"
               >
                 {result
-                  ? "Tespit edilen bilgileri kontrol edin, gerekirse başlığı düzenleyin ve doğrudan 10 adımlı editöre aktarın."
-                  : "Mevcut Erasmus+ proje taslağınızı yükleyin; içerik 10 resmî başvuru aşamasına otomatik olarak dağıtılıp önizlensin."}
+                  ? "Aşama eşleşmelerini kontrol edin, gerekirse başlık veya eylem türünü güncelleyip editöre yerleştirin."
+                  : "Proje kapsamını ve isteğe bağlı başlığı belirleyin; yüklediğiniz PDF veya Word taslağı 10 resmî aşamaya akıllıca yerleştirilsin."}
               </p>
             </div>
           </div>
@@ -380,7 +459,7 @@ export function ProjectImportModal({
         </header>
 
         {/* Gövde */}
-        <div className="p-5 overflow-y-auto flex flex-col gap-4">
+        <div className="p-5 overflow-y-auto flex flex-col gap-3.5">
           {errorMsg && (
             <div
               role="alert"
@@ -396,7 +475,116 @@ export function ProjectImportModal({
 
           {!result ? (
             <>
-              {/* Giriş Modu Sekmeleri */}
+              {/* 1. Proje Kapsamı, Eylem Türü, Çağrı Yılı ve İsteğe Bağlı Başlık */}
+              <div className="p-3.5 rounded-md bg-light-surface-container-low/80 border border-light-outline-variant/85 flex flex-col gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-[1.75fr_0.85fr] gap-3">
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="project-import-action-mode"
+                        className="font-label text-label-sm text-light-on-surface"
+                      >
+                        Proje Kapsamı / Eylem Türü
+                      </label>
+                      {actionMode === "AUTO" && (
+                        <button
+                          type="button"
+                          onClick={() => setActionMode(defaultActionCode)}
+                          className="font-mono text-[11px] text-light-primary hover:underline"
+                        >
+                          Aktif türü seç ({defaultActionCode})
+                        </button>
+                      )}
+                    </div>
+                    <select
+                      id="project-import-action-mode"
+                      value={actionMode}
+                      onChange={(e) =>
+                        setActionMode(e.target.value as ImportActionMode)
+                      }
+                      className="px-2.5 py-2 rounded-sm border border-light-outline-variant bg-white text-body-sm text-light-on-surface focus:outline-none focus:border-light-primary"
+                    >
+                      <option value="AUTO">
+                        Dokümandan Otomatik Algıla
+                      </option>
+                      {ACTION_CODE_OPTIONS.map((opt) => (
+                        <option key={opt.code} value={opt.code}>
+                          {opt.labelTr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor="project-import-year"
+                      className="font-label text-label-sm text-light-on-surface"
+                    >
+                      Çağrı Yılı
+                    </label>
+                    <select
+                      id="project-import-year"
+                      value={preferredCallYear}
+                      onChange={(e) =>
+                        setPreferredCallYear(Number(e.target.value) as CallYear)
+                      }
+                      className="px-2.5 py-2 rounded-sm border border-light-outline-variant bg-white text-body-sm text-light-on-surface focus:outline-none focus:border-light-primary"
+                    >
+                      {CALL_YEAR_OPTIONS.map((year) => (
+                        <option key={year} value={year}>
+                          {year} Çağrısı
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-[1.75fr_0.85fr] gap-3">
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor="project-import-manual-title"
+                      className="font-label text-label-sm text-light-on-surface"
+                    >
+                      Proje Başlığı{" "}
+                      <span className="font-normal text-light-on-surface-variant">
+                        (İsteğe Bağlı Manuel Giriş)
+                      </span>
+                    </label>
+                    <input
+                      id="project-import-manual-title"
+                      type="text"
+                      maxLength={250}
+                      value={manualTitle}
+                      onChange={(e) => setManualTitle(e.target.value)}
+                      placeholder="Boş bırakılırsa dokümandan otomatik alınır"
+                      className="px-2.5 py-2 rounded-sm border border-light-outline-variant bg-white text-body-sm text-light-on-surface focus:outline-none focus:border-light-primary"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor="project-import-manual-acronym"
+                      className="font-label text-label-sm text-light-on-surface"
+                    >
+                      Kısaltma{" "}
+                      <span className="font-normal text-light-on-surface-variant">
+                        (İsteğe Bağlı)
+                      </span>
+                    </label>
+                    <input
+                      id="project-import-manual-acronym"
+                      type="text"
+                      maxLength={30}
+                      value={manualAcronym}
+                      onChange={(e) => setManualAcronym(e.target.value)}
+                      placeholder="Boş bırakılırsa dokümandan otomatik alınır"
+                      className="px-2.5 py-2 rounded-sm border border-light-outline-variant bg-white font-mono text-body-sm text-light-on-surface focus:outline-none focus:border-light-primary"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. Giriş Modu Sekmeleri */}
               <div
                 role="tablist"
                 aria-label="İçe aktarma yöntemi"
@@ -417,7 +605,7 @@ export function ProjectImportModal({
                   }`}
                 >
                   <UploadCloud className="w-4 h-4" aria-hidden="true" />
-                  <span>Dosya Yükle (PDF / Word / Metin)</span>
+                  <span>PDF veya Word Dosyası Yükle (.pdf, .docx, .doc, .txt)</span>
                 </button>
                 <button
                   type="button"
@@ -438,13 +626,13 @@ export function ProjectImportModal({
                 </button>
               </div>
 
-              {/* Dosya Yükleme Alanı */}
+              {/* 3. Dosya Sürükle-Bırak veya Metin Alanı */}
               {inputMode === "file" ? (
-                <div className="flex flex-col gap-2.5">
+                <div className="flex flex-col gap-2">
                   <div
                     role="button"
                     tabIndex={0}
-                    aria-label="PDF, Word veya metin dosyasını sürükleyip bırakın ya da seçmek için tıklayın"
+                    aria-label="PDF veya Word dosyasını sürükleyip bırakın ya da seçmek için tıklayın"
                     onDragOver={(e) => {
                       e.preventDefault();
                       setIsDragging(true);
@@ -461,12 +649,12 @@ export function ProjectImportModal({
                         fileInputRef.current?.click();
                       }
                     }}
-                    className={`rounded-md border-2 border-dashed p-6 sm:p-8 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2.5 ${
+                    className={`rounded-md border-2 border-dashed p-5 sm:p-6 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2 ${
                       isDragging
                         ? "border-light-primary bg-light-primary/10 scale-[1.005]"
                         : selectedFile
-                        ? "border-emerald-600/50 bg-emerald-50/45 hover:bg-emerald-50/70"
-                        : "border-light-primary-container bg-light-surface-container-low/65 hover:border-light-primary hover:bg-light-primary/5"
+                        ? "border-emerald-600/50 bg-emerald-50/50 hover:bg-emerald-50/75"
+                        : "border-light-primary-container bg-light-surface-container-low/55 hover:border-light-primary hover:bg-light-primary/5"
                     }`}
                   >
                     <input
@@ -479,37 +667,37 @@ export function ProjectImportModal({
                       tabIndex={-1}
                     />
                     <div
-                      className={`w-12 h-12 rounded-full flex items-center justify-center border ${
+                      className={`w-11 h-11 rounded-full flex items-center justify-center border ${
                         selectedFile
                           ? "bg-emerald-100 border-emerald-300 text-emerald-800"
                           : "bg-white border-light-primary/30 text-light-primary"
                       }`}
                     >
                       {selectedFile ? (
-                        <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
+                        <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
                       ) : (
-                        <UploadCloud className="w-6 h-6" aria-hidden="true" />
+                        <UploadCloud className="w-5 h-5" aria-hidden="true" />
                       )}
                     </div>
 
                     {selectedFile ? (
-                      <div className="flex flex-col items-center gap-1">
+                      <div className="flex flex-col items-center gap-0.5">
                         <p className="font-label text-label-md text-light-on-surface break-all">
                           {selectedFile.name}
                         </p>
                         <p className="font-mono text-[11px] text-emerald-900">
-                          {formatFileSize(selectedFile.size)} · Değiştirmek için tıklayın veya yeni dosya sürükleyin
+                          {formatFileSize(selectedFile.size)} · Değiştirmek için tıklayın veya yeni dosya bırakın
                         </p>
                       </div>
                     ) : (
-                      <div className="flex flex-col items-center gap-1">
-                        <p className="font-headline text-title-md text-light-on-surface">
-                          Dosyayı buraya sürükleyin veya bilgisayarınızdan seçin
+                      <div className="flex flex-col items-center gap-0.5">
+                        <p className="font-headline text-title-sm sm:text-title-md text-light-on-surface">
+                          PDF veya Word dosyanızı buraya sürükleyin ya da seçin
                         </p>
                         <p className="text-body-sm text-light-on-surface-variant">
-                          Desteklenen formatlar:{" "}
+                          Desteklenenler:{" "}
                           <span className="font-mono text-light-primary font-semibold">
-                            .pdf, .docx, .doc, .txt, .md
+                            .pdf, .docx, .doc, .txt
                           </span>{" "}
                           (En fazla 15 MB)
                         </p>
@@ -545,74 +733,50 @@ export function ProjectImportModal({
                   </div>
                   <textarea
                     id="project-import-raw-text"
-                    rows={8}
+                    rows={7}
                     value={rawText}
                     onChange={(e) => {
                       setRawText(e.target.value);
                       if (errorMsg) setErrorMsg(null);
                     }}
-                    placeholder="Projenizin başlığını, ihtiyaç analizini, hedeflerini, faaliyetlerini, bütçesini, yaygınlaştırma ve sürdürülebilirlik bölümlerini buraya yapıştırın..."
+                    placeholder="Projenizin ihtiyaç analizi, amaçları, faaliyetleri, bütçesi, yaygınlaştırma ve sürdürülebilirlik anlatılarını buraya yapıştırın..."
                     className="w-full p-3 rounded-sm border border-light-outline-variant bg-white text-body-sm text-light-on-surface focus:outline-none focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 resize-y"
                   />
-                  <p className="text-[11px] text-light-on-surface-variant">
-                    İpucu: Başlıklar (ör. &ldquo;Hedefler&rdquo;, &ldquo;Faaliyetler&rdquo;, &ldquo;Bütçe&rdquo;, &ldquo;Objectives&rdquo;, &ldquo;WP1&rdquo;) ne kadar netse aşama eşleştirmesi o kadar isabetli olur.
-                  </p>
                 </div>
               )}
 
-              {/* Opsiyonel Eylem Türü ve Çağrı Yılı Seçicileri */}
-              <div className="grid grid-cols-1 sm:grid-cols-[1.6fr_0.9fr] gap-3 p-3.5 rounded-md bg-light-surface-container-low/80 border border-light-outline-variant/80">
-                <div className="flex flex-col gap-1">
-                  <label
-                    htmlFor="project-import-action"
-                    className="font-label text-label-sm text-light-on-surface"
-                  >
-                    Tercih Edilen Eylem Türü{" "}
-                    <span className="font-normal text-light-on-surface-variant">
-                      (opsiyonel ipucu)
+              {/* 4. Doğrudan 10 Aşamalı Editöre Yerleştirme & Yedekleme Tercihleri */}
+              <div className="flex flex-col gap-2 p-3 rounded-md bg-light-primary/5 border border-light-primary/25">
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={directPlaceToEditor}
+                    onChange={(e) => setDirectPlaceToEditor(e.target.checked)}
+                    className="w-4 h-4 mt-0.5 accent-light-primary rounded-sm shrink-0"
+                  />
+                  <span className="flex flex-col gap-0.5">
+                    <span className="font-label text-label-sm text-light-on-surface">
+                      İçe aktarma tamamlandığında doğrudan 10 aşamalı düzenleme sayfasına yerleştir
                     </span>
-                  </label>
-                  <select
-                    id="project-import-action"
-                    value={preferredActionCode}
-                    onChange={(e) =>
-                      setPreferredActionCode(e.target.value as ActionCode)
-                    }
-                    className="px-2.5 py-2 rounded-sm border border-light-outline-variant bg-white text-body-sm text-light-on-surface focus:outline-none focus:border-light-primary"
-                  >
-                    {ACTION_CODE_OPTIONS.map((opt) => (
-                      <option key={opt.code} value={opt.code}>
-                        {opt.labelTr}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                    <span className="text-[11px] text-light-on-surface-variant">
+                      {directPlaceToEditor
+                        ? "Seçili kapsam doğrultusunda analiz tamamlanır tamamlanmaz tüm 10 aşama form editörüne aktarılır."
+                        : "Önizleme modu aktif: Editöre yerleştirmeden önce 10 aşama dağılım raporunu inceleyebilirsiniz."}
+                    </span>
+                  </span>
+                </label>
 
-                <div className="flex flex-col gap-1">
-                  <label
-                    htmlFor="project-import-year"
-                    className="font-label text-label-sm text-light-on-surface"
-                  >
-                    Çağrı Yılı{" "}
-                    <span className="font-normal text-light-on-surface-variant">
-                      (opsiyonel)
-                    </span>
-                  </label>
-                  <select
-                    id="project-import-year"
-                    value={preferredCallYear}
-                    onChange={(e) =>
-                      setPreferredCallYear(Number(e.target.value) as CallYear)
-                    }
-                    className="px-2.5 py-2 rounded-sm border border-light-outline-variant bg-white text-body-sm text-light-on-surface focus:outline-none focus:border-light-primary"
-                  >
-                    {CALL_YEAR_OPTIONS.map((year) => (
-                      <option key={year} value={year}>
-                        {year} Çağrısı
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <label className="flex items-center gap-2.5 pt-1.5 border-t border-light-primary/15 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={backupCurrentFirst}
+                    onChange={(e) => setBackupCurrentFirst(e.target.checked)}
+                    className="w-3.5 h-3.5 accent-light-primary rounded-sm shrink-0"
+                  />
+                  <span className="text-[12px] text-light-on-surface-variant">
+                    Aktarırken mevcut aktif projeyi önce <strong className="text-light-on-surface">Projelerim</strong> sürüm geçmişine yedekle
+                  </span>
+                </label>
               </div>
 
               {/* Analiz Yükleniyor Bilgilendirmesi */}
@@ -620,7 +784,7 @@ export function ProjectImportModal({
                 <div
                   role="status"
                   aria-live="polite"
-                  className="p-3.5 rounded-md bg-light-primary/8 border border-light-primary/35 text-light-primary flex items-center gap-3"
+                  className="p-3.5 rounded-md bg-light-primary/10 border border-light-primary/35 text-light-primary flex items-center gap-3"
                 >
                   <Loader2
                     className="w-5 h-5 animate-spin shrink-0"
@@ -628,30 +792,22 @@ export function ProjectImportModal({
                   />
                   <div className="flex flex-col">
                     <span className="font-label text-label-md">
-                      Doküman okunuyor ve 10 aşamaya dağıtılıyor...
+                      {analyzingMode === "direct"
+                        ? "Doküman analiz ediliyor ve doğrudan 10 aşamaya yerleştiriliyor..."
+                        : "Doküman okunuyor ve 10 aşama önizlemesi hazırlanıyor..."}
                     </span>
                     <span className="text-[12px] text-light-on-surface-variant">
-                      Bölüm başlıkları, hedefler, faaliyetler, bütçe ve kurum bilgileri güvenli biçimde ayrıştırılıyor.
+                      {actionMode === "AUTO"
+                        ? "Eylem türü otomatik tespit ediliyor; hedefler, faaliyetler, bütçe ve etki bölümleri eşleştiriliyor."
+                        : `${actionMode} kapsamına uygun olarak tüm 10 resmî başvuru aşaması yapılandırılıyor.`}
                     </span>
                   </div>
                 </div>
               )}
-
-              {/* Küçük Bilgi Notu */}
-              <div className="flex items-start gap-2 text-[12px] text-light-on-surface-variant px-1">
-                <Info
-                  className="w-4 h-4 text-light-primary shrink-0 mt-0.5"
-                  aria-hidden="true"
-                />
-                <span>
-                  Dosyanız yalnızca bu işlem sırasında ayrıştırılır; sahte OID veya e-posta üretilmez. Aktarım öncesinde tüm 10 aşamayı inceleyip düzenleyebilirsiniz.
-                </span>
-              </div>
             </>
           ) : (
             /* ÖNİZLEME ADIMI */
             <>
-              {/* Tespit Özeti & Düzenlenebilir Başlık */}
               <div className="p-4 rounded-md bg-light-surface-container-low/85 border border-light-primary-container flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -669,13 +825,13 @@ export function ProjectImportModal({
                       )}
                       <span>
                         {result.mode === "gemini"
-                          ? "YZ Destekli Analiz"
-                          : "Akıllı Başlık Ayrıştırıcı"}
+                          ? "YZ Destekli 10 Aşama Dağılımı"
+                          : "Akıllı Anlamsal Aşama Ayrıştırıcı"}
                       </span>
                     </span>
 
                     <span className="px-2 py-0.5 rounded-sm bg-white border border-light-outline-variant font-mono text-[11px] font-bold text-light-on-surface">
-                      {result.detectedActionCode} · {result.detectedCallYear}
+                      {editableActionCode} · {result.detectedCallYear}
                     </span>
 
                     <span className="px-2 py-0.5 rounded-sm bg-white border border-light-outline-variant font-mono text-[11px] text-light-on-surface-variant">
@@ -689,16 +845,13 @@ export function ProjectImportModal({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-[1fr_160px] gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-[1.4fr_0.9fr_130px] gap-2.5">
                   <div className="flex flex-col gap-1">
                     <label
                       htmlFor="import-preview-title"
                       className="font-label text-label-sm text-light-on-surface"
                     >
-                      Tespit Edilen Proje Başlığı{" "}
-                      <span className="font-normal text-light-on-surface-variant">
-                        (aktarmadan önce düzenleyebilirsiniz)
-                      </span>
+                      Proje Başlığı
                     </label>
                     <input
                       ref={titleInputRef}
@@ -708,30 +861,52 @@ export function ProjectImportModal({
                       value={editableTitle}
                       onChange={(e) => setEditableTitle(e.target.value)}
                       placeholder="Proje başlığını girin..."
-                      className="px-3 py-2 rounded-sm border border-light-outline-variant bg-white text-body-sm font-medium text-light-on-surface focus:outline-none focus:border-light-primary focus:ring-2 focus:ring-light-primary/20"
+                      className="px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-white text-body-sm font-medium text-light-on-surface focus:outline-none focus:border-light-primary"
                     />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor="import-preview-action"
+                      className="font-label text-label-sm text-light-on-surface"
+                    >
+                      Eylem Türü
+                    </label>
+                    <select
+                      id="import-preview-action"
+                      value={editableActionCode}
+                      onChange={(e) =>
+                        setEditableActionCode(e.target.value as ActionCode)
+                      }
+                      className="px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-white text-body-sm text-light-on-surface focus:outline-none focus:border-light-primary"
+                    >
+                      {ACTION_CODE_OPTIONS.map((opt) => (
+                        <option key={opt.code} value={opt.code}>
+                          {opt.code}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div className="flex flex-col gap-1">
                     <label
                       htmlFor="import-preview-acronym"
                       className="font-label text-label-sm text-light-on-surface"
                     >
-                      Kısaltma (Acronym)
+                      Kısaltma
                     </label>
                     <input
                       id="import-preview-acronym"
                       type="text"
-                      maxLength={32}
+                      maxLength={30}
                       value={editableAcronym}
                       onChange={(e) => setEditableAcronym(e.target.value)}
                       placeholder="Örn: GREENLAB"
-                      className="px-3 py-2 rounded-sm border border-light-outline-variant bg-white font-mono text-mono-sm text-light-on-surface focus:outline-none focus:border-light-primary"
+                      className="px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-white font-mono text-mono-sm text-light-on-surface focus:outline-none focus:border-light-primary"
                     />
                   </div>
                 </div>
 
                 {/* Kapsam Çubuğu */}
-                <div className="flex flex-col gap-1 pt-1">
+                <div className="flex flex-col gap-1 pt-0.5">
                   <div className="flex items-center justify-between text-[12px]">
                     <span className="font-label text-light-on-surface">
                       Aşama Kapsamı:{" "}
@@ -760,7 +935,9 @@ export function ProjectImportModal({
                       className="w-4 h-4 text-amber-700 shrink-0"
                       aria-hidden="true"
                     />
-                    <span>Kontrol Edilmesi Önerilen Notlar ({result.warnings.length})</span>
+                    <span>
+                      Kontrol Edilmesi Önerilen Notlar ({result.warnings.length})
+                    </span>
                   </div>
                   <ul className="list-disc pl-5 text-[12px] flex flex-col gap-0.5">
                     {result.warnings.map((w, idx) => (
@@ -795,7 +972,7 @@ export function ProjectImportModal({
                           />
                         )}
                         <h3 className="font-label text-label-sm text-light-on-surface truncate">
-                          {idx + 1}. {sec.titleTr}
+                          {idx + 1}. {sec.titleTr.replace(/^\d+\.\s*/, "")}
                         </h3>
                       </div>
                       <span
@@ -823,35 +1000,17 @@ export function ProjectImportModal({
                       }`}
                     >
                       {sec.excerptTr ||
-                        "Dokümanda bu aşamaya karşılık gelen içerik bulunamadı; aktarım sonrası editörde elle tamamlayabilirsiniz."}
+                        "Dokümanda bu aşamaya karşılık gelen içerik bulunamadı; aktarım sonrası editörde tamamlayabilirsiniz."}
                     </p>
                   </article>
                 ))}
               </div>
-
-              {/* Mevcut Projeyi Yedekle Seçeneği */}
-              <label className="flex items-start gap-2.5 p-3 rounded-sm bg-light-primary/5 border border-light-primary/25 cursor-pointer hover:bg-light-primary/10 transition-colors">
-                <input
-                  type="checkbox"
-                  checked={backupCurrentFirst}
-                  onChange={(e) => setBackupCurrentFirst(e.target.checked)}
-                  className="w-4 h-4 mt-0.5 accent-light-primary rounded-sm shrink-0"
-                />
-                <span className="flex flex-col gap-0.5">
-                  <span className="font-label text-label-sm text-light-on-surface">
-                    Aktarırken mevcut aktif projeyi önce Projelerim&apos;e yedekle
-                  </span>
-                  <span className="text-[11px] text-light-on-surface-variant">
-                    Önerilir: Şu an açık olan projeniz sürüm geçmişine kaydedilir; istediğiniz zaman tek tıkla geri yükleyebilirsiniz.
-                  </span>
-                </span>
-              </label>
             </>
           )}
         </div>
 
         {/* Alt Aksiyon Çubuğu */}
-        <footer className="px-5 py-3.5 border-t border-light-outline-variant/70 bg-white/80 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+        <footer className="px-5 py-3.5 border-t border-light-outline-variant/70 bg-white flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           {!result ? (
             <>
               <button
@@ -862,24 +1021,46 @@ export function ProjectImportModal({
               >
                 Vazgeç
               </button>
-              <button
-                type="button"
-                onClick={handleAnalyze}
-                disabled={analyzing || !canAnalyze}
-                className="em-btn-ai-cta inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-sm font-label text-label-md disabled:opacity-55 disabled:cursor-not-allowed"
-              >
-                {analyzing ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                    <span>Doküman okunuyor ve 10 aşamaya dağıtılıyor...</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-4 h-4" aria-hidden="true" />
-                    <span>İçeriği Analiz Et ve Aşamalara Böl</span>
-                  </>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {directPlaceToEditor && (
+                  <button
+                    type="button"
+                    onClick={() => runImportAnalysis(true)}
+                    disabled={analyzing || !canAnalyze}
+                    className="em-btn-subtle inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-sm font-label text-label-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Eye className="w-4 h-4" aria-hidden="true" />
+                    <span>10 Aşama Dağılımını Önizle</span>
+                  </button>
                 )}
-              </button>
+
+                <button
+                  type="button"
+                  onClick={() => runImportAnalysis(!directPlaceToEditor)}
+                  disabled={analyzing || !canAnalyze}
+                  className="em-btn-ai-cta inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-sm font-label text-label-md disabled:opacity-55 disabled:cursor-not-allowed"
+                >
+                  {analyzing ? (
+                    <>
+                      <Loader2
+                        className="w-4 h-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                      <span>10 Aşamaya Dağıtılıyor...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4" aria-hidden="true" />
+                      <span>
+                        {directPlaceToEditor
+                          ? "İçe Aktar ve 10 Aşamaya Dağıt"
+                          : "10 Aşama Dağılımını Önizle"}
+                      </span>
+                    </>
+                  )}
+                </button>
+              </div>
             </>
           ) : (
             <>
@@ -892,20 +1073,21 @@ export function ProjectImportModal({
                 className="em-btn-subtle inline-flex items-center gap-1.5 px-4 py-2 rounded-sm font-label text-label-sm"
               >
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                <span>Dosya / Metin Seçimine Dön</span>
+                <span>Kapsam ve Dosya Seçimine Dön</span>
               </button>
               <button
                 type="button"
-                onClick={handleConfirmImport}
+                onClick={handleConfirmPreviewImport}
                 className="em-btn-primary inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-sm font-label text-label-md"
               >
-                <span>Düzenleme Sayfasına Aktar ve Aç</span>
+                <span>10 Aşamalı Düzenleme Sayfasına Yerleştir</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </>
           )}
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
