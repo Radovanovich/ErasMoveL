@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 
 const ERASMUS_CITIES = [
@@ -61,10 +62,13 @@ type AnimStage = "arches" | "settle" | "wordmark" | "complete";
  */
 export function AnimatedHeroLogo({
   variant = "hero",
+  onNavigateHome,
 }: {
   variant?: "hero" | "header";
+  onNavigateHome?: () => void;
 }) {
   const isHeader = variant === "header";
+  const router = useRouter();
   const [cities, setCities] = useState<string[]>(DEFAULT_CITIES);
   const [cycle, setCycle] = useState(0);
   const [stage, setStage] = useState<AnimStage>("arches");
@@ -75,6 +79,23 @@ export function AnimatedHeroLogo({
     setStage("arches");
     setCycle((c) => c + 1);
   }, []);
+
+  const handleClick = useCallback(() => {
+    if (!reducedMotion) {
+      replay();
+    }
+    if (isHeader) {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("erasmovel:go-studio-home"));
+      }
+      onNavigateHome?.();
+      router.push("/studyo");
+      return;
+    }
+    if (onNavigateHome) {
+      onNavigateHome();
+    }
+  }, [reducedMotion, replay, isHeader, onNavigateHome, router]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -110,9 +131,23 @@ export function AnimatedHeroLogo({
   }, [cycle, reducedMotion]);
 
   if (reducedMotion) {
+    if (isHeader || onNavigateHome) {
+      return (
+        <button
+          type="button"
+          onClick={handleClick}
+          title="Ana Sayfaya Dön — ErasMoveL"
+          aria-label="Ana Sayfaya Dön — ErasMoveL"
+          className="flex justify-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary cursor-pointer bg-transparent border-0"
+          translate="no"
+        >
+          <BrandLogo size={isHeader ? "sm" : "lg"} showTagline={true} />
+        </button>
+      );
+    }
     return (
-      <div className={isHeader ? "flex justify-center" : "flex justify-center py-2"}>
-        <BrandLogo size={isHeader ? "sm" : "lg"} showTagline={true} />
+      <div className="flex justify-center py-2">
+        <BrandLogo size="lg" showTagline={true} />
       </div>
     );
   }
@@ -124,9 +159,17 @@ export function AnimatedHeroLogo({
   return (
     <button
       type="button"
-      onClick={replay}
-      title="Animasyonu yeni Erasmus+ şehirleriyle tekrar oynat"
-      aria-label="ErasMoveL — Erasmus, Move and Learn"
+      onClick={handleClick}
+      title={
+        isHeader
+          ? "Ana Sayfaya Dön — ErasMoveL"
+          : "Animasyonu yeni Erasmus+ şehirleriyle tekrar oynat"
+      }
+      aria-label={
+        isHeader
+          ? "Ana Sayfaya Dön — ErasMoveL"
+          : "ErasMoveL — Erasmus, Move and Learn"
+      }
       className={`group relative mx-auto flex flex-col items-center justify-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary cursor-pointer bg-transparent border-0 ${
         isHeader
           ? "w-[178px] sm:w-[215px] lg:w-[244px] py-0.5 px-1"

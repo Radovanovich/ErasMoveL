@@ -7,10 +7,14 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Download,
   ExternalLink,
   MessageSquare,
   MessageSquarePlus,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Sparkles,
   Trash2,
@@ -106,6 +110,8 @@ export function ManualFormEditor({
 }: ManualFormEditorProps) {
   const exampleBtnRef = useRef<HTMLButtonElement>(null);
   const [bubbleDrawerOpen, setBubbleDrawerOpen] = useState(false);
+  const [railCollapsed, setRailCollapsed] = useState(true);
+  const [mobileRailExpanded, setMobileRailExpanded] = useState(false);
 
   // Adım 5 (Ortak ekleme formu)
   const [newPartnerOrg, setNewPartnerOrg] = useState("");
@@ -352,121 +358,624 @@ export function ManualFormEditor({
     );
   };
 
+  const getStepMeta = (stepKey: FormSectionKey) => {
+    const comp = completenessSteps.find((c) => c.key === stepKey);
+    const status = comp?.status || "empty";
+    const pct = comp
+      ? comp.totalRequiredCount > 0
+        ? Math.round(
+            (comp.filledRequiredCount / comp.totalRequiredCount) * 100
+          )
+        : status === "complete"
+        ? 100
+        : 0
+      : 0;
+    const stepBubbles = noteBubbles.filter((b) => b.stepKey === stepKey);
+    const stepUnread = stepBubbles.filter((b) =>
+      isBubbleUnreadForUser(b, currentUserName)
+    ).length;
+    const statusLabelTr =
+      status === "complete"
+        ? "Tamamlandı"
+        : status === "has_error"
+        ? "Kontrol Gerekli"
+        : status === "partial"
+        ? "Devam Ediyor"
+        : "Başlanmadı";
+    return {
+      comp,
+      status,
+      pct,
+      statusLabelTr,
+      stepBubbles,
+      stepUnread,
+    };
+  };
+
+  const stripLeadingNumber = (title: string) =>
+    title.replace(/^\d+\.\s*/, "");
+
   return (
-    <div className="flex flex-col gap-4 min-w-0">
-      {/* Üst 10 Adımlı Resmî Form Bölümleri — kompakt sarılan şerit (form tam genişlik alır!) */}
-      <nav
-        aria-label="10 Adımlı Resmî Form Bölümleri"
-        className="em-glass-card border border-light-primary-container rounded-sm p-2.5 flex flex-wrap gap-1.5 min-w-0"
-      >
-        {stepSpecs.map((step) => {
-          const comp = completenessSteps.find((c) => c.key === step.key);
-          const isActive = step.key === currentStep.key;
-          const status = comp?.status || "empty";
-          return (
-            <div
-              key={step.key}
-              className={`px-2 py-1.5 rounded-sm border flex items-center justify-between gap-1.5 transition-colors min-w-0 ${
-                isActive
-                  ? "bg-light-primary text-light-on-primary border-light-primary font-medium"
-                  : "bg-light-surface-container-low/60 border-light-outline-variant text-light-on-surface hover:border-light-primary"
-              }`}
+    <div className="flex flex-col md:grid md:grid-cols-[auto_minmax(0,1fr)] gap-3.5 items-start min-w-0">
+      {/* Mobil (<md): Üstte sabit (sticky), taşma yapmayan kompakt 1..10 numaralı şerit + açılır liste */}
+      <div className="sticky top-[68px] z-20 md:hidden w-full">
+        <nav
+          aria-label="10 Adımlı Başvuru Bölümleri (Mobil)"
+          className="em-glass-card border border-light-primary-container rounded-md p-2 shadow-sm flex flex-col gap-1.5 min-w-0"
+        >
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="shrink-0 font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-light-primary text-white">
+                {currentStep.stepNumber}/10
+              </span>
+              <span className="text-[12px] font-medium text-light-on-surface truncate">
+                {stripLeadingNumber(currentStep.titleTr)}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileRailExpanded((v) => !v)}
+              aria-expanded={mobileRailExpanded}
+              aria-label={
+                mobileRailExpanded
+                  ? "Aşama adlarını gizle"
+                  : "Tüm aşama adlarını göster"
+              }
+              className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded border border-light-outline-variant bg-light-surface-container-lowest text-[11px] font-label text-light-primary hover:border-light-primary transition-colors"
             >
-              <button
-                type="button"
-                onClick={() => onSelectStep(step.key)}
-                aria-current={isActive ? "step" : undefined}
-                className="flex-1 text-left min-w-0 py-0.5"
-              >
-                <span className="text-[12px] leading-snug truncate block">
-                  <span className="hidden lg:inline">{step.titleTr}</span>
-                  <span className="lg:hidden">
-                    {step.stepNumber}. {step.shortTitleTr}
-                  </span>
-                </span>
-              </button>
-              <span className="shrink-0 inline-flex items-center gap-1 font-mono text-[10px]">
-                {comp && comp.placeholderCount > 0 && (
-                  <span
-                    title="Doğrulama bekleyen YZ yer tutucusu"
-                    className={`px-1 rounded-sm ${
-                      isActive
-                        ? "bg-amber-300 text-amber-950"
-                        : "bg-amber-100 text-amber-900"
-                    }`}
-                  >
-                    ?{comp.placeholderCount}
-                  </span>
-                )}
-                {status === "has_error" ? (
-                  <AlertCircle
-                    className={`w-3.5 h-3.5 ${
-                      isActive ? "text-white" : "text-light-error"
-                    }`}
-                    aria-label="Hata var"
-                  />
-                ) : status === "complete" ? (
-                  <CheckCircle2
-                    className={`w-3.5 h-3.5 ${
-                      isActive ? "text-white" : "text-green-700"
-                    }`}
-                    aria-label="Tamamlandı"
-                  />
-                ) : null}
+              <span>{mobileRailExpanded ? "Rakamlar" : "Aşamalar"}</span>
+              {mobileRailExpanded ? (
+                <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-10 gap-1">
+            {stepSpecs.map((step) => {
+              const isActive = step.key === currentStep.key;
+              const { status, stepBubbles, stepUnread } = getStepMeta(step.key);
+              return (
                 <button
+                  key={step.key}
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenExample(step.key, { current: e.currentTarget });
+                  onClick={() => {
+                    onSelectStep(step.key);
+                    setMobileRailExpanded(false);
                   }}
-                  title={`${step.titleTr} — Aşama açıklaması ve örnek senaryo`}
-                  aria-label={`${step.titleTr} aşama açıklaması ve örnek senaryo panelini aç`}
-                  className={`w-5 h-5 rounded-full inline-flex items-center justify-center font-mono text-[11px] font-bold border transition-colors ${
+                  aria-current={isActive ? "step" : undefined}
+                  aria-label={`${step.titleTr}`}
+                  className={`relative h-8 rounded font-mono text-[11.5px] font-bold flex items-center justify-center border transition-all ${
                     isActive
-                      ? "bg-white/20 border-white/60 text-white hover:bg-white hover:text-light-primary"
-                      : "bg-light-tertiary/10 border-light-tertiary/50 text-light-tertiary hover:bg-light-tertiary hover:text-light-on-tertiary"
+                      ? "bg-light-primary text-white border-light-primary shadow-sm ring-2 ring-light-primary/25"
+                      : status === "complete"
+                      ? "bg-emerald-50/90 text-emerald-900 border-emerald-400/80"
+                      : status === "has_error"
+                      ? "bg-rose-50/90 text-light-error border-rose-300"
+                      : "bg-light-surface-container-lowest text-light-on-surface border-light-outline-variant"
                   }`}
                 >
-                  i
-                </button>
-                {(() => {
-                  const stepBubbles = noteBubbles.filter(
-                    (b) => b.stepKey === step.key
-                  );
-                  const stepUnread = stepBubbles.filter((b) =>
-                    isBubbleUnreadForUser(b, currentUserName)
-                  ).length;
-                  if (stepBubbles.length === 0) return null;
-                  return (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectStep(step.key);
-                        setBubbleDrawerOpen(true);
-                      }}
-                      title={`${step.titleTr} — ${stepBubbles.length} not baloncuğu`}
-                      aria-label={`${step.titleTr} not baloncuklarını aç (${stepUnread} okunmamış)`}
-                      className={`relative w-5 h-5 rounded-full inline-flex items-center justify-center border transition-colors ${
-                        isActive
-                          ? "bg-white/25 border-white/70 text-white"
-                          : "bg-rose-50 border-rose-300 text-rose-700 hover:bg-rose-600 hover:text-white"
+                  <span>{step.stepNumber}</span>
+                  {!isActive && status === "complete" && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-emerald-600"
+                    />
+                  )}
+                  {!isActive && status === "has_error" && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-light-error"
+                    />
+                  )}
+                  {stepBubbles.length > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className={`absolute -top-1 -right-1 min-w-[13px] h-[13px] px-0.5 rounded-full font-mono text-[8px] font-bold flex items-center justify-center ring-1 ring-white ${
+                        stepUnread > 0
+                          ? "bg-red-600 text-white"
+                          : "bg-rose-500 text-white"
                       }`}
                     >
-                      <MessageSquare className="w-3 h-3" />
-                      {stepUnread > 0 && (
-                        <span className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-red-600 text-white font-mono text-[8.5px] font-bold flex items-center justify-center ring-1 ring-white">
-                          {stepUnread}
+                      {stepUnread > 0 ? stepUnread : stepBubbles.length}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {mobileRailExpanded && (
+            <div className="mt-1 pt-1.5 border-t border-light-outline-variant/70 max-h-[55vh] overflow-y-auto flex flex-col gap-1">
+              {stepSpecs.map((step) => {
+                const isActive = step.key === currentStep.key;
+                const { comp, status, stepBubbles, stepUnread } = getStepMeta(
+                  step.key
+                );
+                return (
+                  <div
+                    key={step.key}
+                    className={`px-2 py-1.5 rounded border flex items-center justify-between gap-1.5 transition-colors ${
+                      isActive
+                        ? "bg-light-primary text-white border-light-primary font-medium"
+                        : "bg-light-surface-container-lowest border-light-outline-variant/80 text-light-on-surface"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectStep(step.key);
+                        setMobileRailExpanded(false);
+                      }}
+                      className="flex-1 flex items-center gap-2 text-left min-w-0"
+                    >
+                      <span
+                        className={`shrink-0 w-5 h-5 rounded font-mono text-[11px] font-bold inline-flex items-center justify-center ${
+                          isActive
+                            ? "bg-white/20 text-white"
+                            : status === "complete"
+                            ? "bg-emerald-100 text-emerald-900"
+                            : "bg-light-surface-container text-light-on-surface"
+                        }`}
+                      >
+                        {step.stepNumber}
+                      </span>
+                      <span className="text-[12px] truncate">
+                        {stripLeadingNumber(step.titleTr)}
+                      </span>
+                    </button>
+                    <div className="shrink-0 flex items-center gap-1">
+                      {comp && comp.placeholderCount > 0 && (
+                        <span
+                          className={`font-mono text-[10px] px-1 rounded ${
+                            isActive
+                              ? "bg-amber-300 text-amber-950"
+                              : "bg-amber-100 text-amber-900"
+                          }`}
+                        >
+                          ?{comp.placeholderCount}
+                        </span>
+                      )}
+                      {status === "has_error" ? (
+                        <AlertCircle
+                          className={`w-3.5 h-3.5 ${
+                            isActive ? "text-white" : "text-light-error"
+                          }`}
+                          aria-label="Kontrol gerekli"
+                        />
+                      ) : status === "complete" ? (
+                        <CheckCircle2
+                          className={`w-3.5 h-3.5 ${
+                            isActive ? "text-white" : "text-emerald-700"
+                          }`}
+                          aria-label="Tamamlandı"
+                        />
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenExample(step.key, { current: e.currentTarget });
+                        }}
+                        aria-label={`${step.titleTr} örnek senaryo`}
+                        className={`w-5 h-5 rounded-full inline-flex items-center justify-center font-mono text-[11px] font-bold border ${
+                          isActive
+                            ? "bg-white/20 border-white/60 text-white"
+                            : "bg-light-tertiary/10 border-light-tertiary/50 text-light-tertiary"
+                        }`}
+                      >
+                        i
+                      </button>
+                      {(stepBubbles.length > 0 || onCreateNoteBubble) && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectStep(step.key);
+                            setBubbleDrawerOpen(true);
+                            setMobileRailExpanded(false);
+                          }}
+                          aria-label={`${step.titleTr} not baloncuğu`}
+                          className={`relative w-5 h-5 rounded-full inline-flex items-center justify-center border ${
+                            isActive
+                              ? "bg-white/25 border-white/70 text-white"
+                              : stepBubbles.length > 0
+                              ? "bg-rose-50 border-rose-300 text-rose-700"
+                              : "bg-light-surface-container-low border-light-outline-variant text-light-on-surface-variant"
+                          }`}
+                        >
+                          <MessageSquare className="w-3 h-3" />
+                          {stepUnread > 0 && (
+                            <span className="absolute -top-1.5 -right-1.5 min-w-[13px] h-[13px] px-0.5 rounded-full bg-red-600 text-white font-mono text-[8px] font-bold flex items-center justify-center ring-1 ring-white">
+                              {stepUnread}
+                            </span>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </nav>
+      </div>
+
+      {/* Masaüstü / Tablet (md+): Sol Sabit (Sticky), Açılır-Kapanır Dikey 1..10 Aşama Rayı */}
+      <aside className="hidden md:block md:sticky md:top-[88px] md:self-start z-20">
+        <nav
+          aria-label="10 Adımlı Başvuru Bölümleri"
+          className={`em-glass-card border border-light-primary-container rounded-md shadow-sm transition-[width] duration-200 ${
+            railCollapsed ? "w-[58px] p-1.5" : "w-[272px] p-2.5"
+          }`}
+        >
+          {/* Ray Üst Aç / Kapat Düğmesi */}
+          <div
+            className={`pb-2 mb-2 border-b border-light-outline-variant/70 flex items-center ${
+              railCollapsed ? "justify-center" : "justify-between gap-2"
+            }`}
+          >
+            {!railCollapsed && (
+              <span className="font-label text-[11.5px] font-semibold uppercase tracking-wide text-light-on-surface-variant truncate pl-1">
+                10 Başvuru Aşaması
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setRailCollapsed((prev) => !prev)}
+              aria-expanded={!railCollapsed}
+              title={
+                railCollapsed
+                  ? "Aşama adlarını aç (Genişlet)"
+                  : "Sadece rakamlar görünümüne daralt"
+              }
+              aria-label={
+                railCollapsed
+                  ? "10 aşama menüsünü genişlet"
+                  : "10 aşama menüsünü sadece rakamlar olarak daralt"
+              }
+              className={`inline-flex items-center justify-center gap-1.5 rounded-md border border-light-primary/30 bg-light-primary/10 text-light-primary hover:bg-light-primary hover:text-white font-label text-[11px] font-medium transition-colors ${
+                railCollapsed ? "w-10 h-8" : "px-2 py-1 shrink-0"
+              }`}
+            >
+              {railCollapsed ? (
+                <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <>
+                  <PanelLeftClose className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Sadece Rakamlar</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Daraltılmış Mod: Sadece 1..10 Numaralar + Üzerine Gelince Açılan (Flyout) Menü */}
+          {railCollapsed ? (
+            <div className="flex flex-col items-center gap-1.5">
+              {stepSpecs.map((step) => {
+                const isActive = step.key === currentStep.key;
+                const {
+                  comp,
+                  status,
+                  pct,
+                  statusLabelTr,
+                  stepBubbles,
+                  stepUnread,
+                } = getStepMeta(step.key);
+                const alignBottom = step.stepNumber >= 8;
+
+                return (
+                  <div
+                    key={step.key}
+                    className="group/step relative w-full flex justify-center"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSelectStep(step.key)}
+                      aria-current={isActive ? "step" : undefined}
+                      aria-label={`${step.titleTr} (${statusLabelTr} · %${pct})`}
+                      className={`relative w-10 h-9 rounded-md font-mono text-[13px] font-bold flex items-center justify-center border transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary ${
+                        isActive
+                          ? "bg-light-primary text-white border-light-primary shadow-md ring-2 ring-light-primary/25"
+                          : status === "complete"
+                          ? "bg-emerald-50/90 text-emerald-900 border-emerald-400/90 ring-1 ring-emerald-500/20 hover:border-light-primary hover:bg-emerald-100/80"
+                          : status === "has_error"
+                          ? "bg-rose-50/90 text-light-error border-rose-300 hover:border-light-error"
+                          : "bg-light-surface-container-low/80 text-light-on-surface border-light-outline-variant hover:border-light-primary hover:text-light-primary hover:bg-light-primary/5"
+                      }`}
+                    >
+                      <span>{step.stepNumber}</span>
+
+                      {/* Durum noktacığı (sağ alt) */}
+                      {!isActive && status === "complete" && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-600 ring-2 ring-white"
+                        />
+                      )}
+                      {!isActive && status === "has_error" && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-light-error ring-2 ring-white"
+                        />
+                      )}
+                      {!isActive &&
+                        (status === "partial" ||
+                          (comp?.placeholderCount ?? 0) > 0) && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-500 ring-1 ring-white"
+                          />
+                        )}
+
+                      {/* Not baloncuğu rozeti (sağ üst) */}
+                      {stepBubbles.length > 0 && (
+                        <span
+                          aria-hidden="true"
+                          className={`absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-0.5 rounded-full font-mono text-[9px] font-bold flex items-center justify-center ring-2 ring-white shadow-xs ${
+                            stepUnread > 0
+                              ? "bg-red-600 text-white"
+                              : "bg-rose-500 text-white"
+                          }`}
+                        >
+                          {stepUnread > 0 ? stepUnread : stepBubbles.length}
                         </span>
                       )}
                     </button>
-                  );
-                })()}
-              </span>
+
+                    {/* Görünmez hover köprüsü (pl-2) + sağa açılan kayan bilgi/aksiyon kartı */}
+                    <div
+                      className={`hidden group-hover/step:block group-focus-within/step:block absolute left-full pl-2 z-40 ${
+                        alignBottom ? "bottom-0" : "top-0"
+                      }`}
+                    >
+                      <div className="w-72 rounded-md bg-light-surface-container-lowest/98 backdrop-blur-md border border-light-primary-container shadow-xl p-3 flex flex-col gap-2 text-left">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-light-secondary-container text-light-on-secondary-container">
+                            ADIM {step.stepNumber} / 10
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 font-mono text-[10.5px] font-medium px-1.5 py-0.5 rounded border ${
+                              status === "complete"
+                                ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                                : status === "has_error"
+                                ? "bg-rose-50 text-light-error border-rose-300"
+                                : status === "partial"
+                                ? "bg-amber-50 text-amber-900 border-amber-300"
+                                : "bg-light-surface-container-low text-light-on-surface-variant border-light-outline-variant"
+                            }`}
+                          >
+                            {status === "complete" && (
+                              <CheckCircle2
+                                className="w-3 h-3 text-emerald-700"
+                                aria-hidden="true"
+                              />
+                            )}
+                            {status === "has_error" && (
+                              <AlertCircle
+                                className="w-3 h-3 text-light-error"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span>
+                              {statusLabelTr} · %{pct}
+                            </span>
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => onSelectStep(step.key)}
+                          className="text-left group/title flex flex-col gap-0.5"
+                        >
+                          <span className="text-[13px] font-semibold text-light-on-surface group-hover/title:text-light-primary leading-snug transition-colors">
+                            {step.titleTr}
+                          </span>
+                          <span className="font-mono text-[10.5px] text-light-on-surface-variant">
+                            AB Webform: {step.portalSectionEn}
+                          </span>
+                        </button>
+
+                        {comp && comp.placeholderCount > 0 && (
+                          <span className="text-[10.5px] font-mono text-amber-900 bg-amber-50 border border-amber-300/80 px-1.5 py-0.5 rounded w-fit">
+                            ?{comp.placeholderCount} doğrulama bekleyen yer tutucu
+                          </span>
+                        )}
+
+                        <div className="pt-1.5 border-t border-light-outline-variant/70 flex items-center justify-between gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenExample(step.key, {
+                                current: e.currentTarget,
+                              });
+                            }}
+                            title={`${step.titleTr} — Örnek Senaryo`}
+                            className="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-light-tertiary/50 bg-light-tertiary/10 text-light-tertiary hover:bg-light-tertiary hover:text-light-on-tertiary font-label text-[11px] font-medium transition-colors"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="w-4 h-4 rounded-full bg-light-tertiary text-light-on-tertiary inline-flex items-center justify-center font-mono text-[10px] font-bold"
+                            >
+                              i
+                            </span>
+                            <span>Örnek Senaryo</span>
+                          </button>
+
+                          {(stepBubbles.length > 0 || onCreateNoteBubble) && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSelectStep(step.key);
+                                setBubbleDrawerOpen(true);
+                              }}
+                              title={`${step.titleTr} — Not Baloncuğu`}
+                              className={`relative inline-flex items-center gap-1 px-2 py-1 rounded border font-label text-[11px] font-medium transition-colors ${
+                                stepBubbles.length > 0
+                                  ? "border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white"
+                                  : "border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:border-light-secondary hover:text-light-secondary"
+                              }`}
+                            >
+                              <MessageSquare
+                                className="w-3.5 h-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                Not Baloncuğu
+                                {stepBubbles.length > 0
+                                  ? ` (${stepBubbles.length})`
+                                  : ""}
+                              </span>
+                              {stepUnread > 0 && (
+                                <span className="ml-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-red-600 text-white font-mono text-[9px] font-bold inline-flex items-center justify-center">
+                                  {stepUnread}
+                                </span>
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          );
-        })}
-      </nav>
+          ) : (
+            /* Genişletilmiş Mod (~272px): Tüm 1..10 Aşamalar Dikey Tam Liste */
+            <div className="flex flex-col gap-1">
+              {stepSpecs.map((step) => {
+                const isActive = step.key === currentStep.key;
+                const { comp, status, stepBubbles, stepUnread } = getStepMeta(
+                  step.key
+                );
+                return (
+                  <div
+                    key={step.key}
+                    className={`px-2 py-1.5 rounded-md border flex items-center justify-between gap-1.5 transition-all min-w-0 ${
+                      isActive
+                        ? "bg-light-primary text-white border-light-primary shadow-sm font-medium"
+                        : "bg-light-surface-container-low/60 border-light-outline-variant/80 text-light-on-surface hover:border-light-primary hover:bg-light-primary/5"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSelectStep(step.key)}
+                      aria-current={isActive ? "step" : undefined}
+                      className="flex-1 flex items-center gap-2 text-left min-w-0 py-0.5"
+                    >
+                      <span
+                        className={`shrink-0 w-6 h-6 rounded font-mono text-[11.5px] font-bold inline-flex items-center justify-center ${
+                          isActive
+                            ? "bg-white/20 text-white ring-1 ring-white/40"
+                            : status === "complete"
+                            ? "bg-emerald-100 text-emerald-900 border border-emerald-300"
+                            : status === "has_error"
+                            ? "bg-rose-100 text-light-error border border-rose-300"
+                            : "bg-light-surface-container text-light-on-surface border border-light-outline-variant"
+                        }`}
+                      >
+                        {step.stepNumber}
+                      </span>
+                      <span className="flex flex-col min-w-0">
+                        <span className="text-[12px] leading-snug truncate">
+                          {stripLeadingNumber(step.titleTr)}
+                        </span>
+                        <span
+                          className={`font-mono text-[9.5px] truncate ${
+                            isActive
+                              ? "text-white/80"
+                              : "text-light-on-surface-variant"
+                          }`}
+                        >
+                          {step.portalSectionEn}
+                        </span>
+                      </span>
+                    </button>
+
+                    <span className="shrink-0 inline-flex items-center gap-1 font-mono text-[10px]">
+                      {comp && comp.placeholderCount > 0 && (
+                        <span
+                          title="Doğrulama bekleyen YZ yer tutucusu"
+                          className={`px-1 rounded-sm ${
+                            isActive
+                              ? "bg-amber-300 text-amber-950"
+                              : "bg-amber-100 text-amber-900"
+                          }`}
+                        >
+                          ?{comp.placeholderCount}
+                        </span>
+                      )}
+                      {status === "has_error" ? (
+                        <AlertCircle
+                          className={`w-3.5 h-3.5 ${
+                            isActive ? "text-white" : "text-light-error"
+                          }`}
+                          aria-label="Hata var"
+                        />
+                      ) : status === "complete" ? (
+                        <CheckCircle2
+                          className={`w-3.5 h-3.5 ${
+                            isActive ? "text-white" : "text-emerald-700"
+                          }`}
+                          aria-label="Tamamlandı"
+                        />
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenExample(step.key, { current: e.currentTarget });
+                        }}
+                        title={`${step.titleTr} — Aşama açıklaması ve örnek senaryo`}
+                        aria-label={`${step.titleTr} aşama açıklaması ve örnek senaryo panelini aç`}
+                        className={`w-5 h-5 rounded-full inline-flex items-center justify-center font-mono text-[11px] font-bold border transition-colors ${
+                          isActive
+                            ? "bg-white/20 border-white/60 text-white hover:bg-white hover:text-light-primary"
+                            : "bg-light-tertiary/10 border-light-tertiary/50 text-light-tertiary hover:bg-light-tertiary hover:text-light-on-tertiary"
+                        }`}
+                      >
+                        i
+                      </button>
+                      {(stepBubbles.length > 0 ||
+                        (isActive && onCreateNoteBubble)) && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectStep(step.key);
+                            setBubbleDrawerOpen(true);
+                          }}
+                          title={`${step.titleTr} — ${
+                            stepBubbles.length > 0
+                              ? `${stepBubbles.length} not baloncuğu`
+                              : "Not baloncuğu ekle"
+                          }`}
+                          aria-label={`${step.titleTr} not baloncuklarını aç (${stepUnread} okunmamış)`}
+                          className={`relative w-5 h-5 rounded-full inline-flex items-center justify-center border transition-colors ${
+                            isActive
+                              ? "bg-white/25 border-white/70 text-white hover:bg-white hover:text-light-secondary"
+                              : "bg-rose-50 border-rose-300 text-rose-700 hover:bg-rose-600 hover:text-white"
+                          }`}
+                        >
+                          <MessageSquare className="w-3 h-3" />
+                          {stepUnread > 0 && (
+                            <span className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-red-600 text-white font-mono text-[8.5px] font-bold flex items-center justify-center ring-1 ring-white">
+                              {stepUnread}
+                            </span>
+                          )}
+                        </button>
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </nav>
+      </aside>
 
       {/* Ana Form Adımı Alanı */}
       <section

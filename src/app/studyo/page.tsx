@@ -1,8 +1,15 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Calendar,
   Check,
@@ -15,7 +22,6 @@ import {
   Map as MapIcon,
   Plus,
   RefreshCw,
-  Search,
   Sparkles,
   UserPlus,
   Users,
@@ -217,6 +223,24 @@ function InfoCircleButton({
   );
 }
 
+function StudioHomeParamWatcher({ onGoHome }: { onGoHome: () => void }) {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (searchParams.get("home") === "1") {
+      onGoHome();
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete("home");
+      params.delete("view");
+      const qs = params.toString();
+      router.replace(qs ? `/studyo?${qs}` : "/studyo", { scroll: false });
+    }
+  }, [searchParams, onGoHome, router]);
+
+  return null;
+}
+
 export default function ProjectStudioPage() {
   const router = useRouter();
   const {
@@ -281,7 +305,8 @@ export default function ProjectStudioPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTypeCode, setSelectedTypeCode] = useState<string>("KA122-SCH");
   const [selectedAge, setSelectedAge] = useState<string>("15–18 Yaş");
-  const [themeYear, setThemeYear] = useState<ThemeYearKey>("2026");
+  const activeCallYear: CallYear = draft.callYear === 2027 ? 2027 : 2026;
+  const themeYear: ThemeYearKey = activeCallYear === 2027 ? "2027" : "2026";
   const selectedTheme = THEMES_BY_YEAR[themeYear][0];
 
   // "Konuyu Ben Belirleyeceğim" state
@@ -339,6 +364,33 @@ export default function ProjectStudioPage() {
     setExampleDrawerKey(key);
   };
 
+  const handleGoStudioHome = useCallback(() => {
+    setCenterView("builder");
+    setMobileDrawer(null);
+    setReviewModalOpen(false);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("home") || url.searchParams.has("view")) {
+        url.searchParams.delete("home");
+        url.searchParams.delete("view");
+        const nextSearch = url.searchParams.toString();
+        window.history.replaceState(
+          null,
+          "",
+          `${url.pathname}${nextSearch ? `?${nextSearch}` : ""}${url.hash}`
+        );
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener("erasmovel:go-studio-home", handleGoStudioHome);
+    return () => {
+      window.removeEventListener("erasmovel:go-studio-home", handleGoStudioHome);
+    };
+  }, [handleGoStudioHome]);
+
   // URL ?q= arama parametresini ve kayıtlı katılımcıları yükle
   useEffect(() => {
     try {
@@ -347,9 +399,14 @@ export default function ProjectStudioPage() {
       if (qParam && qParam.trim()) {
         setSearchQuery(qParam.trim());
       }
-      const viewParam = params.get("view");
-      if (viewParam === "projects" || viewParam === "samples") {
-        setCenterView(viewParam);
+      if (params.get("home") === "1") {
+        setCenterView("builder");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        const viewParam = params.get("view");
+        if (viewParam === "projects" || viewParam === "samples") {
+          setCenterView(viewParam);
+        }
       }
     } catch {
       // URL okunamazsa sessizce geç
@@ -405,10 +462,7 @@ export default function ProjectStudioPage() {
 
   const handleSelectProjectType = (code: string, actionCode: ActionCode) => {
     setSelectedTypeCode(code);
-    resetDraftToTemplate(
-      actionCode,
-      Number(themeYear === "2028" ? 2027 : themeYear) as CallYear
-    );
+    resetDraftToTemplate(actionCode, activeCallYear);
   };
 
   const handleAddParticipant = (custom?: {
@@ -514,9 +568,7 @@ export default function ProjectStudioPage() {
       PROJECT_TYPES.find((p) => p.code === selectedTypeCode)?.actionCode ??
       draft.actionCode
     ) as ActionCode;
-    const chosenYear = (
-      themeYear === "2028" ? 2027 : Number(themeYear)
-    ) as CallYear;
+    const chosenYear: CallYear = activeCallYear;
 
     setAiGenerating(true);
     try {
@@ -691,56 +743,6 @@ export default function ProjectStudioPage() {
       n.tag.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const normTr = (v: string) =>
-    String(v || "")
-      .toLocaleLowerCase("tr-TR")
-      .replace(/ı/g, "i")
-      .replace(/ğ/g, "g")
-      .replace(/ü/g, "u")
-      .replace(/ş/g, "s")
-      .replace(/ö/g, "o")
-      .replace(/ç/g, "c")
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .trim();
-
-  const normalizedQuery = normTr(searchQuery);
-  const matchedGroups = normalizedQuery
-    ? customGroups.filter(
-        (g) =>
-          normTr(g.title).includes(normalizedQuery) ||
-          normTr(g.actionCode).includes(normalizedQuery) ||
-          normTr(g.detailLine).includes(normalizedQuery)
-      )
-    : [];
-  const matchedFriends = normalizedQuery
-    ? colleagues.filter(
-        (f) =>
-          normTr(f.name).includes(normalizedQuery) ||
-          normTr(f.institution).includes(normalizedQuery) ||
-          normTr(f.countryIso2).includes(normalizedQuery) ||
-          normTr(f.city).includes(normalizedQuery)
-      )
-    : [];
-  const matchedDirectoryUsers = normalizedQuery
-    ? directoryUsers.filter(
-        (u) =>
-          normTr(u.displayName).includes(normalizedQuery) ||
-          normTr(u.institutionName).includes(normalizedQuery) ||
-          normTr(u.countryIso2).includes(normalizedQuery) ||
-          normTr(u.city || "").includes(normalizedQuery) ||
-          normTr(u.email || "").includes(normalizedQuery)
-      )
-    : [];
-  const matchedSamples = normalizedQuery
-    ? SAMPLE_DRAFTS.filter(
-        (s) =>
-          normTr(s.title).includes(normalizedQuery) ||
-          normTr(s.code).includes(normalizedQuery) ||
-          normTr(s.meta).includes(normalizedQuery)
-      )
-    : [];
-
   const deadlines = [
     {
       region: "tr" as const,
@@ -782,6 +784,9 @@ export default function ProjectStudioPage() {
 
   return (
     <AppShell searchQuery={searchQuery} onSearchChange={setSearchQuery} hideSidebars={true}>
+      <Suspense fallback={null}>
+        <StudioHomeParamWatcher onGoHome={handleGoStudioHome} />
+      </Suspense>
       {/* 3 Sütunlu Çalışma Alanı */}
       <div className="flex-1 w-full max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-[260px_1fr_256px] xl:grid-cols-[284px_1fr_276px]">
         {/* SOL SÜTUN: Harita, Çalışma Alanı Menüsü (Özet & İş Paketleri ve ErasMoveL Learn kaldırıldı), Dinamik Haber Akışı */}
@@ -1080,139 +1085,6 @@ export default function ProjectStudioPage() {
               centerView === "builder" ? "flex" : "hidden"
             }`}
           >
-            {/* Üst Arama Kutusu Canlı Sonuçları */}
-            {normalizedQuery && (
-              <section
-                aria-label="Arama Sonuçları"
-                className="p-gutter-md rounded-sm bg-light-surface-container-lowest border-2 border-light-primary flex flex-col gap-2"
-              >
-                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-light-outline-variant">
-                  <span className="inline-flex items-center gap-1.5 font-label text-label-md text-light-primary">
-                    <Search className="w-4 h-4" aria-hidden="true" />
-                    <span>
-                      &ldquo;{searchQuery}&rdquo; için eşleşen sonuçlar (
-                      {matchedGroups.length +
-                        matchedFriends.length +
-                        matchedDirectoryUsers.length +
-                        matchedSamples.length}
-                      )
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    className="text-label-sm text-light-on-surface-variant hover:text-light-primary"
-                  >
-                    Temizle
-                  </button>
-                </div>
-
-                {matchedGroups.length +
-                  matchedFriends.length +
-                  matchedDirectoryUsers.length +
-                  matchedSamples.length ===
-                0 ? (
-                  <p className="text-body-sm text-light-on-surface-variant">
-                    Eşleşen kullanıcı, grup veya taslak bulunamadı. Gerçek kullanıcıları görebilmek için Google ile oturum açmış olduğunuzdan emin olun.
-                  </p>
-                ) : (
-                  <div className="flex flex-col gap-1.5 max-h-60 overflow-y-auto">
-                    {matchedDirectoryUsers.map((u) => {
-                      const alreadyLinked = colleagues.some(
-                        (c) =>
-                          (c.peerUid && c.peerUid === u.uid) ||
-                          c.name.toLowerCase() === u.displayName.toLowerCase()
-                      );
-                      return (
-                        <div
-                          key={`sdu-${u.uid}`}
-                          className="px-2.5 py-1.5 rounded-sm bg-white border border-light-primary/30 flex items-center justify-between gap-2 text-body-sm"
-                        >
-                          <span className="min-w-0 truncate">
-                            <strong>
-                              {u.displayName} ({u.countryIso2})
-                            </strong>{" "}
-                            · {u.institutionName}
-                            {u.city ? ` (${u.city})` : ""}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={alreadyLinked}
-                            onClick={async () => {
-                              const r = await inviteDirectoryUser(u);
-                              setStudioToast(
-                                r.ok
-                                  ? `${u.displayName} kullanıcısına arkadaşlık isteği gönderildi.`
-                                  : r.reason || "İstek gönderilemedi."
-                              );
-                            }}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-sm font-label text-[11px] shrink-0 ${
-                              alreadyLinked
-                                ? "bg-emerald-50 text-emerald-800 border border-emerald-300"
-                                : "bg-light-primary text-light-on-primary hover:bg-light-tertiary"
-                            }`}
-                          >
-                            <UserPlus className="w-3.5 h-3.5" />
-                            <span>{alreadyLinked ? "Ekli / İstek" : "Arkadaş Ekle"}</span>
-                          </button>
-                        </div>
-                      );
-                    })}
-                    {matchedGroups.map((g) => (
-                      <button
-                        key={`sg-${g.id}`}
-                        type="button"
-                        onClick={() => handleOpenGroupInEditor(g)}
-                        className="text-left px-2.5 py-1.5 rounded-sm bg-light-surface-container-low hover:border-light-primary border border-light-outline-variant flex items-center justify-between gap-2 text-body-sm"
-                      >
-                        <span>
-                          <strong>{g.title}</strong> · {g.detailLine}
-                        </span>
-                        <span className="font-mono text-mono-sm text-light-primary shrink-0">
-                          Düzenle →
-                        </span>
-                      </button>
-                    ))}
-                    {matchedSamples.map((s) => (
-                      <button
-                        key={`ss-${s.title}`}
-                        type="button"
-                        onClick={() => handleOpenSampleInEditor(s, true)}
-                        className="text-left px-2.5 py-1.5 rounded-sm bg-light-surface-container-low hover:border-light-primary border border-light-outline-variant flex items-center justify-between gap-2 text-body-sm"
-                      >
-                        <span>
-                          <strong>{s.title}</strong> ({s.code})
-                        </span>
-                        <span className="font-mono text-mono-sm text-light-secondary shrink-0">
-                          Örnek Aç →
-                        </span>
-                      </button>
-                    ))}
-                    {matchedFriends.map((f) => (
-                      <div
-                        key={`sf-${f.id}`}
-                        className="px-2.5 py-1.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-2 text-body-sm"
-                      >
-                        <span>
-                          <strong>
-                            {f.name} ({f.countryIso2})
-                          </strong>{" "}
-                          · {f.institution}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => openSocialModal("friends")}
-                          className="font-label text-label-sm text-light-primary hover:underline shrink-0"
-                        >
-                          Arkadaşı Gör →
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
-
             {/* Mobil / Tablet Hızlı Erişim Çubuğu */}
             <div className="lg:hidden flex flex-col gap-gutter-xs">
               <div className="grid grid-cols-3 gap-gutter-xs">
@@ -1298,45 +1170,16 @@ export default function ProjectStudioPage() {
                 <circle cx="110" cy="110" r="44" stroke="#06B6D4" strokeWidth="1" strokeDasharray="3 5" />
               </svg>
 
-              <div className="relative flex items-center justify-center gap-3 w-full pb-gutter-sm border-b border-light-primary-container/45">
-                <span className="h-px flex-1 bg-gradient-to-r from-transparent via-light-primary-container to-light-primary/50" />
-                <p className="text-body-md font-medium text-light-on-surface-variant tracking-tight text-center">
-                  {t.studioTagline}
-                </p>
-                <span className="h-px flex-1 bg-gradient-to-l from-transparent via-light-primary-container to-light-primary/50" />
-              </div>
-
               {/* 1. Erasmus+ Proje Şekli */}
               <div className="flex flex-col gap-gutter-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-title text-title-md text-light-on-surface">
-                      {t.step1ProjectType}
-                    </span>
-                    <InfoCircleButton
-                      label={t.step1ProjectType}
-                      onClick={(el) => openStepExample("studio_action", el)}
-                    />
-                  </div>
-                  <div className="inline-flex items-center gap-1 rounded-sm border border-light-outline-variant bg-light-surface-container-low p-0.5">
-                    {(["2026", "2027"] as ThemeYearKey[]).map((yr) => (
-                      <button
-                        key={yr}
-                        type="button"
-                        onClick={() => {
-                          setThemeYear(yr);
-                          updateDraft({ callYear: Number(yr) as CallYear });
-                        }}
-                        className={`px-2 py-0.5 rounded-sm font-mono text-[11px] transition-colors ${
-                          themeYear === yr
-                            ? "bg-light-primary text-light-on-primary font-bold"
-                            : "text-light-on-surface-variant hover:text-light-on-surface"
-                        }`}
-                      >
-                        {yr} Çağrısı
-                      </button>
-                    ))}
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-title text-title-md text-light-on-surface">
+                    {t.step1ProjectType}
+                  </span>
+                  <InfoCircleButton
+                    label={t.step1ProjectType}
+                    onClick={(el) => openStepExample("studio_action", el)}
+                  />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
                   {PROJECT_TYPES.map((pt) => {

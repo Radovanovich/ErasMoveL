@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   ArrowLeft,
   Bell,
@@ -16,7 +16,6 @@ import {
   MapPin,
   Menu,
   MessageSquare,
-  Search,
   UserPlus,
   X,
 } from "lucide-react";
@@ -25,6 +24,7 @@ import { AmbientColorCloud } from "@/components/brand/AmbientColorCloud";
 import { InviteFriendsModal } from "@/components/collaboration/InviteFriendsModal";
 import { CountryLanguageBar } from "@/components/layout/CountryLanguageBar";
 import { PersistentWorkspaceShell } from "@/components/layout/PersistentSidebars";
+import { GlobalSearchBar } from "@/components/search/GlobalSearchBar";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
 import { getUiStrings } from "@/lib/i18n/translations";
 
@@ -41,7 +41,6 @@ export function AppShell({
   hideSidebars?: boolean;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const { locale, profile, authUser, notifications, unreadThreadIds } =
     useErasMoveL();
   const t = getUiStrings(locale);
@@ -49,7 +48,6 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [localSearch, setLocalSearch] = useState("");
 
   const userRef = useRef<HTMLDivElement>(null);
 
@@ -77,22 +75,6 @@ export function AppShell({
     .slice(0, 2)
     .toUpperCase();
 
-  const currentSearchValue = searchQuery !== undefined ? searchQuery : localSearch;
-  const handleSearchInput = (val: string) => {
-    if (onSearchChange) {
-      onSearchChange(val);
-    } else {
-      setLocalSearch(val);
-    }
-  };
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!onSearchChange && localSearch.trim()) {
-      router.push(`/studyo?q=${encodeURIComponent(localSearch.trim())}`);
-    }
-  };
-
   const primaryNav = [
     { href: "/studyo", label: t.navStudio, icon: Compass },
     { href: "/harita", label: t.navMap, icon: MapPin },
@@ -109,7 +91,7 @@ export function AppShell({
       <header className="sticky top-0 z-40 bg-white/76 backdrop-blur-xl border-b border-light-primary-container/55 shadow-[0_6px_28px_-14px_rgba(112,51,213,0.18)]">
         <div aria-hidden="true" className="em-prism-bar w-full h-[3px]" />
         <div className="max-w-[1440px] mx-auto px-gutter-sm sm:px-gutter-md py-1.5 grid grid-cols-[auto_1fr_auto] lg:grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-3">
-          {/* Sol: Mobil Menü + Kompakt Arama Çubuğu (logonun yerine çekilmiş, ~1/3 boyut) */}
+          {/* Sol: Mobil Menü + Global Arama Çubuğu & Slogan */}
           <div className="flex items-center gap-2 min-w-0 justify-self-start w-full">
             <button
               type="button"
@@ -121,33 +103,36 @@ export function AppShell({
               {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
 
-            <form
-              onSubmit={handleSearchSubmit}
-              className="hidden lg:flex items-center w-full max-w-[390px]"
-            >
-              <label htmlFor="workspace-search-input" className="sr-only">
-                {t.searchPlaceholder}
-              </label>
-              <div className="relative flex items-center w-full">
-                <Search
-                  className="w-[18px] h-[18px] text-light-on-surface-variant absolute left-3.5 pointer-events-none"
+            <div className="hidden lg:flex flex-col gap-1 w-full max-w-[390px] min-w-0">
+              <GlobalSearchBar
+                id="workspace-search-input"
+                value={searchQuery}
+                onSearchChange={onSearchChange}
+                placeholder={t.searchPlaceholder}
+                variant="desktop"
+              />
+              <p
+                title={t.studioTagline}
+                className="flex items-center gap-1.5 pl-3.5 pr-2 text-[11.5px] leading-tight font-medium text-light-on-surface-variant/90 tracking-tight truncate select-none"
+              >
+                <span
                   aria-hidden="true"
+                  className="w-1.5 h-1.5 rounded-full shrink-0 bg-gradient-to-r from-[#6D4AFF] via-[#C8105C] to-[#0097A7]"
                 />
-                <input
-                  id="workspace-search-input"
-                  type="search"
-                  value={currentSearchValue}
-                  onChange={(e) => handleSearchInput(e.target.value)}
-                  placeholder={t.searchPlaceholder}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-full border border-light-outline-variant/80 bg-white/85 hover:bg-white focus:bg-white shadow-sm text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 outline-none transition-all duration-state-change"
-                />
-              </div>
-            </form>
+                <span className="truncate">{t.studioTagline}</span>
+              </p>
+            </div>
           </div>
 
-          {/* Orta: Dinamik Animasyonlu ErasMoveL Logosu (tam merkezde) */}
+          {/* Orta: Dinamik Animasyonlu ErasMoveL Logosu (tam merkezde — tıklayınca /studyo ana sayfaya döner) */}
           <div className="justify-self-center flex items-center justify-center">
-            <AnimatedHeroLogo variant="header" />
+            <AnimatedHeroLogo
+              variant="header"
+              onNavigateHome={() => {
+                setMobileOpen(false);
+                setUserMenuOpen(false);
+              }}
+            />
           </div>
 
           {/* Sağ Araçlar: Davet Et, Dil Seçici, Bildirim Rozeti, Kullanıcı */}
@@ -287,21 +272,25 @@ export function AppShell({
         {mobileOpen && (
           <nav
             aria-label="Mobile navigation"
-            className="lg:hidden mt-2 pt-2 border-t border-light-outline-variant flex flex-col gap-2"
+            className="lg:hidden px-gutter-sm sm:px-gutter-md pb-2.5 mt-1.5 pt-2 border-t border-light-outline-variant flex flex-col gap-2"
           >
-            <form onSubmit={handleSearchSubmit} className="relative flex items-center w-full">
-              <Search
-                className="w-5 h-5 text-light-on-surface-variant absolute left-3.5 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={currentSearchValue}
-                onChange={(e) => handleSearchInput(e.target.value)}
+            <div className="flex flex-col gap-1.5 w-full">
+              <GlobalSearchBar
+                id="workspace-mobile-search-input"
+                value={searchQuery}
+                onSearchChange={onSearchChange}
                 placeholder={t.searchPlaceholder}
-                className="w-full pl-11 pr-4 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-body-md text-light-on-surface outline-none"
+                variant="mobile"
+                onNavigate={() => setMobileOpen(false)}
               />
-            </form>
+              <p className="flex items-center gap-1.5 pl-3 pr-2 text-[11.5px] leading-tight font-medium text-light-on-surface-variant/90 tracking-tight truncate">
+                <span
+                  aria-hidden="true"
+                  className="w-1.5 h-1.5 rounded-full shrink-0 bg-gradient-to-r from-[#6D4AFF] via-[#C8105C] to-[#0097A7]"
+                />
+                <span className="truncate">{t.studioTagline}</span>
+              </p>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
               {primaryNav.map((item) => {
                 const Icon = item.icon;
