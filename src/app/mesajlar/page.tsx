@@ -2,7 +2,16 @@
 
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, MessageSquare, Send, UserPlus, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  MessageSquare,
+  Send,
+  UserCheck,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import {
   dispatchOpenSocialModal,
@@ -17,6 +26,8 @@ function MessagesContent() {
   const searchParams = useSearchParams();
   const {
     colleagues,
+    acceptColleagueInvite,
+    declineOrRemoveColleague,
     threads,
     startOrOpenDirectThread,
     startOrOpenGroupThread,
@@ -25,6 +36,16 @@ function MessagesContent() {
     profile,
   } = useErasMoveL();
   const { groups } = useSyncedGroups();
+
+  const confirmedFriends = useMemo(
+    () => colleagues.filter((c) => c.relationStatus === "connected"),
+    [colleagues]
+  );
+
+  const incomingFriendRequests = useMemo(
+    () => colleagues.filter((c) => c.relationStatus === "pending_incoming"),
+    [colleagues]
+  );
 
   const [category, setCategory] = useState<ChatCategory>(
     searchParams.get("tab") === "group" ? "group" : "direct"
@@ -76,7 +97,7 @@ function MessagesContent() {
       const key = `f:${friendId || ""}:${peerUid || ""}:${friendName || ""}`;
       if (autoOpenedKeyRef.current === key) return;
 
-      const matched = colleagues.find(
+      const matched = confirmedFriends.find(
         (c) =>
           (friendId && c.id === friendId) ||
           (peerUid && c.peerUid === peerUid) ||
@@ -89,25 +110,9 @@ function MessagesContent() {
           setSelectedThreadId(id);
           markThreadRead(id);
         });
-      } else if (friendName) {
-        autoOpenedKeyRef.current = key;
-        void startOrOpenDirectThread({
-          id: friendId || `ext-${Date.now()}`,
-          peerUid: peerUid || undefined,
-          name: friendName,
-          countryIso2: "EU",
-          institution: "ErasMoveL Kullanıcısı",
-          city: "",
-          roleTitle: "Koordinatör",
-          availability: "online",
-          relationStatus: "pending_outgoing",
-        }).then((id) => {
-          setSelectedThreadId(id);
-          markThreadRead(id);
-        });
       }
     }
-  }, [searchParams, colleagues, groups, startOrOpenDirectThread, startOrOpenGroupThread, markThreadRead]);
+  }, [searchParams, confirmedFriends, groups, startOrOpenDirectThread, startOrOpenGroupThread, markThreadRead]);
 
   const activeThread = useMemo(() => {
     if (!selectedThreadId) return null;
@@ -195,7 +200,7 @@ function MessagesContent() {
             }`}
           >
             <MessageSquare className="w-4 h-4" />
-            <span>Kişi Mesajları ({colleagues.length + orphanDirectThreads.length})</span>
+            <span>Kişi Mesajları ({confirmedFriends.length + orphanDirectThreads.length})</span>
           </button>
           <button
             type="button"
@@ -224,9 +229,61 @@ function MessagesContent() {
         >
           {category === "direct" ? (
             <>
+              {/* Gelen Arkadaşlık İstekleri Hızlı Onay Kutusu */}
+              {incomingFriendRequests.length > 0 && (
+                <div className="p-2.5 rounded-sm border-2 border-amber-400/80 bg-amber-50/85 flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="inline-flex items-center gap-1 font-label text-[10.5px] font-bold uppercase tracking-wide text-amber-950">
+                      <UserCheck className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                      <span>
+                        Bekleyen İstek ({incomingFriendRequests.length})
+                      </span>
+                    </span>
+                    <span className="text-[10px] text-amber-900">
+                      Sohbet için onaylayın
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    {incomingFriendRequests.map((req) => (
+                      <div
+                        key={req.id}
+                        className="p-2 rounded-sm bg-white border border-amber-200 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-label text-[11.5px] text-light-on-surface truncate">
+                            {req.name} ({req.countryIso2})
+                          </div>
+                          <div className="text-[10.5px] text-light-on-surface-variant truncate">
+                            {req.institution}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => acceptColleagueInvite(req.id)}
+                            className="inline-flex items-center gap-0.5 px-2 py-1 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white font-label text-[10.5px] transition-colors"
+                          >
+                            <Check className="w-3 h-3" />
+                            <span>Onayla</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => declineOrRemoveColleague(req.id)}
+                            title="İsteği reddet"
+                            className="p-1 rounded-sm border border-light-outline-variant bg-white text-light-error hover:border-light-error transition-colors"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="flex items-center justify-between px-1">
                 <span className="font-label text-[11px] uppercase tracking-wider text-light-on-surface-variant">
-                  Arkadaşlarım
+                  Arkadaşlarım ({confirmedFriends.length})
                 </span>
                 <button
                   type="button"
@@ -236,11 +293,11 @@ function MessagesContent() {
                   + Arkadaş Ekle
                 </button>
               </div>
-              {colleagues.length === 0 && orphanDirectThreads.length === 0 ? (
+              {confirmedFriends.length === 0 && orphanDirectThreads.length === 0 ? (
                 <div className="p-4 text-center flex flex-col items-center gap-2 rounded-sm bg-white/70 border border-light-outline-variant/70">
                   <UserPlus className="w-6 h-6 text-light-primary" />
                   <p className="text-body-sm text-light-on-surface-variant">
-                    Henüz arkadaşınız veya birebir mesajınız yok.
+                    Henüz onaylanmış arkadaşınız yok. İstek onaylandığında birebir mesajlaşabilirsiniz.
                   </p>
                   <button
                     type="button"
@@ -252,7 +309,7 @@ function MessagesContent() {
                 </div>
               ) : (
                 <div className="flex flex-col gap-1.5">
-                  {colleagues.map((friend) => {
+                  {confirmedFriends.map((friend) => {
                     const matchingThread = directThreads.find(
                       (t) =>
                         t.title.toLowerCase().includes(friend.name.toLowerCase()) ||
@@ -266,12 +323,6 @@ function MessagesContent() {
                       .slice(0, 2)
                       .join("")
                       .toUpperCase();
-                    const statusTag =
-                      friend.relationStatus === "connected"
-                        ? null
-                        : friend.relationStatus === "pending_outgoing"
-                        ? "İstek gönderildi"
-                        : "Onay bekliyor";
                     return (
                       <button
                         key={friend.id}
@@ -295,7 +346,7 @@ function MessagesContent() {
                               ? matchingThread.messages[
                                   matchingThread.messages.length - 1
                                 ].text
-                              : statusTag || friend.institution}
+                              : friend.institution}
                           </div>
                         </div>
                       </button>

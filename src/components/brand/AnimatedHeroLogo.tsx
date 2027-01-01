@@ -138,7 +138,9 @@ export function AnimatedHeroLogo({
           onClick={handleClick}
           title="Ana Sayfaya Dön — ErasMoveL"
           aria-label="Ana Sayfaya Dön — ErasMoveL"
-          className="flex justify-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary cursor-pointer bg-transparent border-0"
+          className={`flex items-center ${
+            isHeader ? "justify-start shrink-0" : "justify-center"
+          } rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary cursor-pointer bg-transparent border-0`}
           translate="no"
         >
           <BrandLogo size={isHeader ? "sm" : "lg"} showTagline={true} />
@@ -170,10 +172,10 @@ export function AnimatedHeroLogo({
           ? "Ana Sayfaya Dön — ErasMoveL"
           : "ErasMoveL — Erasmus, Move and Learn"
       }
-      className={`group relative mx-auto flex flex-col items-center justify-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary cursor-pointer bg-transparent border-0 ${
+      className={`group relative flex flex-col items-center justify-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary cursor-pointer bg-transparent border-0 ${
         isHeader
-          ? "w-[178px] sm:w-[215px] lg:w-[244px] py-0.5 px-1"
-          : "w-full max-w-[400px] sm:max-w-[460px] p-1"
+          ? "shrink-0 w-[138px] min-[400px]:w-[154px] sm:w-[196px] lg:w-[210px] xl:w-[234px] py-0.5 px-0.5"
+          : "mx-auto w-full max-w-[400px] sm:max-w-[460px] p-1"
       }`}
       translate="no"
     >
@@ -338,12 +340,14 @@ export function AnimatedHeroLogo({
             "opacity 650ms cubic-bezier(0.22, 1, 0.36, 1), transform 780ms cubic-bezier(0.22, 1, 0.36, 1)",
         }}
         className={`w-full flex flex-col items-center justify-center ${
-          isHeader ? "-mt-2" : "-mt-3 sm:-mt-4"
+          isHeader ? "-mt-1.5 sm:-mt-2" : "-mt-3 sm:-mt-4"
         }`}
       >
         <div
-          className={`relative inline-flex items-center justify-center font-headline font-extrabold tracking-tight leading-none ${
-            isHeader ? "text-[22px] sm:text-[26px]" : "text-[40px] sm:text-[52px]"
+          className={`relative inline-flex items-center justify-center whitespace-nowrap font-headline font-extrabold tracking-tight leading-none ${
+            isHeader
+              ? "text-[17.5px] min-[400px]:text-[19.5px] sm:text-[23px] xl:text-[25px]"
+              : "text-[40px] sm:text-[52px]"
           }`}
         >
           <span className="text-[#262335]">Eras</span>
@@ -351,13 +355,15 @@ export function AnimatedHeroLogo({
           <span
             className={`relative ml-0.5 inline-flex items-center justify-center bg-gradient-to-br from-[#B40A56] to-[#900043] border-[#6D4AFF] text-white shadow-md ${
               isHeader
-                ? "w-[23px] h-[23px] sm:w-[27px] sm:h-[27px] rounded-[6px] border-[1.5px]"
+                ? "w-[19px] h-[19px] min-[400px]:w-[21px] min-[400px]:h-[21px] sm:w-[25px] sm:h-[25px] xl:w-[27px] xl:h-[27px] rounded-[5px] sm:rounded-[6px] border-[1.5px]"
                 : "ml-1 w-[42px] h-[42px] sm:w-[54px] sm:h-[54px] rounded-[10px] border-[2px]"
             }`}
           >
             <span
               className={`font-extrabold leading-none ${
-                isHeader ? "text-[16px] sm:text-[19px]" : "text-[30px] sm:text-[38px]"
+                isHeader
+                  ? "text-[13.5px] min-[400px]:text-[15px] sm:text-[17.5px] xl:text-[19px]"
+                  : "text-[30px] sm:text-[38px]"
               }`}
             >
               L
@@ -370,7 +376,7 @@ export function AnimatedHeroLogo({
               aria-hidden="true"
               className={`absolute rotate-[12deg] drop-shadow-sm ${
                 isHeader
-                  ? "-top-2.5 -right-2.5 w-6 h-4 sm:-top-3 sm:-right-3 sm:w-7 sm:h-5"
+                  ? "-top-2 -right-2 w-5 h-3.5 sm:-top-2.5 sm:-right-2.5 sm:w-6 sm:h-4 xl:-top-3 xl:-right-3 xl:w-7 xl:h-5"
                   : "-top-4 -right-4 sm:-top-5 sm:-right-5 w-10 h-7 sm:w-12 sm:h-8"
               }`}
             >
@@ -395,9 +401,9 @@ export function AnimatedHeroLogo({
           </span>
         </div>
         <span
-          className={`font-headline font-extrabold tracking-tight text-[#DC2626] leading-none ${
+          className={`whitespace-nowrap font-headline font-extrabold tracking-tight text-[#DC2626] leading-none ${
             isHeader
-              ? "mt-0.5 text-[10.5px] sm:text-[12px]"
+              ? "mt-0.5 text-[9px] min-[400px]:text-[9.8px] sm:text-[11px] xl:text-[12px]"
               : "mt-1 text-[19px] sm:text-[25px]"
           }`}
         >

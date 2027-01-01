@@ -11,11 +11,13 @@ import React, {
 import { onAuthStateChanged, User } from "firebase/auth";
 import {
   addDoc,
+  arrayRemove,
   arrayUnion,
   collection,
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
   orderBy,
@@ -149,7 +151,212 @@ export interface ActiveEditorPresence {
   lastActiveIso: string;
 }
 
-interface ErasMoveLContextValue {
+export type SharedProjectMemberRole = "viewer" | "commenter" | "editor";
+
+export interface ProjectCollaborationInvite {
+  id: string; // `${projectId}__${recipientUid}`
+  projectId: string;
+  projectTitle: string;
+  actionCode: ActionCode;
+  callYear: CallYear;
+  inviterUid: string;
+  inviterName: string;
+  inviterInstitution: string;
+  inviterCountry: string;
+  recipientUid: string;
+  recipientName: string;
+  role: SharedProjectMemberRole;
+  status: "pending" | "accepted" | "declined";
+  updatedAtLabel: string;
+}
+
+const VALID_PROJECT_ACTION_CODES: readonly ActionCode[] = [
+  "KA122-SCH",
+  "KA122-ADU",
+  "KA121-VET",
+  "KA210-SCH",
+  "KA210-ADU",
+  "KA210-YOU",
+  "KA220-SCH",
+];
+
+const SHARED_ROLE_LABELS_TR: Record<SharedProjectMemberRole, string> = {
+  viewer: "Okuyucu",
+  commenter: "Yorumcu",
+  editor: "Düzenleyici",
+};
+
+const PROJECT_INVITE_TASK_REGEX =
+  /^\[PROJE_DAVETI\]\[ROL:(viewer|commenter|editor)\]\[DURUM:(pending|accepted|declined)\]\[KIMDEN:([^|\]]*)\|([^|\]]*)\|([^\]]*)\]\s*([\s\S]*)$/;
+
+function isInternalInviteTask(id?: string | null, title?: string | null): boolean {
+  return (
+    Boolean(id && id.startsWith("invite_")) ||
+    Boolean(title && title.startsWith("[PROJE_DAVETI]"))
+  );
+}
+
+function sanitizeInviteMetaPart(
+  value: string | undefined | null,
+  maxLen: number,
+  fallback: string
+): string {
+  const cleaned = (value || "")
+    .replace(/[\[\]|\r\n]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+  return cleaned || fallback.slice(0, maxLen);
+}
+
+function buildProjectInviteTaskTitle(params: {
+  role: SharedProjectMemberRole;
+  status: "pending" | "accepted" | "declined";
+  inviterName: string;
+  inviterInstitution: string;
+  inviterCountry: string;
+  projectTitle: string;
+}): string {
+  const safeName = sanitizeInviteMetaPart(params.inviterName, 36, "Koordinatör");
+  const safeInst = sanitizeInviteMetaPart(
+    params.inviterInstitution,
+    40,
+    "Ortak Kurum"
+  );
+  const safeCountry = sanitizeInviteMetaPart(
+    params.inviterCountry,
+    2,
+    "TR"
+  ).toUpperCase();
+  const safeProjectTitle =
+    (params.projectTitle || "Erasmus+ Projesi")
+      .replace(/[\r\n]+/g, " ")
+      .trim()
+      .slice(0, 95) || "Erasmus+ Projesi";
+  return `[PROJE_DAVETI][ROL:${params.role}][DURUM:${params.status}][KIMDEN:${safeName}|${safeInst}|${safeCountry}] ${safeProjectTitle}`.slice(
+    0,
+    240
+  );
+}
+
+function formatFirestoreTimestampLabel(ts: unknown): string {
+  if (
+    ts &&
+    typeof ts === "object" &&
+    "toDate" in ts &&
+    typeof (ts as { toDate?: unknown }).toDate === "function"
+  ) {
+    try {
+      const date = (ts as { toDate: () => Date }).toDate();
+      return date.toLocaleString("tr-TR", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    } catch {
+      return "Az önce";
+    }
+  }
+  return "Az önce";
+}
+
+function parseProjectInviteTaskDoc(params: {
+  projectId: string;
+  taskDocId: string;
+  taskData: Record<string, unknown>;
+  projectData?: Record<string, unknown> | null;
+}): ProjectCollaborationInvite | null {
+  const { projectId, taskDocId, taskData, projectData } = params;
+  const rawTitle = String(taskData.title || "");
+  if (!isInternalInviteTask(taskDocId, rawTitle)) return null;
+
+  const match = rawTitle.match(PROJECT_INVITE_TASK_REGEX);
+  if (!match) return null;
+
+  const role = match[1] as SharedProjectMemberRole;
+  const status = match[2] as "pending" | "accepted" | "declined";
+  const inviterName = match[3].trim() || "Koordinatör";
+  const inviterInstitution = match[4].trim() || "Ortak Kurum";
+  const inviterCountry = (match[5].trim() || "TR").toUpperCase();
+  const titleFromTask = match[6].trim() || "Erasmus+ Projesi";
+
+  const dueRaw = String(taskData.dueLabel || "");
+  const dueActionPart = dueRaw.split("·")[0]?.trim() as ActionCode | undefined;
+
+  const projAction = projectData?.actionCode as ActionCode | undefined;
+  const actionCode: ActionCode =
+    projAction && VALID_PROJECT_ACTION_CODES.includes(projAction)
+      ? projAction
+      : dueActionPart && VALID_PROJECT_ACTION_CODES.includes(dueActionPart)
+      ? dueActionPart
+      : "KA220-SCH";
+
+  const projCallYear = Number(projectData?.callYear);
+  const callYear: CallYear =
+    projCallYear === 2027 || dueRaw.includes("2027") ? 2027 : 2026;
+
+  const projectTitle =
+    String(projectData?.title || "").trim() || titleFromTask;
+  const inviterUid = String(
+    projectData?.ownerUid || taskData.createdByUid || ""
+  );
+  const recipientUid = String(
+    taskData.assigneeUid || taskDocId.replace(/^invite_/, "")
+  );
+  if (!recipientUid) return null;
+
+  const recipientName = String(taskData.assignee || "Koordinatör").trim() || "Koordinatör";
+  const updatedAtLabel = formatFirestoreTimestampLabel(
+    taskData.updatedAt || taskData.createdAt
+  );
+
+  return {
+    id: `${projectId}__${recipientUid}`,
+    projectId,
+    projectTitle,
+    actionCode,
+    callYear,
+    inviterUid,
+    inviterName,
+    inviterInstitution,
+    inviterCountry,
+    recipientUid,
+    recipientName,
+    role,
+    status,
+    updatedAtLabel,
+  };
+}
+
+function toValidFirestoreProjectFields(sourceDraft: ProjectPreparationDraft): {
+  title: string;
+  actionCode: ActionCode;
+  callYear: CallYear;
+  durationMonths: number;
+  draft: ProjectPreparationDraft;
+} {
+  const title =
+    (sourceDraft.title || "Erasmus+ Projesi").trim().slice(0, 250) ||
+    "Erasmus+ Projesi";
+  const actionCode: ActionCode = VALID_PROJECT_ACTION_CODES.includes(
+    sourceDraft.actionCode
+  )
+    ? sourceDraft.actionCode
+    : "KA220-SCH";
+  const callYear: CallYear =
+    Number(sourceDraft.callYear) === 2027 ? 2027 : 2026;
+  const durationMonths = Math.min(
+    60,
+    Math.max(1, Math.round(Number(sourceDraft.durationMonths) || 12))
+  );
+  const draft = JSON.parse(
+    JSON.stringify(sourceDraft)
+  ) as ProjectPreparationDraft;
+  return { title, actionCode, callYear, durationMonths, draft };
+}
+
+export interface ErasMoveLContextValue {
   hydrated: boolean;
   firebaseEnabled: boolean;
   authUser: {
@@ -248,6 +455,30 @@ interface ErasMoveLContextValue {
   notifications: NotificationItem[];
   markAllNotificationsRead: () => void;
   markNotificationRead: (id: string) => void;
+  incomingProjectInvites: ProjectCollaborationInvite[];
+  acceptedSharedProjects: ProjectCollaborationInvite[];
+  activeRoomMyRole: "owner" | SharedProjectMemberRole;
+  inviteFriendToProject: (
+    friend: ColleagueConnection,
+    role: SharedProjectMemberRole,
+    projectDraft?: ProjectPreparationDraft
+  ) => Promise<{ ok: boolean; projectId?: string; reason?: string }>;
+  respondToProjectInvite: (
+    projectId: string,
+    decision: "accepted" | "declined"
+  ) => Promise<{ ok: boolean; reason?: string }>;
+  listProjectRoomInvites: (
+    projectId: string
+  ) => Promise<ProjectCollaborationInvite[]>;
+  updateProjectMemberRole: (
+    projectId: string,
+    recipientUid: string,
+    role: SharedProjectMemberRole
+  ) => Promise<boolean>;
+  removeProjectMember: (
+    projectId: string,
+    recipientUid: string
+  ) => Promise<boolean>;
 }
 
 const STORAGE_KEY = "erasmovel_studio_state_v2";
@@ -378,6 +609,12 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
   const threadReadsRef = useRef<Record<string, number>>({});
   const [notifications, setNotifications] =
     useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+  const [incomingProjectInvites, setIncomingProjectInvites] = useState<
+    ProjectCollaborationInvite[]
+  >([]);
+  const [acceptedSharedProjects, setAcceptedSharedProjects] = useState<
+    ProjectCollaborationInvite[]
+  >([]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -395,12 +632,35 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const removedColleagueIdsRef = useRef<Set<string>>(new Set());
   const activeProjectOwnerUidRef = useRef<string | null>(null);
+  const acceptedInviteRoleByProjectRef = useRef<
+    Map<string, SharedProjectMemberRole>
+  >(new Map());
+  const rawRecipientInvitesRef = useRef<
+    Map<string, ProjectCollaborationInvite>
+  >(new Map());
+  const nonOwnedProjectMetaRef = useRef<Map<string, Record<string, unknown>>>(
+    new Map()
+  );
+  const loadedInitialRoomRef = useRef<string | null>(null);
+  const prevPendingOutgoingRef = useRef<Set<string>>(new Set());
+  const notifiedFriendReqIdsRef = useRef<Set<string>>(new Set());
+  const notifiedProjInviteKeysRef = useRef<Map<string, string>>(new Map());
   const profileRef = useRef(profile);
   profileRef.current = profile;
   const authUserRef = useRef(authUser);
   authUserRef.current = authUser;
   const activeRoomCodeRef = useRef(activeRoomCode);
   activeRoomCodeRef.current = activeRoomCode;
+
+  const matchedAcceptedSharedProject = acceptedSharedProjects.find(
+    (inv) => inv.projectId === activeRoomCode && inv.inviterUid !== authUser?.uid
+  );
+  const activeRoomMyRole: "owner" | SharedProjectMemberRole =
+    matchedAcceptedSharedProject ? matchedAcceptedSharedProject.role : "owner";
+  const activeRoomMyRoleRef = useRef<"owner" | SharedProjectMemberRole>(
+    "owner"
+  );
+  activeRoomMyRoleRef.current = activeRoomMyRole;
 
   const notifyIncomingBubbleComments = useCallback(
     (
@@ -549,7 +809,13 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
           setDraft(normalizeProjectDraft(parsed.draft, INITIAL_PROJECT_DRAFT));
         }
         if (parsed.versions) setVersions(parsed.versions);
-        if (parsed.tasks) setTasks(parsed.tasks);
+        if (Array.isArray(parsed.tasks)) {
+          setTasks(
+            (parsed.tasks as CollaborativeTask[]).filter(
+              (t) => !isInternalInviteTask(t.id, t.title)
+            )
+          );
+        }
         if (Array.isArray(parsed.comments)) {
           setComments(
             (parsed.comments as CollaborativeComment[]).filter(
@@ -641,8 +907,12 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         } else if (msg.type === "COMMENTS_SYNC" && Array.isArray(msg.payload)) {
           setComments(msg.payload);
           notifyIncomingBubbleComments(msg.payload as CollaborativeComment[]);
-        } else if (msg.type === "TASKS_SYNC" && msg.payload) {
-          setTasks(msg.payload);
+        } else if (msg.type === "TASKS_SYNC" && Array.isArray(msg.payload)) {
+          setTasks(
+            (msg.payload as CollaborativeTask[]).filter(
+              (t) => !isInternalInviteTask(t.id, t.title)
+            )
+          );
         }
       };
       return () => {
@@ -815,6 +1085,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     // 3b. Gerçek Zamanlı Ortak Proje Odası (projects/{activeRoomCode}) ve Yorum/Baloncuklar
     let unsubProject: (() => void) | null = null;
     let unsubComments: (() => void) | null = null;
+    let cancelledRoomGate = false;
     activeProjectOwnerUidRef.current = null;
     if (authUser?.isFirebaseAuth && activeRoomCode) {
       unsubProject = onSnapshot(
@@ -825,22 +1096,83 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
             return;
           }
           const data = docSnap.data();
-          activeProjectOwnerUidRef.current =
+          const ownerUid =
             typeof data.ownerUid === "string" ? data.ownerUid : null;
-          if (data.draft && data.updatedByUid !== authUser.uid) {
-            setDraft(
-              normalizeProjectDraft(
-                data.draft as Partial<ProjectPreparationDraft>,
-                INITIAL_PROJECT_DRAFT
-              )
-            );
+          activeProjectOwnerUidRef.current = ownerUid;
+
+          const applyRemoteProjectSnapshot = () => {
+            if (cancelledRoomGate) return;
+            const isFirstLoadForRoom =
+              loadedInitialRoomRef.current !== activeRoomCode;
+            if (
+              data.draft &&
+              (data.updatedByUid !== authUser.uid ||
+                (ownerUid && ownerUid !== authUser.uid && isFirstLoadForRoom))
+            ) {
+              loadedInitialRoomRef.current = activeRoomCode;
+              setDraft(
+                normalizeProjectDraft(
+                  data.draft as Partial<ProjectPreparationDraft>,
+                  INITIAL_PROJECT_DRAFT
+                )
+              );
+            }
+            if (data.activeEditors && typeof data.activeEditors === "object") {
+              const list = Object.values(
+                data.activeEditors as Record<string, ActiveEditorPresence>
+              );
+              setActiveEditors(list);
+            }
+          };
+
+          // CRITICAL SECURITY/UX GATE: Davet edilen kullanıcı daveti onaylamadan projeyi göremez/düzenleyemez!
+          if (ownerUid && ownerUid !== authUser.uid) {
+            if (acceptedInviteRoleByProjectRef.current.has(activeRoomCode)) {
+              applyRemoteProjectSnapshot();
+              return;
+            }
+            void (async () => {
+              try {
+                const inviteSnap = await getDoc(
+                  doc(
+                    fb.db,
+                    "projects",
+                    activeRoomCode,
+                    "tasks",
+                    `invite_${authUser.uid}`
+                  )
+                );
+                if (cancelledRoomGate) return;
+                const parsed = inviteSnap.exists()
+                  ? parseProjectInviteTaskDoc({
+                      projectId: activeRoomCode,
+                      taskDocId: inviteSnap.id,
+                      taskData: inviteSnap.data() as Record<string, unknown>,
+                      projectData: data as Record<string, unknown>,
+                    })
+                  : null;
+                if (parsed && parsed.status === "accepted") {
+                  acceptedInviteRoleByProjectRef.current.set(
+                    activeRoomCode,
+                    parsed.role
+                  );
+                  applyRemoteProjectSnapshot();
+                } else {
+                  const personalFallback = `prj_${authUser.uid.slice(0, 8)}_main`;
+                  setActiveEditors([]);
+                  setComments([]);
+                  if (activeRoomCodeRef.current === activeRoomCode) {
+                    setActiveRoomCode(personalFallback);
+                  }
+                }
+              } catch {
+                // Davet doğrulanamazsa taslağı yükleme
+              }
+            })();
+            return;
           }
-          if (data.activeEditors && typeof data.activeEditors === "object") {
-            const list = Object.values(
-              data.activeEditors as Record<string, ActiveEditorPresence>
-            );
-            setActiveEditors(list);
-          }
+
+          applyRemoteProjectSnapshot();
         },
         (err) => {
           console.warn(
@@ -858,6 +1190,14 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
       unsubComments = onSnapshot(
         commentsQ,
         (snap) => {
+          const ownerUid = activeProjectOwnerUidRef.current;
+          if (
+            ownerUid &&
+            ownerUid !== authUser.uid &&
+            !acceptedInviteRoleByProjectRef.current.has(activeRoomCode)
+          ) {
+            return;
+          }
           const remoteWithUid: Array<
             CollaborativeComment & { authorUid?: string }
           > = snap.docs.map((d) => {
@@ -918,7 +1258,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
       );
     }
 
-    // 3c. Gerçek Zamanlı Arkadaşlık İstekleri (friendships)
+    // 3c. Gerçek Zamanlı Arkadaşlık İstekleri (friendships) + Karşılıklı Onay Bildirimleri
     let unsubFriends: (() => void) | null = null;
     if (authUser?.isFirebaseAuth) {
       const fQ = query(
@@ -928,36 +1268,133 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
       unsubFriends = onSnapshot(
         fQ,
         (snap) => {
+          const activeIncomingIds = new Set<string>();
+          const currentPendingOutgoingIds = new Set<string>();
+          const incomingNotifsToUpsert: NotificationItem[] = [];
+          const acceptedNotifsToPush: NotificationItem[] = [];
+
           const mapped: ColleagueConnection[] = snap.docs
             .filter((d) => d.data().status !== "declined")
             .map((d) => {
               const data = d.data();
               const isRequester = data.requesterUid === authUser.uid;
+              const requesterName = String(data.requesterName || "Koordinatör");
+              const requesterOrg = String(data.requesterOrg || "Ortak Kurum");
+              const requesterCountry = String(data.requesterCountry || "EU");
+              const recipientName = String(data.recipientName || "Koordinatör");
+              const recipientOrg = String(data.recipientOrg || "Ortak Kurum");
+              const recipientCountry = String(data.recipientCountry || "EU");
+
+              const relationStatus: ColleagueConnection["relationStatus"] =
+                data.status === "accepted"
+                  ? "connected"
+                  : isRequester
+                  ? "pending_outgoing"
+                  : "pending_incoming";
+
+              if (relationStatus === "pending_incoming") {
+                activeIncomingIds.add(d.id);
+                incomingNotifsToUpsert.push({
+                  id: `friend-req-${d.id}`,
+                  category: "partnership",
+                  title: `${requesterName} size arkadaşlık isteği gönderdi`,
+                  body: `${requesterOrg} (${requesterCountry}) · Arkadaş olarak eklemek için onaylayın.`,
+                  timestamp: "Yeni",
+                  read: false,
+                  href: "/bildirimler",
+                });
+              } else if (relationStatus === "pending_outgoing") {
+                currentPendingOutgoingIds.add(d.id);
+              } else if (
+                relationStatus === "connected" &&
+                isRequester &&
+                prevPendingOutgoingRef.current.has(d.id)
+              ) {
+                acceptedNotifsToPush.push({
+                  id: `friend-acc-${d.id}`,
+                  category: "partnership",
+                  title: `${recipientName} arkadaşlık isteğinizi onayladı`,
+                  body: `${recipientOrg} (${recipientCountry}) artık arkadaşlarınız arasında. Projelerinize davet edebilirsiniz.`,
+                  timestamp: "Az önce",
+                  read: false,
+                  href: "/arkadaslar",
+                });
+              }
+
               return {
                 id: d.id,
                 peerUid: isRequester
                   ? String(data.recipientUid || "")
                   : String(data.requesterUid || ""),
-                name: isRequester
-                  ? String(data.recipientName || "Koordinatör")
-                  : String(data.requesterName || "Koordinatör"),
-                countryIso2: isRequester
-                  ? String(data.recipientCountry || "EU")
-                  : String(data.requesterCountry || "EU"),
-                institution: isRequester
-                  ? String(data.recipientOrg || "Ortak Kurum")
-                  : String(data.requesterOrg || "Ortak Kurum"),
+                name: isRequester ? recipientName : requesterName,
+                countryIso2: isRequester ? recipientCountry : requesterCountry,
+                institution: isRequester ? recipientOrg : requesterOrg,
                 city: "Avrupa",
                 roleTitle: "Erasmus+ İrtibat Kişisi",
                 availability: "online",
-                relationStatus:
-                  data.status === "accepted"
-                    ? "connected"
-                    : isRequester
-                    ? "pending_outgoing"
-                    : "pending_incoming",
+                relationStatus,
               };
             });
+
+          prevPendingOutgoingRef.current = currentPendingOutgoingIds;
+
+          // Artık pending_incoming olmayan istekleri izleme kümesinden temizle
+          for (const trackedId of Array.from(notifiedFriendReqIdsRef.current)) {
+            if (!activeIncomingIds.has(trackedId)) {
+              notifiedFriendReqIdsRef.current.delete(trackedId);
+            }
+          }
+
+          setNotifications((prev) => {
+            let next = prev.filter((n) => {
+              if (!n.id.startsWith("friend-req-")) return true;
+              const friendshipDocId = n.id.slice("friend-req-".length);
+              return activeIncomingIds.has(friendshipDocId);
+            });
+            let changed = next.length !== prev.length;
+
+            for (const item of incomingNotifsToUpsert) {
+              const friendshipDocId = item.id.slice("friend-req-".length);
+              const isFirstSight =
+                !notifiedFriendReqIdsRef.current.has(friendshipDocId);
+              if (isFirstSight) {
+                notifiedFriendReqIdsRef.current.add(friendshipDocId);
+              }
+              const existing = next.find((n) => n.id === item.id);
+              if (!existing) {
+                next = [item, ...next];
+                changed = true;
+              } else if (
+                existing.title !== item.title ||
+                existing.body !== item.body ||
+                existing.href !== item.href ||
+                (isFirstSight && existing.read)
+              ) {
+                next = next.map((n) =>
+                  n.id === item.id
+                    ? { ...item, read: isFirstSight ? false : existing.read }
+                    : n
+                );
+                changed = true;
+              }
+            }
+
+            for (const acc of acceptedNotifsToPush) {
+              const existing = next.find((n) => n.id === acc.id);
+              if (!existing) {
+                next = [acc, ...next];
+                changed = true;
+              } else {
+                next = next.map((n) =>
+                  n.id === acc.id ? { ...acc, read: false } : n
+                );
+                changed = true;
+              }
+            }
+
+            return changed ? next : prev;
+          });
+
           setColleagues((prev) => {
             const localInvites = prev.filter(
               (c) =>
@@ -974,6 +1411,9 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
           );
         }
       );
+    } else {
+      prevPendingOutgoingRef.current.clear();
+      notifiedFriendReqIdsRef.current.clear();
     }
 
     // 3d. Gerçek Kayıtlı Kullanıcı Dizini (users) — Bot yok!
@@ -1134,6 +1574,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     }
 
     return () => {
+      cancelledRoomGate = true;
       unsubAnn();
       if (unsubProject) unsubProject();
       if (unsubComments) unsubComments();
@@ -1143,6 +1584,221 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
       for (const u of messageUnsubs) u();
     };
   }, [authUser, activeRoomCode, notifyIncomingBubbleComments]);
+
+  // 3f. Gerçek Zamanlı Proje Davetleri (projects where memberUids array-contains authUser.uid)
+  useEffect(() => {
+    const fb = getFirebaseClient();
+    const taskUnsubs = new Map<string, () => void>();
+    const rawInvitesMap = rawRecipientInvitesRef.current;
+    const projectMetaMap = nonOwnedProjectMetaRef.current;
+    const acceptedRolesMap = acceptedInviteRoleByProjectRef.current;
+    const notifiedKeysMap = notifiedProjInviteKeysRef.current;
+
+    const syncInviteStatesFromMap = () => {
+      const all = Array.from(rawInvitesMap.values());
+      const pending = all.filter((i) => i.status === "pending");
+      const accepted = all.filter((i) => i.status === "accepted");
+
+      acceptedRolesMap.clear();
+      for (const acc of accepted) {
+        acceptedRolesMap.set(acc.projectId, acc.role);
+      }
+
+      setIncomingProjectInvites(pending);
+      setAcceptedSharedProjects(accepted);
+    };
+
+    if (!fb || !authUser?.isFirebaseAuth) {
+      rawInvitesMap.clear();
+      projectMetaMap.clear();
+      acceptedRolesMap.clear();
+      notifiedKeysMap.clear();
+      setIncomingProjectInvites([]);
+      setAcceptedSharedProjects([]);
+      return;
+    }
+
+    const memberProjectsQ = query(
+      collection(fb.db, "projects"),
+      where("memberUids", "array-contains", authUser.uid)
+    );
+
+    const unsubMemberProjects = onSnapshot(
+      memberProjectsQ,
+      (snap) => {
+        const currentNonOwnedIds = new Set<string>();
+
+        for (const pDoc of snap.docs) {
+          const pData = pDoc.data() as Record<string, unknown>;
+          if (pData.ownerUid === authUser.uid) continue;
+
+          currentNonOwnedIds.add(pDoc.id);
+          projectMetaMap.set(pDoc.id, pData);
+
+          // Eğer davet daha önce okunduysa proje başlığı/aksiyon meta bilgisini tazele
+          const existingInvite = rawInvitesMap.get(pDoc.id);
+          if (existingInvite) {
+            const projAction = pData.actionCode as ActionCode | undefined;
+            const nextAction =
+              projAction && VALID_PROJECT_ACTION_CODES.includes(projAction)
+                ? projAction
+                : existingInvite.actionCode;
+            const nextYear: CallYear =
+              Number(pData.callYear) === 2027 ? 2027 : 2026;
+            const nextTitle =
+              String(pData.title || "").trim() || existingInvite.projectTitle;
+            if (
+              existingInvite.projectTitle !== nextTitle ||
+              existingInvite.actionCode !== nextAction ||
+              existingInvite.callYear !== nextYear
+            ) {
+              rawInvitesMap.set(pDoc.id, {
+                ...existingInvite,
+                projectTitle: nextTitle,
+                actionCode: nextAction,
+                callYear: nextYear,
+              });
+            }
+          }
+
+          if (!taskUnsubs.has(pDoc.id)) {
+            const inviteTaskRef = doc(
+              fb.db,
+              "projects",
+              pDoc.id,
+              "tasks",
+              `invite_${authUser.uid}`
+            );
+            const unsubTask = onSnapshot(
+              inviteTaskRef,
+              (taskSnap) => {
+                const notifId = `proj-inv-${pDoc.id}`;
+                if (!taskSnap.exists()) {
+                  rawInvitesMap.delete(pDoc.id);
+                  notifiedKeysMap.delete(pDoc.id);
+                  syncInviteStatesFromMap();
+                  setNotifications((prev) =>
+                    prev.filter((n) => n.id !== notifId)
+                  );
+                  if (activeRoomCodeRef.current === pDoc.id) {
+                    setActiveRoomCode(`prj_${authUser.uid.slice(0, 8)}_main`);
+                  }
+                  return;
+                }
+
+                const latestProjMeta = projectMetaMap.get(pDoc.id) || pData;
+                const parsed = parseProjectInviteTaskDoc({
+                  projectId: pDoc.id,
+                  taskDocId: taskSnap.id,
+                  taskData: taskSnap.data() as Record<string, unknown>,
+                  projectData: latestProjMeta,
+                });
+
+                if (!parsed) {
+                  rawInvitesMap.delete(pDoc.id);
+                  notifiedKeysMap.delete(pDoc.id);
+                  syncInviteStatesFromMap();
+                  return;
+                }
+
+                rawInvitesMap.set(pDoc.id, parsed);
+                syncInviteStatesFromMap();
+
+                if (parsed.status === "pending") {
+                  const roleLabel = SHARED_ROLE_LABELS_TR[parsed.role];
+                  const pendingSig = `${parsed.role}::${parsed.projectTitle}::${parsed.updatedAtLabel}`;
+                  const isNewPendingEvent =
+                    notifiedKeysMap.get(pDoc.id) !== pendingSig;
+                  notifiedKeysMap.set(pDoc.id, pendingSig);
+
+                  const notifEntry: NotificationItem = {
+                    id: notifId,
+                    category: "partnership",
+                    title: `${parsed.inviterName} sizi "${parsed.projectTitle}" projesine davet etti`,
+                    body: `Rol: ${roleLabel} · Projeyi görmek ve katılmak için daveti onaylayın.`,
+                    timestamp: parsed.updatedAtLabel || "Yeni",
+                    read: false,
+                    href: "/bildirimler",
+                  };
+
+                  setNotifications((prev) => {
+                    const existing = prev.find((n) => n.id === notifId);
+                    if (!existing) {
+                      return [notifEntry, ...prev];
+                    }
+                    return prev.map((n) =>
+                      n.id === notifId
+                        ? {
+                            ...notifEntry,
+                            read: isNewPendingEvent ? false : existing.read,
+                          }
+                        : n
+                    );
+                  });
+
+                  if (activeRoomCodeRef.current === pDoc.id) {
+                    setActiveRoomCode(`prj_${authUser.uid.slice(0, 8)}_main`);
+                  }
+                } else if (parsed.status === "accepted") {
+                  notifiedKeysMap.delete(pDoc.id);
+                  setNotifications((prev) =>
+                    prev.map((n) =>
+                      n.id === notifId ? { ...n, read: true } : n
+                    )
+                  );
+                } else if (parsed.status === "declined") {
+                  notifiedKeysMap.delete(pDoc.id);
+                  setNotifications((prev) =>
+                    prev.filter((n) => n.id !== notifId)
+                  );
+                  if (activeRoomCodeRef.current === pDoc.id) {
+                    setActiveRoomCode(`prj_${authUser.uid.slice(0, 8)}_main`);
+                  }
+                }
+              },
+              () => {}
+            );
+            taskUnsubs.set(pDoc.id, unsubTask);
+          }
+        }
+
+        // Üyelikten çıkarılan projelerin dinleyicilerini ve bildirimlerini temizle
+        for (const [trackedPid, unsubTask] of Array.from(
+          taskUnsubs.entries()
+        )) {
+          if (!currentNonOwnedIds.has(trackedPid)) {
+            unsubTask();
+            taskUnsubs.delete(trackedPid);
+            rawInvitesMap.delete(trackedPid);
+            projectMetaMap.delete(trackedPid);
+            notifiedKeysMap.delete(trackedPid);
+            setNotifications((prev) =>
+              prev.filter((n) => n.id !== `proj-inv-${trackedPid}`)
+            );
+            if (activeRoomCodeRef.current === trackedPid) {
+              setActiveRoomCode(`prj_${authUser.uid.slice(0, 8)}_main`);
+            }
+          }
+        }
+
+        syncInviteStatesFromMap();
+      },
+      (err) => {
+        console.warn(
+          "[ErasMoveL] Failed to subscribe to shared projects:",
+          err
+        );
+      }
+    );
+
+    return () => {
+      unsubMemberProjects();
+      for (const unsubTask of taskUnsubs.values()) {
+        unsubTask();
+      }
+      taskUnsubs.clear();
+    };
+  }, [authUser]);
 
   // Yerel depolama kaydı
   useEffect(() => {
@@ -1294,84 +1950,158 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
 
   const joinCollaborativeRoom = useCallback(
     (roomCode: string) => {
-      const cleaned = roomCode
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9-_]/g, "");
+      const trimmed = roomCode.trim();
+      const cleaned = trimmed.startsWith("prj_")
+        ? trimmed.replace(/[^a-zA-Z0-9-_]/g, "")
+        : trimmed.toLowerCase().replace(/[^a-z0-9-_]/g, "");
       if (!cleaned) return;
-      setActiveRoomCode(cleaned);
 
       const fb = getFirebaseClient();
-      if (fb && authUser?.isFirebaseAuth) {
-        const projectRef = doc(fb.db, "projects", cleaned);
-        void (async () => {
+      if (!fb || !authUser?.isFirebaseAuth) {
+        setActiveRoomCode(cleaned);
+        return;
+      }
+
+      const projectRef = doc(fb.db, "projects", cleaned);
+      void (async () => {
+        try {
+          let existingSnap = null;
           try {
             const snap = await getDoc(projectRef);
-            if (!snap.exists()) {
-              activeProjectOwnerUidRef.current = authUser.uid;
-              await setDoc(
-                projectRef,
-                {
-                  ownerUid: authUser.uid,
-                  memberUids: [authUser.uid],
-                  title: draft.title.trim() || "Yeni Taslak",
-                  actionCode: draft.actionCode,
-                  callYear: draft.callYear,
-                  durationMonths: draft.durationMonths,
-                  draft,
-                  updatedByUid: authUser.uid,
-                  createdAt: serverTimestamp(),
-                  updatedAt: serverTimestamp(),
-                },
-                { merge: true }
+            if (snap.exists()) {
+              existingSnap = snap;
+            }
+          } catch {
+            existingSnap = null;
+          }
+
+          if (!existingSnap) {
+            const ownPrefix = `prj_${authUser.uid.slice(0, 8)}_`;
+            if (cleaned.startsWith("prj_") && !cleaned.startsWith(ownPrefix)) {
+              console.warn(
+                `[ErasMoveL] Cannot access uninvited room "${cleaned}".`
+              );
+              return;
+            }
+            activeProjectOwnerUidRef.current = authUser.uid;
+            loadedInitialRoomRef.current = cleaned;
+            setActiveRoomCode(cleaned);
+            const validFields = toValidFirestoreProjectFields(draft);
+            await setDoc(projectRef, {
+              ownerUid: authUser.uid,
+              memberUids: [authUser.uid],
+              ...validFields,
+              updatedByUid: authUser.uid,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+            return;
+          }
+
+          const data = existingSnap.data();
+          const existingOwnerUid =
+            typeof data.ownerUid === "string" ? data.ownerUid : null;
+          const isOwner = existingOwnerUid === authUser.uid;
+          const isMember =
+            Array.isArray(data.memberUids) &&
+            data.memberUids.includes(authUser.uid);
+
+          if (isOwner) {
+            const switchingRooms = activeRoomCodeRef.current !== cleaned;
+            activeProjectOwnerUidRef.current = authUser.uid;
+            loadedInitialRoomRef.current = cleaned;
+            setActiveRoomCode(cleaned);
+            if (switchingRooms && data.draft) {
+              setDraft(
+                normalizeProjectDraft(
+                  data.draft as Partial<ProjectPreparationDraft>,
+                  INITIAL_PROJECT_DRAFT
+                )
               );
             } else {
-              const data = snap.data();
-              const existingOwnerUid =
-                typeof data.ownerUid === "string" ? data.ownerUid : null;
-              activeProjectOwnerUidRef.current = existingOwnerUid;
-              const isOwner = existingOwnerUid === authUser.uid;
-              const isMember =
-                Array.isArray(data.memberUids) &&
-                data.memberUids.includes(authUser.uid);
-
-              if (isOwner) {
-                await updateDoc(projectRef, {
-                  memberUids: arrayUnion(authUser.uid),
-                  title: draft.title.trim() || "Yeni Taslak",
-                  actionCode: draft.actionCode,
-                  callYear: draft.callYear,
-                  durationMonths: draft.durationMonths,
-                  draft,
-                  updatedByUid: authUser.uid,
-                  updatedAt: serverTimestamp(),
-                });
-              } else if (isMember) {
-                await updateDoc(projectRef, {
-                  [`activeEditors.${authUser.uid}`]: {
-                    uid: authUser.uid,
-                    name: profile.coordinatorName || "Koordinatör",
-                    countryIso2: profile.countryIso2 || "TR",
-                    section: "Proje Düzenleme",
-                    lastActiveIso: new Date().toISOString(),
-                  },
-                  updatedByUid: authUser.uid,
-                  updatedAt: serverTimestamp(),
-                });
-              } else {
-                console.warn(
-                  `[ErasMoveL] Cannot join project room "${cleaned}" without being a member.`
-                );
-              }
+              const validFields = toValidFirestoreProjectFields(draft);
+              await updateDoc(projectRef, {
+                memberUids: arrayUnion(authUser.uid),
+                ...validFields,
+                updatedByUid: authUser.uid,
+                updatedAt: serverTimestamp(),
+              });
             }
-          } catch (err) {
+          } else if (isMember) {
+            // CRITICAL SECURITY/UX GATE: Davet onaylanmadan odaya katılınamaz veya taslak yüklenemez!
+            const inviteTaskRef = doc(
+              fb.db,
+              "projects",
+              cleaned,
+              "tasks",
+              `invite_${authUser.uid}`
+            );
+            const inviteSnap = await getDoc(inviteTaskRef);
+            const parsedInvite = inviteSnap.exists()
+              ? parseProjectInviteTaskDoc({
+                  projectId: cleaned,
+                  taskDocId: inviteSnap.id,
+                  taskData: inviteSnap.data() as Record<string, unknown>,
+                  projectData: data as Record<string, unknown>,
+                })
+              : null;
+
+            if (!parsedInvite || parsedInvite.status !== "accepted") {
+              console.warn(
+                `[ErasMoveL] Invite for project "${cleaned}" is not accepted yet.`
+              );
+              return;
+            }
+
+            acceptedInviteRoleByProjectRef.current.set(
+              cleaned,
+              parsedInvite.role
+            );
+            activeProjectOwnerUidRef.current = existingOwnerUid;
+            loadedInitialRoomRef.current = cleaned;
+            setActiveRoomCode(cleaned);
+
+            if (data.draft) {
+              setDraft(
+                normalizeProjectDraft(
+                  data.draft as Partial<ProjectPreparationDraft>,
+                  INITIAL_PROJECT_DRAFT
+                )
+              );
+            }
+
+            const safeEditorName =
+              (profile.coordinatorName || authUser.displayName || "Koordinatör")
+                .trim()
+                .slice(0, 120) || "Koordinatör";
+            const safeEditorCountry =
+              (profile.countryIso2 || "TR").trim().toUpperCase().slice(0, 10) ||
+              "TR";
+
+            await updateDoc(projectRef, {
+              [`activeEditors.${authUser.uid}`]: {
+                uid: authUser.uid,
+                name: safeEditorName,
+                countryIso2:
+                  safeEditorCountry.length >= 2 ? safeEditorCountry : "TR",
+                section: "Proje Düzenleme",
+                lastActiveIso: new Date().toISOString(),
+              },
+              updatedByUid: authUser.uid,
+              updatedAt: serverTimestamp(),
+            });
+          } else {
             console.warn(
-              "[ErasMoveL] Failed to join collaborative project room:",
-              err
+              `[ErasMoveL] Cannot join project room "${cleaned}" without being a member.`
             );
           }
-        })();
-      }
+        } catch (err) {
+          console.warn(
+            "[ErasMoveL] Failed to join collaborative project room:",
+            err
+          );
+        }
+      })();
     },
     [authUser, draft, profile.coordinatorName, profile.countryIso2]
   );
@@ -1634,29 +2364,44 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
       };
       channelRef.current?.postMessage({ type: "DRAFT_SYNC", payload: next });
 
-      // Debounced Firestore gerçek zamanlı proje eşitlemesi
+      // Debounced Firestore gerçek zamanlı proje eşitlemesi (Okuyucu rolü ve onaysız üye korumalı)
       const fb = getFirebaseClient();
-      if (fb && authUser?.isFirebaseAuth && activeRoomCode) {
+      if (
+        fb &&
+        authUser?.isFirebaseAuth &&
+        activeRoomCode &&
+        activeRoomMyRoleRef.current !== "viewer"
+      ) {
         if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
         syncTimerRef.current = setTimeout(() => {
+          if (activeRoomMyRoleRef.current === "viewer") return;
+          const knownOwnerUid = activeProjectOwnerUidRef.current;
+          if (knownOwnerUid && knownOwnerUid !== authUser.uid) {
+            const acceptedRole =
+              acceptedInviteRoleByProjectRef.current.get(activeRoomCode);
+            if (!acceptedRole || acceptedRole === "viewer") return;
+          }
+
           const projectRef = doc(fb.db, "projects", activeRoomCode);
+          const safeEditorName =
+            (profile.coordinatorName || authUser.displayName || "Koordinatör")
+              .trim()
+              .slice(0, 120) || "Koordinatör";
+          const safeCountry =
+            (profile.countryIso2 || "TR").trim().toUpperCase().slice(0, 10) ||
+            "TR";
           const editorEntry = {
             uid: authUser.uid,
-            name: profile.coordinatorName,
-            countryIso2: profile.countryIso2,
+            name: safeEditorName,
+            countryIso2: safeCountry.length >= 2 ? safeCountry : "TR",
             section: "Proje Düzenleme",
             lastActiveIso: new Date().toISOString(),
           };
-          const knownOwnerUid = activeProjectOwnerUidRef.current;
+          const validFields = toValidFirestoreProjectFields(next);
 
-          const safeTitleForSync = next.title.trim() || "Yeni Taslak";
           if (knownOwnerUid && knownOwnerUid !== authUser.uid) {
             void updateDoc(projectRef, {
-              title: safeTitleForSync,
-              actionCode: next.actionCode,
-              callYear: next.callYear,
-              durationMonths: next.durationMonths,
-              draft: next,
+              ...validFields,
               [`activeEditors.${authUser.uid}`]: editorEntry,
               updatedByUid: authUser.uid,
               updatedAt: serverTimestamp(),
@@ -1667,29 +2412,50 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
               );
             });
           } else {
-            void setDoc(
-              projectRef,
-              {
-                ownerUid: authUser.uid,
-                memberUids: arrayUnion(authUser.uid),
-                title: safeTitleForSync,
-                actionCode: next.actionCode,
-                callYear: next.callYear,
-                durationMonths: next.durationMonths,
-                draft: next,
-                activeEditors: {
-                  [authUser.uid]: editorEntry,
-                },
-                updatedByUid: authUser.uid,
-                updatedAt: serverTimestamp(),
-              },
-              { merge: true }
-            ).catch((err) => {
-              console.warn(
-                "[ErasMoveL] Failed to sync project draft to Firestore:",
-                err
-              );
-            });
+            const ownPrefix = `prj_${authUser.uid.slice(0, 8)}_`;
+            if (
+              activeRoomCode.startsWith("prj_") &&
+              !activeRoomCode.startsWith(ownPrefix)
+            ) {
+              return;
+            }
+            void (async () => {
+              try {
+                let exists = false;
+                try {
+                  const snap = await getDoc(projectRef);
+                  exists = snap.exists();
+                } catch {
+                  exists = false;
+                }
+                if (exists) {
+                  await updateDoc(projectRef, {
+                    memberUids: arrayUnion(authUser.uid),
+                    ...validFields,
+                    [`activeEditors.${authUser.uid}`]: editorEntry,
+                    updatedByUid: authUser.uid,
+                    updatedAt: serverTimestamp(),
+                  });
+                } else {
+                  await setDoc(projectRef, {
+                    ownerUid: authUser.uid,
+                    memberUids: [authUser.uid],
+                    ...validFields,
+                    activeEditors: {
+                      [authUser.uid]: editorEntry,
+                    },
+                    createdAt: serverTimestamp(),
+                    updatedByUid: authUser.uid,
+                    updatedAt: serverTimestamp(),
+                  });
+                }
+              } catch (err) {
+                console.warn(
+                  "[ErasMoveL] Failed to sync project draft to Firestore:",
+                  err
+                );
+              }
+            })();
           }
         }, 450);
       }
@@ -2393,6 +3159,9 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         c.id === id ? { ...c, relationStatus: "connected" } : c
       )
     );
+    setNotifications((prev) =>
+      prev.filter((n) => n.id !== `friend-req-${id}`)
+    );
     const fb = getFirebaseClient();
     if (fb && authUser?.isFirebaseAuth && !id.startsWith("c-")) {
       void updateDoc(doc(fb.db, "friendships", id), {
@@ -2403,23 +3172,16 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
   };
 
   const declineOrRemoveColleague = (id: string) => {
-    const target = colleagues.find((c) => c.id === id);
     removedColleagueIdsRef.current.add(id);
     setColleagues((prev) => prev.filter((c) => c.id !== id));
+    setNotifications((prev) =>
+      prev.filter((n) => n.id !== `friend-req-${id}`)
+    );
     const fb = getFirebaseClient();
     if (fb && authUser?.isFirebaseAuth && !id.startsWith("c-")) {
-      if (target?.relationStatus === "pending_incoming") {
-        void updateDoc(doc(fb.db, "friendships", id), {
-          status: "declined",
-          updatedAt: serverTimestamp(),
-        }).catch((err) => {
-          console.warn("[ErasMoveL] Failed to decline friendship invite:", err);
-        });
-      } else {
-        void deleteDoc(doc(fb.db, "friendships", id)).catch((err) => {
-          console.warn("[ErasMoveL] Failed to delete friendship:", err);
-        });
-      }
+      void deleteDoc(doc(fb.db, "friendships", id)).catch((err) => {
+        console.warn("[ErasMoveL] Failed to delete friendship:", err);
+      });
     }
   };
 
@@ -2484,6 +3246,7 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     if (fb && authUser?.isFirebaseAuth) {
       const sortedPair = [authUser.uid, target.uid].sort();
       const pairDocId = `${sortedPair[0]}__${sortedPair[1]}`;
+      removedColleagueIdsRef.current.delete(pairDocId);
       try {
         await setDoc(doc(fb.db, "friendships", pairDocId), {
           users: sortedPair,
@@ -2737,6 +3500,414 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const inviteFriendToProject = useCallback(
+    async (
+      friend: ColleagueConnection,
+      role: SharedProjectMemberRole,
+      projectDraft?: ProjectPreparationDraft
+    ): Promise<{ ok: boolean; projectId?: string; reason?: string }> => {
+      const fb = getFirebaseClient();
+      if (!fb || !authUser?.isFirebaseAuth) {
+        return {
+          ok: false,
+          reason:
+            "Projeye arkadaş davet etmek için Google hesabınızla oturum açmalısınız.",
+        };
+      }
+
+      if (!friend?.peerUid || friend.relationStatus !== "connected") {
+        return {
+          ok: false,
+          reason:
+            "Yalnızca arkadaşlık isteğinizi onaylamış kişileri projeye davet edebilirsiniz.",
+        };
+      }
+
+      if (friend.peerUid === authUser.uid) {
+        return {
+          ok: false,
+          reason: "Kendinizi projeye davet edemezsiniz.",
+        };
+      }
+
+      const d = projectDraft || draft;
+      const ownPrefix = `prj_${authUser.uid.slice(0, 8)}_`;
+      const projectId = activeRoomCode.startsWith(ownPrefix)
+        ? activeRoomCode
+        : `${ownPrefix}${
+            (d.id || "main").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 20) ||
+            "main"
+          }`;
+
+      const validFields = toValidFirestoreProjectFields(d);
+      const projectRef = doc(fb.db, "projects", projectId);
+
+      try {
+        let projectExists = false;
+        try {
+          const projSnap = await getDoc(projectRef);
+          projectExists = projSnap.exists();
+        } catch {
+          projectExists = false;
+        }
+
+        if (!projectExists) {
+          await setDoc(projectRef, {
+            ownerUid: authUser.uid,
+            memberUids: Array.from(new Set([authUser.uid, friend.peerUid])),
+            ...validFields,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+            updatedByUid: authUser.uid,
+          });
+        } else {
+          await updateDoc(projectRef, {
+            memberUids: arrayUnion(authUser.uid, friend.peerUid),
+            ...validFields,
+            updatedByUid: authUser.uid,
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        activeProjectOwnerUidRef.current = authUser.uid;
+        loadedInitialRoomRef.current = projectId;
+        setActiveRoomCode(projectId);
+
+        const inviterName =
+          profile.coordinatorName || authUser.displayName || "Koordinatör";
+        const inviterInstitution = profile.institutionName || "Ortak Kurum";
+        const inviterCountry = (profile.countryIso2 || "TR").toUpperCase();
+        const inviteTitle = buildProjectInviteTaskTitle({
+          role,
+          status: "pending",
+          inviterName,
+          inviterInstitution,
+          inviterCountry,
+          projectTitle: validFields.title,
+        });
+        const dueLabel = `${validFields.actionCode} · ${validFields.callYear}`;
+
+        const inviteTaskRef = doc(
+          fb.db,
+          "projects",
+          projectId,
+          "tasks",
+          `invite_${friend.peerUid}`
+        );
+        const taskSnap = await getDoc(inviteTaskRef);
+        if (!taskSnap.exists()) {
+          await setDoc(inviteTaskRef, {
+            title: inviteTitle,
+            assignee: (friend.name || "Koordinatör").slice(0, 120),
+            assigneeUid: friend.peerUid,
+            countryIso2: (friend.countryIso2 || "TR")
+              .toUpperCase()
+              .slice(0, 10),
+            dueLabel,
+            completed: false,
+            createdByUid: authUser.uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await updateDoc(inviteTaskRef, {
+            title: inviteTitle,
+            completed: false,
+            dueLabel,
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        return { ok: true, projectId };
+      } catch (err) {
+        console.warn("[ErasMoveL] Failed to invite friend to project:", err);
+        return {
+          ok: false,
+          reason:
+            "Proje daveti gönderilirken bir Firestore yetki veya bağlantı hatası oluştu.",
+        };
+      }
+    },
+    [
+      activeRoomCode,
+      authUser,
+      draft,
+      profile.coordinatorName,
+      profile.countryIso2,
+      profile.institutionName,
+    ]
+  );
+
+  const respondToProjectInvite = useCallback(
+    async (
+      projectId: string,
+      decision: "accepted" | "declined"
+    ): Promise<{ ok: boolean; reason?: string }> => {
+      const fb = getFirebaseClient();
+      if (!fb || !authUser?.isFirebaseAuth) {
+        return {
+          ok: false,
+          reason: "Proje davetini yanıtlamak için oturum açmalısınız.",
+        };
+      }
+      if (!projectId) {
+        return { ok: false, reason: "Geçersiz proje kimliği." };
+      }
+
+      try {
+        const taskRef = doc(
+          fb.db,
+          "projects",
+          projectId,
+          "tasks",
+          `invite_${authUser.uid}`
+        );
+        const taskSnap = await getDoc(taskRef);
+        if (!taskSnap.exists()) {
+          return {
+            ok: false,
+            reason: "Proje daveti bulunamadı veya proje sahibi tarafından geri çekildi.",
+          };
+        }
+
+        const projMeta = nonOwnedProjectMetaRef.current.get(projectId) || null;
+        const parsed = parseProjectInviteTaskDoc({
+          projectId,
+          taskDocId: taskSnap.id,
+          taskData: taskSnap.data() as Record<string, unknown>,
+          projectData: projMeta,
+        });
+        if (!parsed) {
+          return { ok: false, reason: "Davet verisi çözümlenemedi." };
+        }
+
+        const updatedTitle = buildProjectInviteTaskTitle({
+          role: parsed.role,
+          status: decision,
+          inviterName: parsed.inviterName,
+          inviterInstitution: parsed.inviterInstitution,
+          inviterCountry: parsed.inviterCountry,
+          projectTitle: parsed.projectTitle,
+        });
+
+        if (decision === "accepted") {
+          await updateDoc(taskRef, {
+            completed: true,
+            title: updatedTitle,
+            updatedAt: serverTimestamp(),
+          });
+
+          const acceptedInvite: ProjectCollaborationInvite = {
+            ...parsed,
+            status: "accepted",
+            updatedAtLabel: "Az önce",
+          };
+          rawRecipientInvitesRef.current.set(projectId, acceptedInvite);
+          acceptedInviteRoleByProjectRef.current.set(projectId, parsed.role);
+          setIncomingProjectInvites((prev) =>
+            prev.filter((inv) => inv.projectId !== projectId)
+          );
+          setAcceptedSharedProjects((prev) => {
+            const others = prev.filter((inv) => inv.projectId !== projectId);
+            return [acceptedInvite, ...others];
+          });
+
+          setNotifications((prev) =>
+            prev.map((n) =>
+              n.id === `proj-inv-${projectId}` ? { ...n, read: true } : n
+            )
+          );
+
+          const projSnap = await getDoc(doc(fb.db, "projects", projectId));
+          if (projSnap.exists()) {
+            const pData = projSnap.data();
+            activeProjectOwnerUidRef.current =
+              typeof pData.ownerUid === "string" ? pData.ownerUid : null;
+            loadedInitialRoomRef.current = projectId;
+            if (pData.draft) {
+              setDraft(
+                normalizeProjectDraft(
+                  pData.draft as Partial<ProjectPreparationDraft>,
+                  INITIAL_PROJECT_DRAFT
+                )
+              );
+            }
+          }
+
+          joinCollaborativeRoom(projectId);
+          return { ok: true };
+        } else {
+          await updateDoc(taskRef, {
+            completed: false,
+            title: updatedTitle,
+            updatedAt: serverTimestamp(),
+          });
+
+          const declinedInvite: ProjectCollaborationInvite = {
+            ...parsed,
+            status: "declined",
+            updatedAtLabel: "Az önce",
+          };
+          rawRecipientInvitesRef.current.set(projectId, declinedInvite);
+          acceptedInviteRoleByProjectRef.current.delete(projectId);
+          setIncomingProjectInvites((prev) =>
+            prev.filter((inv) => inv.projectId !== projectId)
+          );
+          setAcceptedSharedProjects((prev) =>
+            prev.filter((inv) => inv.projectId !== projectId)
+          );
+
+          setNotifications((prev) =>
+            prev.filter((n) => n.id !== `proj-inv-${projectId}`)
+          );
+
+          if (activeRoomCodeRef.current === projectId) {
+            const personalRoom = `prj_${authUser.uid.slice(0, 8)}_main`;
+            activeProjectOwnerUidRef.current = authUser.uid;
+            setActiveRoomCode(personalRoom);
+          }
+
+          return { ok: true };
+        }
+      } catch (err) {
+        console.warn("[ErasMoveL] Failed to respond to project invite:", err);
+        return {
+          ok: false,
+          reason: "Davet yanıtı kaydedilirken bir hata oluştu.",
+        };
+      }
+    },
+    [authUser, joinCollaborativeRoom]
+  );
+
+  const listProjectRoomInvites = useCallback(
+    async (projectId: string): Promise<ProjectCollaborationInvite[]> => {
+      const fb = getFirebaseClient();
+      if (!fb || !authUser?.isFirebaseAuth || !projectId) return [];
+
+      try {
+        let projectData: Record<string, unknown> | null = null;
+        try {
+          const projSnap = await getDoc(doc(fb.db, "projects", projectId));
+          if (!projSnap.exists()) return [];
+          projectData = projSnap.data() as Record<string, unknown>;
+        } catch {
+          return [];
+        }
+
+        const tasksSnap = await getDocs(
+          collection(fb.db, "projects", projectId, "tasks")
+        );
+        const list: ProjectCollaborationInvite[] = [];
+        for (const tDoc of tasksSnap.docs) {
+          if (!tDoc.id.startsWith("invite_")) continue;
+          const parsed = parseProjectInviteTaskDoc({
+            projectId,
+            taskDocId: tDoc.id,
+            taskData: tDoc.data() as Record<string, unknown>,
+            projectData,
+          });
+          if (parsed) list.push(parsed);
+        }
+        return list.sort((a, b) =>
+          a.recipientName.localeCompare(b.recipientName, "tr-TR")
+        );
+      } catch {
+        return [];
+      }
+    },
+    [authUser]
+  );
+
+  const updateProjectMemberRole = useCallback(
+    async (
+      projectId: string,
+      recipientUid: string,
+      role: SharedProjectMemberRole
+    ): Promise<boolean> => {
+      const fb = getFirebaseClient();
+      if (!fb || !authUser?.isFirebaseAuth || !projectId || !recipientUid) {
+        return false;
+      }
+
+      try {
+        const taskRef = doc(
+          fb.db,
+          "projects",
+          projectId,
+          "tasks",
+          `invite_${recipientUid}`
+        );
+        const taskSnap = await getDoc(taskRef);
+        if (!taskSnap.exists()) return false;
+
+        const parsed = parseProjectInviteTaskDoc({
+          projectId,
+          taskDocId: taskSnap.id,
+          taskData: taskSnap.data() as Record<string, unknown>,
+        });
+        if (!parsed) return false;
+
+        const updatedTitle = buildProjectInviteTaskTitle({
+          role,
+          status: parsed.status,
+          inviterName: parsed.inviterName,
+          inviterInstitution: parsed.inviterInstitution,
+          inviterCountry: parsed.inviterCountry,
+          projectTitle: parsed.projectTitle,
+        });
+
+        await updateDoc(taskRef, {
+          title: updatedTitle,
+          updatedAt: serverTimestamp(),
+        });
+        return true;
+      } catch (err) {
+        console.warn("[ErasMoveL] Failed to update project member role:", err);
+        return false;
+      }
+    },
+    [authUser]
+  );
+
+  const removeProjectMember = useCallback(
+    async (projectId: string, recipientUid: string): Promise<boolean> => {
+      const fb = getFirebaseClient();
+      if (
+        !fb ||
+        !authUser?.isFirebaseAuth ||
+        !projectId ||
+        !recipientUid ||
+        recipientUid === authUser.uid
+      ) {
+        return false;
+      }
+
+      try {
+        await deleteDoc(
+          doc(
+            fb.db,
+            "projects",
+            projectId,
+            "tasks",
+            `invite_${recipientUid}`
+          )
+        ).catch(() => {});
+
+        await updateDoc(doc(fb.db, "projects", projectId), {
+          memberUids: arrayRemove(recipientUid),
+          updatedByUid: authUser.uid,
+          updatedAt: serverTimestamp(),
+        });
+        return true;
+      } catch (err) {
+        console.warn("[ErasMoveL] Failed to remove project member:", err);
+        return false;
+      }
+    },
+    [authUser]
+  );
+
   return (
     <ErasMoveLContext.Provider
       value={{
@@ -2791,6 +3962,14 @@ export function ErasMoveLProvider({ children }: { children: React.ReactNode }) {
         notifications,
         markAllNotificationsRead,
         markNotificationRead,
+        incomingProjectInvites,
+        acceptedSharedProjects,
+        activeRoomMyRole,
+        inviteFriendToProject,
+        respondToProjectInvite,
+        listProjectRoomInvites,
+        updateProjectMemberRole,
+        removeProjectMember,
       }}
     >
       <UiDomLocalizer />

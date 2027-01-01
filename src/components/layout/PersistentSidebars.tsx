@@ -6,15 +6,20 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   BookOpen,
   Calendar,
+  Check,
+  Clock,
   Edit3,
   ExternalLink,
   FileText,
+  FolderKanban,
   LogIn,
   Map as MapIcon,
   MessageSquare,
   Sparkles,
+  UserCheck,
   UserPlus,
   Users,
+  X,
 } from "lucide-react";
 import { MiniEuropeMapCard } from "@/components/map/MiniEuropeMapCard";
 import {
@@ -23,7 +28,39 @@ import {
   SocialModalMode,
 } from "@/components/social/FriendsAndGroupsModal";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
+import type { ActionCode, CallYear } from "@/lib/erasmus/rules";
 import { getUiStrings } from "@/lib/i18n/translations";
+
+type SharedRoleLocal = "viewer" | "commenter" | "editor";
+interface ProjectInviteLocal {
+  id: string;
+  projectId: string;
+  projectTitle: string;
+  actionCode: ActionCode;
+  callYear: CallYear;
+  inviterUid: string;
+  inviterName: string;
+  inviterInstitution: string;
+  inviterCountry: string;
+  recipientUid: string;
+  recipientName: string;
+  role: SharedRoleLocal;
+  status: "pending" | "accepted" | "declined";
+  updatedAtLabel: string;
+}
+interface CollabSidebarExt {
+  incomingProjectInvites: ProjectInviteLocal[];
+  respondToProjectInvite: (
+    projectId: string,
+    decision: "accepted" | "declined"
+  ) => Promise<{ ok: boolean; reason?: string }>;
+}
+
+function formatRoleLabelTr(role: SharedRoleLocal): string {
+  if (role === "editor") return "Düzenleyici";
+  if (role === "commenter") return "Yorumcu";
+  return "Okuyucu";
+}
 
 export function dispatchOpenSocialModal(mode: SocialModalMode) {
   if (typeof window !== "undefined") {
@@ -106,7 +143,10 @@ export function PersistentWorkspaceShell({
     joinCollaborativeRoom,
     resetDraftToTemplate,
     updateDraft,
-  } = useErasMoveL();
+    incomingProjectInvites = [],
+    respondToProjectInvite,
+  } = useErasMoveL() as ReturnType<typeof useErasMoveL> &
+    Partial<CollabSidebarExt>;
   const t = getUiStrings(locale);
   const { groups, persistGroups } = useSyncedGroups();
 
@@ -114,6 +154,35 @@ export function PersistentWorkspaceShell({
   const [socialModalOpen, setSocialModalOpen] = useState(false);
   const [socialModalMode, setSocialModalMode] = useState<SocialModalMode>("friends");
   const [mobileDrawer, setMobileDrawer] = useState<"map" | "calendar" | null>(null);
+  const [busyProjectInviteId, setBusyProjectInviteId] = useState<string | null>(null);
+
+  const confirmedFriends = colleagues.filter(
+    (c) => c.relationStatus === "connected"
+  );
+  const incomingFriendReqs = colleagues.filter(
+    (c) => c.relationStatus === "pending_incoming"
+  );
+  const outgoingFriendReqs = colleagues.filter(
+    (c) => c.relationStatus === "pending_outgoing"
+  );
+
+  const handleProjectInviteDecision = async (
+    projectId: string,
+    decision: "accepted" | "declined"
+  ) => {
+    if (!respondToProjectInvite || busyProjectInviteId === projectId) return;
+    setBusyProjectInviteId(projectId);
+    try {
+      await respondToProjectInvite(projectId, decision);
+      if (decision === "accepted") {
+        router.push(
+          `/gelistirme?mode=manual&room=${encodeURIComponent(projectId)}`
+        );
+      }
+    } finally {
+      setBusyProjectInviteId(null);
+    }
+  };
 
   const openModal = (mode: SocialModalMode) => {
     setSocialModalMode(mode);
@@ -354,7 +423,7 @@ export function PersistentWorkspaceShell({
                   {t.myFriends}
                 </span>
                 <span className="font-mono text-mono-sm text-light-primary tabular-nums">
-                  {colleagues.length}
+                  {confirmedFriends.length}
                 </span>
               </div>
 
@@ -367,14 +436,126 @@ export function PersistentWorkspaceShell({
                 <span>Arkadaş Ekle</span>
               </button>
 
+              {/* Gelen Proje Davetleri Kutusu */}
+              {incomingProjectInvites.length > 0 && (
+                <div className="rounded-sm border-2 border-light-secondary/65 bg-gradient-to-br from-rose-50/90 via-white to-purple-50/75 p-2.5 flex flex-col gap-2 shadow-sm">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="inline-flex items-center gap-1 font-label text-[11px] font-bold uppercase tracking-wide text-light-secondary">
+                      <FolderKanban className="w-3.5 h-3.5 shrink-0" />
+                      <span>Proje Davetleri ({incomingProjectInvites.length})</span>
+                    </span>
+                  </div>
+                  <ul className="flex flex-col gap-1.5">
+                    {incomingProjectInvites.map((inv) => {
+                      const isBusy = busyProjectInviteId === inv.projectId;
+                      return (
+                        <li
+                          key={inv.id}
+                          className="p-2 rounded-sm bg-white border border-light-outline-variant/85 flex flex-col gap-1.5"
+                        >
+                          <div className="flex items-start justify-between gap-1.5">
+                            <span className="font-label text-label-sm text-light-on-surface leading-snug line-clamp-2">
+                              {inv.projectTitle || inv.actionCode}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-light-primary/10 text-light-primary font-label text-[10px] shrink-0">
+                              {formatRoleLabelTr(inv.role)}
+                            </span>
+                          </div>
+                          <span className="text-[10.5px] text-light-on-surface-variant truncate">
+                            Davet eden: <strong>{inv.inviterName}</strong> ({inv.inviterCountry})
+                          </span>
+                          <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                void handleProjectInviteDecision(
+                                  inv.projectId,
+                                  "accepted"
+                                )
+                              }
+                              className="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-sm bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-label text-[11px] transition-colors"
+                            >
+                              <Check className="w-3 h-3" />
+                              <span>Onayla</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                void handleProjectInviteDecision(
+                                  inv.projectId,
+                                  "declined"
+                                )
+                              }
+                              className="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-sm border border-light-outline-variant bg-white hover:border-light-error text-light-error disabled:opacity-60 font-label text-[11px] transition-colors"
+                            >
+                              <X className="w-3 h-3" />
+                              <span>Reddet</span>
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+
+              {/* Gelen Arkadaşlık İstekleri Kutusu */}
+              {incomingFriendReqs.length > 0 && (
+                <div className="rounded-sm border-2 border-amber-400/80 bg-amber-50/85 p-2.5 flex flex-col gap-2 shadow-sm">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="inline-flex items-center gap-1 font-label text-[11px] font-bold uppercase tracking-wide text-amber-900">
+                      <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                      <span>Arkadaşlık İstekleri ({incomingFriendReqs.length})</span>
+                    </span>
+                  </div>
+                  <ul className="flex flex-col gap-1.5">
+                    {incomingFriendReqs.map((req) => (
+                      <li
+                        key={req.id}
+                        className="p-2 rounded-sm bg-white border border-amber-200 flex flex-col gap-1.5"
+                      >
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-label text-label-sm text-light-on-surface truncate">
+                            {req.name} ({req.countryIso2})
+                          </span>
+                          <span className="text-[10.5px] text-light-on-surface-variant truncate">
+                            {req.institution}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => acceptColleagueInvite(req.id)}
+                            className="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white font-label text-[11px] transition-colors"
+                          >
+                            <Check className="w-3 h-3" />
+                            <span>Onayla</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => declineOrRemoveColleague(req.id)}
+                            className="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-sm border border-light-outline-variant bg-white hover:border-light-error text-light-error font-label text-[11px] transition-colors"
+                          >
+                            <X className="w-3 h-3" />
+                            <span>Reddet</span>
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               <div className="em-glass-card border border-light-outline-variant/75 rounded-sm p-gutter-sm flex flex-col gap-gutter-sm">
-                {colleagues.length === 0 ? (
+                {confirmedFriends.length === 0 ? (
                   <p className="text-[11.5px] text-light-on-surface-variant text-center py-2">
-                    Henüz arkadaşınız yok. Yukarıdan arkadaş ekleyebilirsiniz.
+                    Henüz onaylanmış arkadaşınız yok. İstekler karşılıklı onaylandığında burada yer alır.
                   </p>
                 ) : (
                   <ul className="flex flex-col gap-gutter-xs">
-                    {colleagues.slice(0, 4).map((col) => {
+                    {confirmedFriends.slice(0, 4).map((col) => {
                       const initials = col.name
                         .split(" ")
                         .map((p) => p[0])
@@ -396,11 +577,7 @@ export function PersistentWorkspaceShell({
                                   {col.name} ({col.countryIso2})
                                 </span>
                                 <span className="text-[10.5px] text-light-on-surface-variant truncate">
-                                  {col.relationStatus === "connected"
-                                    ? col.institution
-                                    : col.relationStatus === "pending_outgoing"
-                                    ? "İstek gönderildi"
-                                    : "Onay bekliyor"}
+                                  {col.institution}
                                 </span>
                               </div>
                             </div>
@@ -421,6 +598,37 @@ export function PersistentWorkspaceShell({
                   <span>{t.allFriends}</span>
                 </button>
               </div>
+
+              {/* Gönderilen Onay Bekleyen İstekler (Arkadaşlara Karıştırılmaz) */}
+              {outgoingFriendReqs.length > 0 && (
+                <div className="rounded-sm border border-dashed border-light-outline-variant bg-light-surface-container-low/65 p-2 flex flex-col gap-1.5">
+                  <span className="inline-flex items-center gap-1 font-label text-[10.5px] text-light-on-surface-variant">
+                    <Clock className="w-3 h-3 text-amber-600 shrink-0" />
+                    <span>
+                      Onay Bekleyen İstekler ({outgoingFriendReqs.length})
+                    </span>
+                  </span>
+                  <ul className="flex flex-col gap-1">
+                    {outgoingFriendReqs.map((out) => (
+                      <li
+                        key={out.id}
+                        className="flex items-center justify-between gap-1.5 text-[11px] bg-white/80 px-2 py-1 rounded-sm border border-light-outline-variant/65"
+                      >
+                        <span className="truncate text-light-on-surface">
+                          {out.name} ({out.countryIso2})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => declineOrRemoveColleague(out.id)}
+                          className="shrink-0 px-1.5 py-0.5 rounded-sm border border-light-outline-variant text-[10px] font-label text-light-error hover:bg-red-50 transition-colors"
+                        >
+                          İptal
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </section>
 
             {/* Proje Gruplarım */}

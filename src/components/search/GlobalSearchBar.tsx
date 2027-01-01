@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Check,
+  Clock,
   Compass,
   FileEdit,
   FolderKanban,
@@ -88,6 +89,7 @@ export function GlobalSearchBar({
     directoryUsers,
     inviteDirectoryUser,
     acceptColleagueInvite,
+    declineOrRemoveColleague,
     startOrOpenDirectThread,
     startOrOpenGroupThread,
     draft,
@@ -166,7 +168,7 @@ export function GlobalSearchBar({
     onNavigate?.();
   };
 
-  // a) Ekli Arkadaşlarım (colleagues)
+  // a) Onaylanmış Arkadaşlarım & Bekleyen İstekler (colleagues)
   const matchedColleagues = useMemo(() => {
     return colleagues.filter((c) => {
       // Bu oturumda az önce Sistemdeki Kullanıcılar listesinden davet edildiyse yerinde kalsın
@@ -181,6 +183,16 @@ export function GlobalSearchBar({
       );
     });
   }, [colleagues, queryTokens, inviteStates]);
+
+  const matchedConfirmedFriends = useMemo(
+    () => matchedColleagues.filter((c) => c.relationStatus === "connected"),
+    [matchedColleagues]
+  );
+
+  const matchedPendingColleagues = useMemo(
+    () => matchedColleagues.filter((c) => c.relationStatus !== "connected"),
+    [matchedColleagues]
+  );
 
   // b) Sistemdeki Kullanıcılar (directoryUsers) — mevcut kullanıcı ve ekli arkadaşlar hariç
   const matchedDirectoryUsers = useMemo(() => {
@@ -352,13 +364,22 @@ export function GlobalSearchBar({
   const isDiscovery = queryTokens.length === 0;
 
   // Gösterilecek dilimler (boş sorguda kompakt keşif, aramada daha geniş limit)
-  const visibleColleagues = useMemo(
+  const visibleConfirmedFriends = useMemo(
     () =>
-      matchedColleagues.slice(
+      matchedConfirmedFriends.slice(
         0,
         activeCategory === "people" ? 20 : isDiscovery ? 3 : 6
       ),
-    [matchedColleagues, activeCategory, isDiscovery]
+    [matchedConfirmedFriends, activeCategory, isDiscovery]
+  );
+
+  const visiblePendingColleagues = useMemo(
+    () =>
+      matchedPendingColleagues.slice(
+        0,
+        activeCategory === "people" ? 12 : isDiscovery ? 3 : 5
+      ),
+    [matchedPendingColleagues, activeCategory, isDiscovery]
   );
 
   const visibleDirectoryUsers = useMemo(
@@ -511,7 +532,9 @@ export function GlobalSearchBar({
 
   const activeCategoryHasMatches =
     (showPeople &&
-      (visibleColleagues.length > 0 || visibleDirectoryUsers.length > 0)) ||
+      (visibleConfirmedFriends.length > 0 ||
+        visiblePendingColleagues.length > 0 ||
+        visibleDirectoryUsers.length > 0)) ||
     (showGroups && visibleGroups.length > 0) ||
     (showProjects && visibleProjects.length > 0) ||
     (showAnnouncements && visibleAnnouncements.length > 0);
@@ -527,8 +550,9 @@ export function GlobalSearchBar({
     }
     if (status === "pending_outgoing") {
       return (
-        <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-label shrink-0">
-          İstek Gönderildi
+        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-label shrink-0">
+          <Clock className="w-2.5 h-2.5" aria-hidden="true" />
+          Onay Bekliyor
         </span>
       );
     }
@@ -681,13 +705,15 @@ export function GlobalSearchBar({
               </div>
             )}
 
-            {/* a) Ekli Arkadaşlarım */}
-            {showPeople && (visibleColleagues.length > 0 || isDiscovery) && (
-              <section className="p-2.5 flex flex-col gap-1.5">
+            {/* a1) Bekleyen Arkadaşlık İstekleri (Gelen / Gönderilen — henüz Arkadaş değil!) */}
+            {showPeople && visiblePendingColleagues.length > 0 && (
+              <section className="p-2.5 flex flex-col gap-1.5 bg-amber-50/35">
                 <div className="flex items-center justify-between px-1">
-                  <span className="inline-flex items-center gap-1.5 font-label text-[11px] uppercase tracking-wider text-light-on-surface-variant">
-                    <Users className="w-3.5 h-3.5 text-light-primary" />
-                    <span>Ekli Arkadaşlarım ({matchedColleagues.length})</span>
+                  <span className="inline-flex items-center gap-1.5 font-label text-[11px] uppercase tracking-wider text-amber-900">
+                    <Clock className="w-3.5 h-3.5 text-amber-700" />
+                    <span>
+                      Arkadaşlık İstekleri ({matchedPendingColleagues.length})
+                    </span>
                   </span>
                   <button
                     type="button"
@@ -697,96 +723,178 @@ export function GlobalSearchBar({
                     }}
                     className="text-[11px] font-label text-light-primary hover:underline"
                   >
-                    Tümü
+                    Yönet
                   </button>
                 </div>
 
-                {visibleColleagues.length === 0 ? (
-                  <div className="px-2 py-2 rounded-sm bg-light-surface-container-low/60 border border-dashed border-light-outline-variant flex items-center justify-between gap-2">
-                    <span className="text-[11.5px] text-light-on-surface-variant">
-                      Henüz ekli arkadaşınız yok.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        closeAndFinish();
-                        dispatchOpenSocialModal("add_friend");
-                      }}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-light-primary text-white font-label text-[11px] shrink-0 hover:opacity-95"
-                    >
-                      <UserPlus className="w-3 h-3" />
-                      <span>Arkadaş Ekle</span>
-                    </button>
-                  </div>
-                ) : (
-                  <ul className="flex flex-col gap-1">
-                    {visibleColleagues.map((c) => {
-                      const initials = c.name
-                        .split(/\s+/)
-                        .map((p) => p[0])
-                        .slice(0, 2)
-                        .join("")
-                        .toUpperCase();
-                      return (
-                        <li
-                          key={c.id}
-                          className="flex items-center justify-between gap-2 p-1.5 rounded-sm bg-light-surface-container-low/55 hover:bg-light-surface-container border border-light-outline-variant/65 transition-colors"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleMessageColleague(c)}
-                            className="flex items-center gap-2 min-w-0 flex-1 text-left"
-                          >
-                            <span className="w-7 h-7 rounded-full bg-light-secondary text-light-on-secondary flex items-center justify-center font-label text-[11px] shrink-0">
-                              {initials || "K"}
-                            </span>
-                            <span className="flex flex-col min-w-0">
-                              <span className="flex items-center gap-1.5 flex-wrap">
-                                <span className="font-label text-label-sm text-light-on-surface truncate">
-                                  {c.name}
-                                </span>
-                                <span className="font-mono text-[10px] text-light-primary">
-                                  {c.countryIso2}
-                                </span>
-                                {relationBadge(c.relationStatus)}
+                <ul className="flex flex-col gap-1">
+                  {visiblePendingColleagues.map((c) => {
+                    const initials = c.name
+                      .split(/\s+/)
+                      .map((p) => p[0])
+                      .slice(0, 2)
+                      .join("")
+                      .toUpperCase();
+                    return (
+                      <li
+                        key={c.id}
+                        className="flex items-center justify-between gap-2 p-1.5 rounded-sm bg-white hover:bg-light-surface-container-low border border-amber-200/90 transition-colors"
+                      >
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          <span className="w-7 h-7 rounded-full bg-amber-100 text-amber-900 flex items-center justify-center font-label text-[11px] shrink-0">
+                            {initials || "K"}
+                          </span>
+                          <span className="flex flex-col min-w-0">
+                            <span className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-label text-label-sm text-light-on-surface truncate">
+                                {c.name}
                               </span>
-                              <span className="text-[11px] text-light-on-surface-variant truncate">
-                                {c.institution}
-                                {c.city ? ` · ${c.city}` : ""}
+                              <span className="font-mono text-[10px] text-light-primary">
+                                {c.countryIso2}
                               </span>
+                              {relationBadge(c.relationStatus)}
                             </span>
-                          </button>
+                            <span className="text-[11px] text-light-on-surface-variant truncate">
+                              {c.institution}
+                              {c.city ? ` · ${c.city}` : ""}
+                            </span>
+                          </span>
+                        </div>
 
-                          <div className="flex items-center gap-1 shrink-0">
-                            {c.relationStatus === "pending_incoming" && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          {c.relationStatus === "pending_incoming" ? (
+                            <>
                               <button
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   acceptColleagueInvite(c.id);
                                 }}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-emerald-600 text-white font-label text-[10.5px] hover:bg-emerald-700 transition-colors"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-emerald-600 text-white font-label text-[10.5px] hover:bg-emerald-700 transition-colors"
                               >
                                 <Check className="w-3 h-3" />
                                 <span>Onayla</span>
                               </button>
-                            )}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  declineOrRemoveColleague(c.id);
+                                }}
+                                className="inline-flex items-center px-2 py-1 rounded-sm border border-light-outline-variant bg-white text-light-error font-label text-[10.5px] hover:border-light-error transition-colors"
+                              >
+                                Reddet
+                              </button>
+                            </>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-amber-50 text-amber-800 border border-amber-200 font-label text-[10.5px]">
+                              Onay Bekliyor
+                            </span>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+
+            {/* a2) Onaylanmış Arkadaşlarım (YALNIZCA relationStatus === "connected") */}
+            {showPeople &&
+              (visibleConfirmedFriends.length > 0 || isDiscovery) && (
+                <section className="p-2.5 flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="inline-flex items-center gap-1.5 font-label text-[11px] uppercase tracking-wider text-light-on-surface-variant">
+                      <Users className="w-3.5 h-3.5 text-light-primary" />
+                      <span>
+                        Arkadaşlarım ({matchedConfirmedFriends.length})
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeAndFinish();
+                        dispatchOpenSocialModal("friends");
+                      }}
+                      className="text-[11px] font-label text-light-primary hover:underline"
+                    >
+                      Tümü
+                    </button>
+                  </div>
+
+                  {visibleConfirmedFriends.length === 0 ? (
+                    <div className="px-2 py-2 rounded-sm bg-light-surface-container-low/60 border border-dashed border-light-outline-variant flex items-center justify-between gap-2">
+                      <span className="text-[11.5px] text-light-on-surface-variant">
+                        Henüz onaylanmış arkadaşınız yok.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeAndFinish();
+                          dispatchOpenSocialModal("add_friend");
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-light-primary text-white font-label text-[11px] shrink-0 hover:opacity-95"
+                      >
+                        <UserPlus className="w-3 h-3" />
+                        <span>Arkadaş Ekle</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <ul className="flex flex-col gap-1">
+                      {visibleConfirmedFriends.map((c) => {
+                        const initials = c.name
+                          .split(/\s+/)
+                          .map((p) => p[0])
+                          .slice(0, 2)
+                          .join("")
+                          .toUpperCase();
+                        return (
+                          <li
+                            key={c.id}
+                            className="flex items-center justify-between gap-2 p-1.5 rounded-sm bg-light-surface-container-low/55 hover:bg-light-surface-container border border-light-outline-variant/65 transition-colors"
+                          >
                             <button
                               type="button"
                               onClick={() => handleMessageColleague(c)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-light-primary/10 text-light-primary hover:bg-light-primary hover:text-white font-label text-[11px] transition-colors"
+                              className="flex items-center gap-2 min-w-0 flex-1 text-left"
                             >
-                              <MessageSquare className="w-3 h-3" />
-                              <span>Mesaj</span>
+                              <span className="w-7 h-7 rounded-full bg-light-secondary text-light-on-secondary flex items-center justify-center font-label text-[11px] shrink-0">
+                                {initials || "K"}
+                              </span>
+                              <span className="flex flex-col min-w-0">
+                                <span className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="font-label text-label-sm text-light-on-surface truncate">
+                                    {c.name}
+                                  </span>
+                                  <span className="font-mono text-[10px] text-light-primary">
+                                    {c.countryIso2}
+                                  </span>
+                                  {relationBadge("connected")}
+                                </span>
+                                <span className="text-[11px] text-light-on-surface-variant truncate">
+                                  {c.institution}
+                                  {c.city ? ` · ${c.city}` : ""}
+                                </span>
+                              </span>
                             </button>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </section>
-            )}
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleMessageColleague(c)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-light-primary/10 text-light-primary hover:bg-light-primary hover:text-white font-label text-[11px] transition-colors"
+                              >
+                                <MessageSquare className="w-3 h-3" />
+                                <span>Mesaj</span>
+                              </button>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+              )}
 
             {/* b) Sistemdeki Kullanıcılar (directoryUsers) */}
             {showPeople && visibleDirectoryUsers.length > 0 && (
@@ -845,8 +953,9 @@ export function GlobalSearchBar({
                           </div>
 
                           {status === "sent" ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-emerald-50 text-emerald-700 border border-emerald-200 font-label text-[11px] shrink-0">
-                              <span>İstek Gönderildi ✓</span>
+                            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-amber-50 text-amber-800 border border-amber-200 font-label text-[11px] shrink-0">
+                              <Clock className="w-3 h-3" />
+                              <span>Onay Bekliyor</span>
                             </span>
                           ) : (
                             <button

@@ -6,12 +6,14 @@ import {
   Ban,
   Check,
   ClipboardList,
+  Clock,
   Crown,
   LogIn,
   Plus,
   Search,
   ShieldCheck,
   Trash2,
+  UserCheck,
   UserPlus,
   Users,
   X,
@@ -240,6 +242,30 @@ export function FriendsAndGroupsModal({
             normTr(c.city).includes(q))
       ),
     [colleagues, blockedPeople, q]
+  );
+
+  const confirmedFriends = useMemo(
+    () => filteredColleagues.filter((c) => c.relationStatus === "connected"),
+    [filteredColleagues]
+  );
+  const incomingFriendRequests = useMemo(
+    () =>
+      filteredColleagues.filter((c) => c.relationStatus === "pending_incoming"),
+    [filteredColleagues]
+  );
+  const outgoingFriendRequests = useMemo(
+    () =>
+      filteredColleagues.filter((c) => c.relationStatus === "pending_outgoing"),
+    [filteredColleagues]
+  );
+  const allConfirmedFriends = useMemo(
+    () =>
+      colleagues.filter(
+        (c) =>
+          c.relationStatus === "connected" &&
+          !blockedPeople.some((b) => normTr(b.name) === normTr(c.name))
+      ),
+    [colleagues, blockedPeople]
   );
 
   // Real registered users from Firestore (bot directory completely removed)
@@ -533,7 +559,12 @@ export function FriendsAndGroupsModal({
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
-                <span>Arkadaşlarım ({filteredColleagues.length})</span>
+                <span>Arkadaşlarım ({confirmedFriends.length})</span>
+                {incomingFriendRequests.length > 0 && (
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-amber-950 font-mono text-[10px] font-bold">
+                    +{incomingFriendRequests.length} İstek
+                  </span>
+                )}
               </button>
               <button
                 type="button"
@@ -545,7 +576,7 @@ export function FriendsAndGroupsModal({
                 }`}
               >
                 <UserPlus className="w-3.5 h-3.5" />
-                <span>İsme Göre Arkadaş Ara</span>
+                <span>Arkadaş Ekle</span>
               </button>
             </>
           ) : (
@@ -621,81 +652,207 @@ export function FriendsAndGroupsModal({
             </div>
           )}
 
-          {/* ARKADAŞLARIM */}
+          {/* ARKADAŞLARIM & İSTEK YÖNETİMİ */}
           {mode === "friends" && (
-            <div className="flex flex-col gap-3">
-              {filteredColleagues.length === 0 ? (
-                <p className="text-body-sm text-light-on-surface-variant text-center py-6">
-                  Henüz arkadaşınız yok. &ldquo;İsme Göre Arkadaş Ara&rdquo; sekmesinden isim yazarak kişi ekleyebilirsiniz.
-                </p>
-              ) : (
-                filteredColleagues.map((c) => (
-                  <div
-                    key={c.id}
-                    className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-8 h-8 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center font-label text-label-sm shrink-0">
-                        {c.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()}
+            <div className="flex flex-col gap-4">
+              {/* 1. Gelen Arkadaşlık İstekleri (pending_incoming) */}
+              {incomingFriendRequests.length > 0 && (
+                <section className="p-3 rounded-sm border-2 border-amber-400/80 bg-amber-50/70 flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-label text-label-sm font-bold text-amber-950 uppercase tracking-wide">
+                      <UserCheck className="w-4 h-4 text-amber-700" />
+                      <span>
+                        Gelen Arkadaşlık İstekleri ({incomingFriendRequests.length})
                       </span>
-                      <div className="min-w-0">
-                        <div className="font-label text-label-md text-light-on-surface truncate">
-                          {c.name} ({c.countryIso2})
+                    </span>
+                    <span className="text-[11px] text-amber-900">
+                      Onayladığınız kişiler Arkadaşlarım listesine eklenir
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    {incomingFriendRequests.map((c) => (
+                      <div
+                        key={c.id}
+                        className="flex flex-wrap items-center justify-between gap-2.5 p-2.5 rounded-sm bg-white border border-amber-300"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-8 h-8 rounded-full bg-amber-600 text-white flex items-center justify-center font-label text-label-sm shrink-0">
+                            {c.name
+                              .split(" ")
+                              .map((p) => p[0])
+                              .slice(0, 2)
+                              .join("")
+                              .toUpperCase()}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-label text-label-md text-light-on-surface truncate">
+                              {c.name} ({c.countryIso2})
+                            </div>
+                            <div className="text-[11.5px] text-light-on-surface-variant truncate">
+                              {c.institution}
+                              {c.city ? ` · ${c.city}` : ""}
+                            </div>
+                          </div>
                         </div>
-                        <div className="text-[11.5px] text-light-on-surface-variant truncate">
-                          {c.institution} · {c.city}
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onAcceptColleague(c.id);
+                              setFeedback({
+                                type: "ok",
+                                text: `${c.name} arkadaş listenize eklendi.`,
+                              });
+                            }}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white font-label text-[12px] shadow-sm transition-colors"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Onayla</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onRemoveColleague(c.id);
+                              setFeedback({
+                                type: "ok",
+                                text: `${c.name} arkadaşlık isteği reddedildi.`,
+                              });
+                            }}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-light-outline-variant bg-white hover:border-light-error text-light-error font-label text-[12px] transition-colors"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                            <span>Reddet</span>
+                          </button>
                         </div>
                       </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                      {c.relationStatus === "pending_incoming" ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => onAcceptColleague(c.id)}
-                            className="px-2 py-1 rounded-sm bg-emerald-700 text-white font-label text-[11px]"
-                          >
-                            Kabul Et
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onRemoveColleague(c.id)}
-                            className="px-2 py-1 rounded-sm border border-light-outline-variant bg-white text-light-error font-label text-[11px]"
-                          >
-                            Reddet
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <Link
-                            href={`/mesajlar?friend=${encodeURIComponent(c.id)}${c.peerUid ? `&uid=${encodeURIComponent(c.peerUid)}` : ""}&name=${encodeURIComponent(c.name)}`}
-                            onClick={onClose}
-                            className="px-2 py-1 rounded-sm border border-light-outline-variant bg-white text-light-tertiary font-label text-[11px]"
-                          >
-                            Mesaj
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => onRemoveColleague(c.id)}
-                            title="Arkadaşlıktan çıkar"
-                            className="p-1 rounded-sm border border-light-outline-variant bg-white text-light-on-surface-variant hover:text-light-error"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleBlockFriend(c)}
-                            title="Engelle"
-                            className="p-1 rounded-sm border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
-                          >
-                            <Ban className="w-3.5 h-3.5" />
-                          </button>
-                        </>
-                      )}
-                    </div>
+                    ))}
                   </div>
-                ))
+                </section>
+              )}
+
+              {/* 2. Arkadaşlarım (YALNIZCA connected) */}
+              <section className="flex flex-col gap-2">
+                <div className="flex items-center justify-between px-0.5">
+                  <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant">
+                    Arkadaşlarım ({confirmedFriends.length})
+                  </span>
+                </div>
+                {confirmedFriends.length === 0 ? (
+                  <p className="text-body-sm text-light-on-surface-variant text-center py-6 rounded-sm border border-dashed border-light-outline-variant bg-light-surface-container-low/45 px-3">
+                    Henüz onaylanmış arkadaşınız yok. &ldquo;Arkadaş Ekle&rdquo; sekmesinden istek gönderebilir veya gelen istekleri onaylayabilirsiniz.
+                  </p>
+                ) : (
+                  confirmedFriends.map((c) => (
+                    <div
+                      key={c.id}
+                      className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-8 h-8 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center font-label text-label-sm shrink-0">
+                          {c.name
+                            .split(" ")
+                            .map((p) => p[0])
+                            .slice(0, 2)
+                            .join("")
+                            .toUpperCase()}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-label text-label-md text-light-on-surface truncate">
+                              {c.name} ({c.countryIso2})
+                            </span>
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-label shrink-0">
+                              Arkadaş ✓
+                            </span>
+                          </div>
+                          <div className="text-[11.5px] text-light-on-surface-variant truncate">
+                            {c.institution}
+                            {c.city ? ` · ${c.city}` : ""}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <Link
+                          href={`/mesajlar?friend=${encodeURIComponent(c.id)}${c.peerUid ? `&uid=${encodeURIComponent(c.peerUid)}` : ""}&name=${encodeURIComponent(c.name)}`}
+                          onClick={onClose}
+                          className="px-2.5 py-1 rounded-sm border border-light-outline-variant bg-white text-light-tertiary hover:border-light-primary font-label text-[11px]"
+                        >
+                          Mesaj
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => onRemoveColleague(c.id)}
+                          title="Arkadaşlıktan çıkar"
+                          className="p-1 rounded-sm border border-light-outline-variant bg-white text-light-on-surface-variant hover:text-light-error"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleBlockFriend(c)}
+                          title="Engelle"
+                          className="p-1 rounded-sm border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
+                        >
+                          <Ban className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </section>
+
+              {/* 3. Gönderilen İstekler (pending_outgoing) */}
+              {outgoingFriendRequests.length > 0 && (
+                <section className="p-3 rounded-sm border border-light-outline-variant bg-light-surface-container-low/55 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">
+                      <Clock className="w-3.5 h-3.5 text-amber-600" />
+                      <span>
+                        Gönderilen İstekler ({outgoingFriendRequests.length})
+                      </span>
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    {outgoingFriendRequests.map((c) => (
+                      <div
+                        key={c.id}
+                        className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-sm bg-white border border-light-outline-variant"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-label text-label-sm text-light-on-surface truncate">
+                            {c.name} ({c.countryIso2})
+                          </div>
+                          <div className="text-[11px] text-light-on-surface-variant truncate">
+                            {c.institution}
+                            {c.city ? ` · ${c.city}` : ""}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-amber-900 font-label text-[10.5px]">
+                            <Clock className="w-3 h-3" />
+                            <span>Karşı tarafın onayı bekleniyor</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onRemoveColleague(c.id);
+                              setFeedback({
+                                type: "ok",
+                                text: `${c.name} için gönderilen arkadaşlık isteği geri çekildi.`,
+                              });
+                            }}
+                            className="px-2.5 py-1 rounded-sm border border-light-outline-variant bg-white hover:border-light-error text-light-error font-label text-[11px] transition-colors"
+                          >
+                            İsteği Geri Çek
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
               )}
 
               {blockedPeople.length > 0 && (
@@ -737,11 +894,11 @@ export function FriendsAndGroupsModal({
               ) : (
                 searchDirectoryResults.map((ed) => {
                   const blocked = isBlocked(ed.displayName);
-                  const alreadyAdded = colleagues.some(
+                  const matchedColleague = colleagues.find(
                     (c) =>
                       (c.peerUid && c.peerUid === ed.uid) ||
-                      (c.name.toLowerCase() === ed.displayName.toLowerCase() &&
-                        c.institution.toLowerCase() === ed.institutionName.toLowerCase())
+                      (normTr(c.name) === normTr(ed.displayName) &&
+                        normTr(c.institution) === normTr(ed.institutionName))
                   );
                   return (
                     <div
@@ -769,45 +926,60 @@ export function FriendsAndGroupsModal({
                           </button>
                         ) : (
                           <>
-                            <button
-                              type="button"
-                              disabled={alreadyAdded}
-                              onClick={async () => {
-                                const r = onInviteDirectoryUser
-                                  ? await onInviteDirectoryUser(ed)
-                                  : onInviteColleague(
-                                      ed.displayName,
-                                      ed.institutionName,
-                                      ed.countryIso2,
-                                      ed.city || ""
-                                    );
-                                if (r.ok) {
+                            {matchedColleague?.relationStatus === "connected" ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm bg-emerald-50 text-emerald-800 border border-emerald-300 font-label text-[11px]">
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Arkadaş ✓</span>
+                              </span>
+                            ) : matchedColleague?.relationStatus ===
+                              "pending_outgoing" ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm bg-amber-50 text-amber-900 border border-amber-300 font-label text-[11px]">
+                                <Clock className="w-3.5 h-3.5" />
+                                <span>Onay Bekliyor</span>
+                              </span>
+                            ) : matchedColleague?.relationStatus ===
+                              "pending_incoming" ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onAcceptColleague(matchedColleague.id);
                                   setFeedback({
                                     type: "ok",
-                                    text: `${ed.displayName} kullanıcısına arkadaşlık isteği gönderildi.`,
+                                    text: `${ed.displayName} arkadaşlık isteği onaylandı.`,
                                   });
-                                } else if (r.reason) {
-                                  setFeedback({ type: "err", text: r.reason });
-                                }
-                              }}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm font-label text-[11px] ${
-                                alreadyAdded
-                                  ? "bg-emerald-50 text-emerald-800 border border-emerald-300"
-                                  : "bg-light-primary text-light-on-primary hover:bg-light-tertiary"
-                              }`}
-                            >
-                              {alreadyAdded ? (
-                                <>
-                                  <Check className="w-3.5 h-3.5" />
-                                  <span>İstek / Arkadaş</span>
-                                </>
-                              ) : (
-                                <>
-                                  <UserPlus className="w-3.5 h-3.5" />
-                                  <span>Arkadaş Ekle</span>
-                                </>
-                              )}
-                            </button>
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white font-label text-[11px] transition-colors"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                                <span>İsteği Onayla</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const r = onInviteDirectoryUser
+                                    ? await onInviteDirectoryUser(ed)
+                                    : onInviteColleague(
+                                        ed.displayName,
+                                        ed.institutionName,
+                                        ed.countryIso2,
+                                        ed.city || ""
+                                      );
+                                  if (r.ok) {
+                                    setFeedback({
+                                      type: "ok",
+                                      text: `${ed.displayName} kullanıcısına arkadaşlık isteği gönderildi.`,
+                                    });
+                                  } else if (r.reason) {
+                                    setFeedback({ type: "err", text: r.reason });
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm font-label text-[11px] bg-light-primary text-light-on-primary hover:bg-light-tertiary"
+                              >
+                                <UserPlus className="w-3.5 h-3.5" />
+                                <span>Arkadaş Ekle</span>
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() =>
@@ -930,14 +1102,14 @@ export function FriendsAndGroupsModal({
                 </span>
               </div>
 
-              {/* Üye Ekleme (Yalnızca mevcut arkadaşlardan seç) */}
+              {/* Üye Ekleme (Yalnızca onaylanmış mevcut arkadaşlardan seç) */}
               <div className="p-3 rounded-sm bg-light-surface-container-low/60 border border-light-outline-variant flex flex-col gap-2">
                 <span className="font-label text-label-sm">
                   Gruba Üye Ekle (Arkadaşlarınızdan Seçin)
                 </span>
-                {colleagues.length === 0 ? (
+                {allConfirmedFriends.length === 0 ? (
                   <p className="text-[12px] text-light-on-surface-variant">
-                    Henüz arkadaşınız yok. Önce &ldquo;Arkadaşlarım &rarr; İsme Göre Arkadaş Ara&rdquo; bölümünden arkadaş ekleyin.
+                    Henüz onaylanmış arkadaşınız yok. Önce &ldquo;Arkadaşlarım &rarr; Arkadaş Ekle&rdquo; bölümünden arkadaşlık kurun.
                   </p>
                 ) : (
                   <>
@@ -949,7 +1121,7 @@ export function FriendsAndGroupsModal({
                       className="px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-white text-[12px]"
                     />
                     <div className="flex flex-col gap-1 max-h-40 overflow-y-auto">
-                      {colleagues
+                      {allConfirmedFriends
                         .filter(
                           (c) =>
                             !memberSearch.trim() ||

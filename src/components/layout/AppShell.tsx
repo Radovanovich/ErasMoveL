@@ -16,6 +16,7 @@ import {
   MapPin,
   Menu,
   MessageSquare,
+  Sparkles,
   UserPlus,
   X,
 } from "lucide-react";
@@ -87,12 +88,12 @@ export function AppShell({
     <div className="relative min-h-screen flex flex-col bg-light-surface">
       <AmbientColorCloud intensity="subtle" fixed={true} variant="workspace" />
 
-      {/* Üst Başlık (Header) — Sol: Kompakt Arama | Orta: Dinamik Logo | Sağ: Araçlar */}
+      {/* Üst Başlık (Header) — Sol: Dinamik Logo | Orta: Global Arama & Büyük Slogan | Sağ: Araçlar */}
       <header className="sticky top-0 z-40 bg-white/76 backdrop-blur-xl border-b border-light-primary-container/55 shadow-[0_6px_28px_-14px_rgba(112,51,213,0.18)]">
         <div aria-hidden="true" className="em-prism-bar w-full h-[3px]" />
-        <div className="max-w-[1440px] mx-auto px-gutter-sm sm:px-gutter-md py-1.5 grid grid-cols-[auto_1fr_auto] lg:grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-3">
-          {/* Sol: Mobil Menü + Global Arama Çubuğu & Slogan */}
-          <div className="flex items-center gap-2 min-w-0 justify-self-start w-full">
+        <div className="max-w-[1440px] mx-auto px-gutter-sm sm:px-gutter-md py-1.5 grid grid-cols-[auto_1fr] lg:grid-cols-[auto_minmax(0,1fr)_auto] min-[1380px]:grid-cols-[1fr_minmax(540px,568px)_1fr] items-center gap-2 sm:gap-3">
+          {/* Sol: Mobil Menü (<lg) + Dinamik Animasyonlu ErasMoveL Logosu (tıklayınca /studyo ana sayfaya döner ve şehir animasyonunu oynatır) */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 justify-self-start shrink-0">
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
@@ -103,29 +104,6 @@ export function AppShell({
               {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
 
-            <div className="hidden lg:flex flex-col gap-1 w-full max-w-[390px] min-w-0">
-              <GlobalSearchBar
-                id="workspace-search-input"
-                value={searchQuery}
-                onSearchChange={onSearchChange}
-                placeholder={t.searchPlaceholder}
-                variant="desktop"
-              />
-              <p
-                title={t.studioTagline}
-                className="flex items-center gap-1.5 pl-3.5 pr-2 text-[11.5px] leading-tight font-medium text-light-on-surface-variant/90 tracking-tight truncate select-none"
-              >
-                <span
-                  aria-hidden="true"
-                  className="w-1.5 h-1.5 rounded-full shrink-0 bg-gradient-to-r from-[#6D4AFF] via-[#C8105C] to-[#0097A7]"
-                />
-                <span className="truncate">{t.studioTagline}</span>
-              </p>
-            </div>
-          </div>
-
-          {/* Orta: Dinamik Animasyonlu ErasMoveL Logosu (tam merkezde — tıklayınca /studyo ana sayfaya döner) */}
-          <div className="justify-self-center flex items-center justify-center">
             <AnimatedHeroLogo
               variant="header"
               onNavigateHome={() => {
@@ -133,6 +111,36 @@ export function AppShell({
                 setUserMenuOpen(false);
               }}
             />
+          </div>
+
+          {/* Orta: Genişletilmiş Global Arama Çubuğu + Arama Uzunluğunda ~2x Büyütülmüş İmza Sloganı (overflow-hidden YOK — z-50 dropdown serbestçe açılır) */}
+          <div className="hidden lg:flex flex-col items-center gap-1.5 w-full max-w-[490px] xl:max-w-[568px] justify-self-center [&>div]:max-w-none [&_[role=listbox]]:min-w-full">
+            <GlobalSearchBar
+              id="workspace-search-input"
+              value={searchQuery}
+              onSearchChange={onSearchChange}
+              placeholder={t.searchPlaceholder}
+              variant="desktop"
+            />
+            <p className="w-full flex items-center justify-center gap-1.5 px-0.5 select-none text-center">
+              <span
+                aria-hidden="true"
+                className="inline-flex items-center gap-1 flex-1 min-w-[10px]"
+              >
+                <span className="h-[1.5px] flex-1 rounded-full bg-gradient-to-r from-transparent via-[#7033D5]/45 to-[#C8105C]/75" />
+                <Sparkles className="w-3 h-3 xl:w-3.5 xl:h-3.5 text-[#C8105C] shrink-0 opacity-90" />
+              </span>
+              <span className="font-headline text-[16px] xl:text-[18.5px] font-bold leading-snug tracking-tight text-center bg-gradient-to-r from-[#5B21B6] via-[#C8105C] to-[#00899A] bg-clip-text text-transparent drop-shadow-[0_1px_0_rgba(255,255,255,0.85)]">
+                {t.studioTagline}
+              </span>
+              <span
+                aria-hidden="true"
+                className="inline-flex items-center gap-1 flex-1 min-w-[10px]"
+              >
+                <Sparkles className="w-3 h-3 xl:w-3.5 xl:h-3.5 text-[#00899A] shrink-0 opacity-90" />
+                <span className="h-[1.5px] flex-1 rounded-full bg-gradient-to-l from-transparent via-[#00899A]/45 to-[#C8105C]/75" />
+              </span>
+            </p>
           </div>
 
           {/* Sağ Araçlar: Davet Et, Dil Seçici, Bildirim Rozeti, Kullanıcı */}
@@ -191,11 +199,11 @@ export function AppShell({
                     initials || "EY"
                   )}
                 </span>
-                <span className="hidden md:flex flex-col text-left leading-tight">
-                  <span className="font-label text-label-md text-light-on-surface max-w-[130px] truncate">
+                <span className="hidden md:flex lg:hidden xl:flex flex-col text-left leading-tight">
+                  <span className="font-label text-label-md text-light-on-surface max-w-[110px] 2xl:max-w-[135px] truncate">
                     {profile.coordinatorName}
                   </span>
-                  <span className="text-body-sm text-light-on-surface-variant max-w-[130px] truncate">
+                  <span className="text-body-sm text-light-on-surface-variant max-w-[110px] 2xl:max-w-[135px] truncate">
                     {t.coordinator}
                   </span>
                 </span>
@@ -274,7 +282,7 @@ export function AppShell({
             aria-label="Mobile navigation"
             className="lg:hidden px-gutter-sm sm:px-gutter-md pb-2.5 mt-1.5 pt-2 border-t border-light-outline-variant flex flex-col gap-2"
           >
-            <div className="flex flex-col gap-1.5 w-full">
+            <div className="flex flex-col gap-2 w-full">
               <GlobalSearchBar
                 id="workspace-mobile-search-input"
                 value={searchQuery}
@@ -283,12 +291,24 @@ export function AppShell({
                 variant="mobile"
                 onNavigate={() => setMobileOpen(false)}
               />
-              <p className="flex items-center gap-1.5 pl-3 pr-2 text-[11.5px] leading-tight font-medium text-light-on-surface-variant/90 tracking-tight truncate">
+              <p className="w-full flex items-center justify-center gap-1.5 px-1 select-none text-center">
                 <span
                   aria-hidden="true"
-                  className="w-1.5 h-1.5 rounded-full shrink-0 bg-gradient-to-r from-[#6D4AFF] via-[#C8105C] to-[#0097A7]"
-                />
-                <span className="truncate">{t.studioTagline}</span>
+                  className="inline-flex items-center gap-1 flex-1 min-w-[8px] max-w-[44px]"
+                >
+                  <span className="h-[1.5px] flex-1 rounded-full bg-gradient-to-r from-transparent via-[#7033D5]/45 to-[#C8105C]/75" />
+                  <Sparkles className="w-3 h-3 text-[#C8105C] shrink-0 opacity-90" />
+                </span>
+                <span className="font-headline text-[15px] sm:text-[16.5px] font-bold leading-snug tracking-tight text-center bg-gradient-to-r from-[#5B21B6] via-[#C8105C] to-[#00899A] bg-clip-text text-transparent drop-shadow-[0_1px_0_rgba(255,255,255,0.8)]">
+                  {t.studioTagline}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="inline-flex items-center gap-1 flex-1 min-w-[8px] max-w-[44px]"
+                >
+                  <Sparkles className="w-3 h-3 text-[#00899A] shrink-0 opacity-90" />
+                  <span className="h-[1.5px] flex-1 rounded-full bg-gradient-to-l from-transparent via-[#00899A]/45 to-[#C8105C]/75" />
+                </span>
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">

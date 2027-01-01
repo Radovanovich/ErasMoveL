@@ -3,11 +3,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   CheckSquare,
   Clock,
+  Eye,
   FileCheck2,
   FileUp,
+  FolderKanban,
   History,
   Layers,
   MessageSquarePlus,
@@ -18,6 +21,8 @@ import {
   ThumbsDown,
   ThumbsUp,
   TrendingUp,
+  Users,
+  X,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { ActiveVariantBanner } from "@/components/erasmus/ActiveVariantBanner";
@@ -62,6 +67,39 @@ type WorkspaceTab =
   | "tasks_calendar"
   | "versions_approvals";
 
+type SharedRoleLocal = "viewer" | "commenter" | "editor";
+interface ProjectInviteLocal {
+  id: string;
+  projectId: string;
+  projectTitle: string;
+  actionCode: ActionCode;
+  callYear: CallYear;
+  inviterUid: string;
+  inviterName: string;
+  inviterInstitution: string;
+  inviterCountry: string;
+  recipientUid: string;
+  recipientName: string;
+  role: SharedRoleLocal;
+  status: "pending" | "accepted" | "declined";
+  updatedAtLabel: string;
+}
+interface CollabGelistirmeExt {
+  incomingProjectInvites: ProjectInviteLocal[];
+  acceptedSharedProjects: ProjectInviteLocal[];
+  activeRoomMyRole: "owner" | SharedRoleLocal;
+  respondToProjectInvite: (
+    projectId: string,
+    decision: "accepted" | "declined"
+  ) => Promise<{ ok: boolean; reason?: string }>;
+}
+
+function formatSharedRoleTr(role: SharedRoleLocal): string {
+  if (role === "editor") return "Düzenleyici";
+  if (role === "commenter") return "Yorumcu";
+  return "Okuyucu";
+}
+
 const ManualFormEditorWithSignal = ManualFormEditor as React.ComponentType<
   React.ComponentProps<typeof ManualFormEditor> & {
     openBubblesSignal?: number;
@@ -89,8 +127,18 @@ export default function CoDevelopmentPage() {
     joinCollaborativeRoom,
     colleagues,
     directoryUsers,
-  } = useErasMoveL();
+    incomingProjectInvites = [],
+    acceptedSharedProjects = [],
+    activeRoomMyRole = "owner",
+    respondToProjectInvite,
+  } = useErasMoveL() as ReturnType<typeof useErasMoveL> &
+    Partial<CollabGelistirmeExt>;
   const t = getUiStrings(locale);
+
+  const isReadOnlyViewer = activeRoomMyRole === "viewer";
+  const [busyInviteProjectId, setBusyInviteProjectId] = useState<string | null>(
+    null
+  );
 
   const currentUserName = profile.coordinatorName?.trim() || "Koordinatör";
   const projectKey = activeRoomCode || "default";
@@ -412,10 +460,35 @@ export default function CoDevelopmentPage() {
     setExampleState((prev) => ({ ...prev, open: false }));
   };
 
+  const handleGuardedUpdateDraft = (
+    patch: Partial<ProjectPreparationDraft>
+  ) => {
+    if (isReadOnlyViewer) return;
+    updateDraft(patch);
+  };
+
+  const handleProjectInviteAction = async (
+    projectId: string,
+    decision: "accepted" | "declined"
+  ) => {
+    if (!respondToProjectInvite || busyInviteProjectId === projectId) return;
+    setBusyInviteProjectId(projectId);
+    try {
+      const res = await respondToProjectInvite(projectId, decision);
+      if (decision === "accepted" && res.ok) {
+        joinCollaborativeRoom(projectId);
+        setActiveTab("manual_form");
+      }
+    } finally {
+      setBusyInviteProjectId(null);
+    }
+  };
+
   const handleChangeActionRulesOnly = (
     nextAction: ActionCode,
     nextYear: CallYear
   ) => {
+    if (isReadOnlyViewer) return;
     const spec = getActionRuleSpec(nextAction, nextYear);
     const clampedDuration = Math.min(
       spec.durationMonths.max,
@@ -474,6 +547,7 @@ export default function CoDevelopmentPage() {
 
   const handleSaveSnapshot = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyViewer) return;
     saveVersionSnapshot(versionNote);
     setVersionNote("");
   };
@@ -490,6 +564,7 @@ export default function CoDevelopmentPage() {
     draftPatch: Partial<ProjectPreparationDraft>,
     meta: ProjectImportMeta
   ) => {
+    if (isReadOnlyViewer) return;
     if (meta.backupCurrentFirst) {
       saveVersionSnapshot("İçe aktarma öncesi otomatik yedek");
     }
@@ -611,26 +686,171 @@ export default function CoDevelopmentPage() {
   return (
     <AppShell pageBadge={t.devPageBadge}>
       <main className="w-full max-w-[1360px] mx-auto px-gutter-sm sm:px-gutter-md lg:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-md min-w-0">
+        {/* Üstte Bekleyen Proje Davetleri Uyarısı (Projelerim dışındaki sekmelerde anında görünür) */}
+        {incomingProjectInvites.length > 0 &&
+          activeTab !== "versions_approvals" && (
+            <section
+              aria-label="Bekleyen Proje Davetleri"
+              className="p-3 rounded-md border-2 border-light-secondary/70 bg-gradient-to-r from-rose-50/90 via-white to-purple-50/85 flex flex-col gap-2 shadow-sm"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-headline text-label-md font-bold text-light-secondary">
+                  <FolderKanban className="w-4 h-4 shrink-0" />
+                  <span>
+                    Bekleyen Proje Davetleri ({incomingProjectInvites.length})
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("versions_approvals")}
+                  className="text-[11.5px] font-label text-light-primary hover:underline"
+                >
+                  Tüm Ortak Projelerim &rarr;
+                </button>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                {incomingProjectInvites.map((inv) => {
+                  const isBusy = busyInviteProjectId === inv.projectId;
+                  return (
+                    <div
+                      key={inv.id}
+                      className="p-2.5 rounded-sm bg-white border border-light-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    >
+                      <div className="flex flex-wrap items-center gap-2 min-w-0 text-body-sm">
+                        <strong className="text-light-on-surface truncate">
+                          {inv.projectTitle || inv.actionCode}
+                        </strong>
+                        <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-light-secondary/15 text-light-secondary">
+                          {inv.actionCode}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-light-primary/10 text-light-primary font-label text-[10.5px]">
+                          {formatSharedRoleTr(inv.role)}
+                        </span>
+                        <span className="text-[11.5px] text-light-on-surface-variant">
+                          Davet eden: {inv.inviterName} ({inv.inviterCountry})
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            void handleProjectInviteAction(
+                              inv.projectId,
+                              "accepted"
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-label text-[11.5px] transition-colors"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Onayla ve Aç</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            void handleProjectInviteAction(
+                              inv.projectId,
+                              "declined"
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm border border-light-outline-variant bg-white hover:border-light-error text-light-error disabled:opacity-60 font-label text-[11.5px] transition-colors"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>Reddet</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+        {/* Ortak Proje Odası Rol Bilgisi Şeridi */}
+        {activeRoomMyRole === "viewer" && (
+          <div
+            role="status"
+            className="px-3.5 py-2.5 rounded-sm bg-amber-50 border border-amber-400 text-amber-950 text-body-sm flex flex-wrap items-center justify-between gap-2"
+          >
+            <span className="inline-flex items-center gap-2 font-medium">
+              <Eye className="w-4 h-4 text-amber-700 shrink-0" />
+              <span>
+                Bu ortak projeyi Okuyucu yetkisiyle görüntülüyorsunuz (salt okunur).
+              </span>
+            </span>
+            {activeRoomCode && (
+              <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-white border border-amber-300 text-amber-900">
+                Oda: {activeRoomCode}
+              </span>
+            )}
+          </div>
+        )}
+
+        {(activeRoomMyRole === "commenter" ||
+          activeRoomMyRole === "editor") && (
+          <div
+            role="status"
+            className="px-3.5 py-2 rounded-sm bg-emerald-50/90 border border-emerald-400/80 text-emerald-950 text-body-sm flex flex-wrap items-center justify-between gap-2"
+          >
+            <span className="inline-flex items-center gap-2 font-medium">
+              <Users className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span>Ortak Proje Odası aktif</span>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-label text-[10.5px]">
+                Yetki: {formatSharedRoleTr(activeRoomMyRole)}
+              </span>
+            </span>
+            {activeRoomCode && (
+              <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-white border border-emerald-300 text-emerald-900">
+                Oda: {activeRoomCode}
+              </span>
+            )}
+          </div>
+        )}
+
         {/* Aktif Eylem Varyantı ve Hızlı Proje İşlemleri */}
-        <ActiveVariantBanner
-          draft={draft}
-          onChangeActionRulesOnly={handleChangeActionRulesOnly}
-          onResetToActionTemplate={resetDraftToTemplate}
-          onClearDraftToBlank={clearDraftToBlank}
-          onSaveSnapshot={() =>
-            saveVersionSnapshot(
-              `Resmî form kaydı (%${completeness.overallPct} dolu · ${draft.actionCode})`
-            )
+        <div
+          className={
+            isReadOnlyViewer
+              ? "pointer-events-none opacity-65 select-none"
+              : undefined
           }
-          onOpenImport={() => setImportModalOpen(true)}
-          onSaveDraft={() => {
-            saveVersionSnapshot(
-              `Taslak Kaydedildi: ${(draft.title || draft.actionCode).slice(0, 60)}`
-            );
-            setDraftSavedBanner("Proje taslak olarak kaydedildi.");
-          }}
-          onOpenShare={() => setShareModalOpen(true)}
-        />
+          aria-disabled={isReadOnlyViewer}
+        >
+          <ActiveVariantBanner
+            draft={draft}
+            onChangeActionRulesOnly={handleChangeActionRulesOnly}
+            onResetToActionTemplate={(ac, yr) => {
+              if (isReadOnlyViewer) return;
+              resetDraftToTemplate(ac, yr);
+            }}
+            onClearDraftToBlank={(ac, yr) => {
+              if (isReadOnlyViewer) return;
+              clearDraftToBlank(ac, yr);
+            }}
+            onSaveSnapshot={() => {
+              if (isReadOnlyViewer) return;
+              saveVersionSnapshot(
+                `Resmî form kaydı (%${completeness.overallPct} dolu · ${draft.actionCode})`
+              );
+            }}
+            onOpenImport={() => {
+              if (isReadOnlyViewer) return;
+              setImportModalOpen(true);
+            }}
+            onSaveDraft={() => {
+              if (isReadOnlyViewer) return;
+              saveVersionSnapshot(
+                `Taslak Kaydedildi: ${(draft.title || draft.actionCode).slice(0, 60)}`
+              );
+              setDraftSavedBanner("Proje taslak olarak kaydedildi.");
+            }}
+            onOpenShare={() => {
+              if (isReadOnlyViewer) return;
+              setShareModalOpen(true);
+            }}
+          />
+        </div>
 
         {draftSavedBanner && (
           <div className="p-2.5 rounded-sm bg-emerald-50 border border-emerald-700/30 text-emerald-950 text-body-sm flex items-center justify-between gap-2">
@@ -730,6 +950,11 @@ export default function CoDevelopmentPage() {
           >
             <History className="w-4 h-4" aria-hidden="true" />
             <span>{t.tabVersions}</span>
+            {incomingProjectInvites.length > 0 && (
+              <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-light-secondary text-white font-mono text-[10px] font-bold">
+                {incomingProjectInvites.length}
+              </span>
+            )}
           </button>
         </nav>
 
@@ -737,33 +962,40 @@ export default function CoDevelopmentPage() {
         <div className="flex flex-col gap-gutter-md min-w-0">
           <div className="min-w-0">
             {activeTab === "manual_form" && (
-              <ManualFormEditorWithSignal
-                draft={draft}
-                activeStep={activeManualStep}
-                completenessSteps={completeness.steps}
-                unresolvedPlaceholders={completeness.unresolvedPlaceholders}
-                onSelectStep={setActiveManualStep}
-                onUpdateDraft={updateDraft}
-                onOpenExample={handleOpenExample}
-                onDraftStepWithAi={(step) => {
-                  setAiFocusSection(step);
-                  setActiveTab("ai_builder");
-                }}
-                noteBubbles={visibleNoteBubbles}
-                noteRecipients={noteRecipients}
-                currentUserName={currentUserName}
-                onCreateNoteBubble={handleCreateNoteBubble}
-                onMarkNoteBubbleRead={handleMarkNoteBubbleRead}
-                onDeleteNoteBubble={handleDeleteNoteBubble}
-                openBubblesSignal={openBubblesSignal}
-              />
+              <div
+                className={
+                  isReadOnlyViewer ? "[&_input]:pointer-events-none [&_textarea]:pointer-events-none [&_select]:pointer-events-none" : undefined
+                }
+              >
+                <ManualFormEditorWithSignal
+                  draft={draft}
+                  activeStep={activeManualStep}
+                  completenessSteps={completeness.steps}
+                  unresolvedPlaceholders={completeness.unresolvedPlaceholders}
+                  onSelectStep={setActiveManualStep}
+                  onUpdateDraft={handleGuardedUpdateDraft}
+                  onOpenExample={handleOpenExample}
+                  onDraftStepWithAi={(step) => {
+                    if (isReadOnlyViewer) return;
+                    setAiFocusSection(step);
+                    setActiveTab("ai_builder");
+                  }}
+                  noteBubbles={visibleNoteBubbles}
+                  noteRecipients={noteRecipients}
+                  currentUserName={currentUserName}
+                  onCreateNoteBubble={handleCreateNoteBubble}
+                  onMarkNoteBubbleRead={handleMarkNoteBubbleRead}
+                  onDeleteNoteBubble={handleDeleteNoteBubble}
+                  openBubblesSignal={openBubblesSignal}
+                />
+              </div>
             )}
 
             {activeTab === "ai_builder" && (
               <AiProposalBuilder
                 draft={draft}
                 initialFocusSection={aiFocusSection}
-                onApplyDraftPatch={updateDraft}
+                onApplyDraftPatch={handleGuardedUpdateDraft}
                 onOpenExample={handleOpenExample}
                 onOpenManualStep={(step) => {
                   setActiveManualStep(step);
@@ -800,11 +1032,12 @@ export default function CoDevelopmentPage() {
                   </div>
                   <textarea
                     rows={3}
+                    disabled={isReadOnlyViewer}
                     value={draft.objectives}
                     onChange={(e) =>
-                      updateDraft({ objectives: e.target.value })
+                      handleGuardedUpdateDraft({ objectives: e.target.value })
                     }
-                    className="w-full p-2.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm"
+                    className="w-full p-2.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm disabled:opacity-65"
                   />
                 </div>
 
@@ -828,11 +1061,14 @@ export default function CoDevelopmentPage() {
                   </div>
                   <textarea
                     rows={3}
+                    disabled={isReadOnlyViewer}
                     value={draft.activitiesAndMethodology}
                     onChange={(e) =>
-                      updateDraft({ activitiesAndMethodology: e.target.value })
+                      handleGuardedUpdateDraft({
+                        activitiesAndMethodology: e.target.value,
+                      })
                     }
-                    className="w-full p-2.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm"
+                    className="w-full p-2.5 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm disabled:opacity-65"
                   />
                 </div>
 
@@ -857,11 +1093,14 @@ export default function CoDevelopmentPage() {
                     </div>
                     <textarea
                       rows={3}
+                      disabled={isReadOnlyViewer}
                       value={draft.disseminationPlan}
                       onChange={(e) =>
-                        updateDraft({ disseminationPlan: e.target.value })
+                        handleGuardedUpdateDraft({
+                          disseminationPlan: e.target.value,
+                        })
                       }
-                      className="w-full p-2 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm"
+                      className="w-full p-2 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm disabled:opacity-65"
                     />
                   </div>
                   <div className="p-3 rounded-sm border border-light-outline-variant bg-light-surface-container-low/30 flex flex-col gap-1">
@@ -884,11 +1123,14 @@ export default function CoDevelopmentPage() {
                     </div>
                     <textarea
                       rows={3}
+                      disabled={isReadOnlyViewer}
                       value={draft.sustainabilityPlan}
                       onChange={(e) =>
-                        updateDraft({ sustainabilityPlan: e.target.value })
+                        handleGuardedUpdateDraft({
+                          sustainabilityPlan: e.target.value,
+                        })
                       }
-                      className="w-full p-2 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm"
+                      className="w-full p-2 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm disabled:opacity-65"
                     />
                   </div>
                 </div>
@@ -1116,7 +1358,161 @@ export default function CoDevelopmentPage() {
             )}
 
             {activeTab === "versions_approvals" && (
-              <section className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-gutter-md sm:p-gutter-lg flex flex-col gap-4">
+              <section className="bg-light-surface-container-lowest border-2 border-light-primary-container rounded-sm p-gutter-md sm:p-gutter-lg flex flex-col gap-5">
+                {/* 1. Bekleyen Proje Davetleri */}
+                {incomingProjectInvites.length > 0 && (
+                  <div className="p-4 rounded-sm border-2 border-light-secondary/70 bg-gradient-to-br from-rose-50/85 via-white to-purple-50/75 flex flex-col gap-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-headline text-title-md text-light-on-surface">
+                        <FolderKanban className="w-5 h-5 text-light-secondary" />
+                        <span>
+                          Bekleyen Proje Davetleri ({incomingProjectInvites.length})
+                        </span>
+                      </span>
+                      <span className="text-[11.5px] text-light-on-surface-variant">
+                        Onayladığınızda ortak proje odası hemen açılır
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      {incomingProjectInvites.map((inv) => {
+                        const isBusy = busyInviteProjectId === inv.projectId;
+                        return (
+                          <div
+                            key={inv.id}
+                            className="p-3 rounded-sm bg-white border border-light-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                          >
+                            <div className="flex flex-col gap-0.5 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <strong className="text-body-md text-light-on-surface">
+                                  {inv.projectTitle || inv.actionCode}
+                                </strong>
+                                <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-light-secondary/15 text-light-secondary font-bold">
+                                  {inv.actionCode} ({inv.callYear})
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full bg-light-primary/10 text-light-primary font-label text-[11px]">
+                                  Yetki: {formatSharedRoleTr(inv.role)}
+                                </span>
+                              </div>
+                              <span className="text-body-sm text-light-on-surface-variant">
+                                Davet eden: <strong>{inv.inviterName}</strong> (
+                                {inv.inviterCountry})
+                                {inv.inviterInstitution
+                                  ? ` · ${inv.inviterInstitution}`
+                                  : ""}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  void handleProjectInviteAction(
+                                    inv.projectId,
+                                    "accepted"
+                                  )
+                                }
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-label text-label-sm transition-colors"
+                              >
+                                <Check className="w-4 h-4" />
+                                <span>Onayla ve Aç</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  void handleProjectInviteAction(
+                                    inv.projectId,
+                                    "declined"
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-light-outline-variant bg-white hover:border-light-error text-light-error disabled:opacity-60 font-label text-label-sm transition-colors"
+                              >
+                                <X className="w-4 h-4" />
+                                <span>Reddet</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* 2. Dahil Olduğum Ortak Projeler */}
+                <div className="p-4 rounded-sm border border-light-primary-container bg-light-surface-container-low/55 flex flex-col gap-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-headline text-title-md text-light-on-surface">
+                      <Users className="w-5 h-5 text-light-primary" />
+                      <span>
+                        Dahil Olduğum Ortak Projeler ({acceptedSharedProjects.length})
+                      </span>
+                    </span>
+                    <span className="text-[11.5px] text-light-on-surface-variant">
+                      Onayladığınız ortak Erasmus+ proje odaları
+                    </span>
+                  </div>
+
+                  {acceptedSharedProjects.length === 0 ? (
+                    <p className="text-body-sm text-light-on-surface-variant py-2">
+                      Henüz dâhil olduğunuz ortak proje bulunmuyor. Size gönderilen proje davetlerini onayladığınızda burada listelenir.
+                    </p>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      {acceptedSharedProjects.map((p) => {
+                        const isCurrentRoom = activeRoomCode === p.projectId;
+                        return (
+                          <div
+                            key={p.id}
+                            className={`p-3 rounded-sm bg-white border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                              isCurrentRoom
+                                ? "border-2 border-light-primary shadow-sm"
+                                : "border-light-outline-variant"
+                            }`}
+                          >
+                            <div className="flex flex-col gap-0.5 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <strong className="text-body-md text-light-on-surface">
+                                  {p.projectTitle || p.actionCode}
+                                </strong>
+                                <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-light-secondary/15 text-light-secondary font-bold">
+                                  {p.actionCode} ({p.callYear})
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full bg-light-primary/10 text-light-primary font-label text-[11px]">
+                                  Yetki: {formatSharedRoleTr(p.role)}
+                                </span>
+                                {isCurrentRoom && (
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-label text-[10.5px]">
+                                    Aktif Oda
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-body-sm text-light-on-surface-variant">
+                                Proje Sahibi: <strong>{p.inviterName}</strong> (
+                                {p.inviterCountry})
+                                {p.inviterInstitution
+                                  ? ` · ${p.inviterInstitution}`
+                                  : ""}
+                                {p.updatedAtLabel ? ` · ${p.updatedAtLabel}` : ""}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                joinCollaborativeRoom(p.projectId);
+                                setActiveTab("manual_form");
+                              }}
+                              className="shrink-0 px-3.5 py-1.5 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-sm transition-colors"
+                            >
+                              Projeyi Aç
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* 3. Kayıtlı Projelerim ve Sürüm Geçmişi */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-light-outline-variant">
                   <div>
                     <h2 className="font-headline text-title-md text-light-on-surface">
@@ -1129,8 +1525,9 @@ export default function CoDevelopmentPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
+                      disabled={isReadOnlyViewer}
                       onClick={() => setImportModalOpen(true)}
-                      className="em-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm font-label text-label-sm"
+                      className="em-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm font-label text-label-sm disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <FileUp className="w-4 h-4" aria-hidden="true" />
                       <span>
@@ -1140,11 +1537,13 @@ export default function CoDevelopmentPage() {
                     </button>
                     <button
                       type="button"
+                      disabled={isReadOnlyViewer}
                       onClick={() => {
+                        if (isReadOnlyViewer) return;
                         duplicateDraft();
                         setActiveTab("manual_form");
                       }}
-                      className="px-3 py-1.5 rounded-sm border border-light-primary text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors"
+                      className="px-3 py-1.5 rounded-sm border border-light-primary text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {t.duplicateActiveProjectBtn}
                     </button>
@@ -1157,14 +1556,16 @@ export default function CoDevelopmentPage() {
                 >
                   <input
                     type="text"
+                    disabled={isReadOnlyViewer}
                     value={versionNote}
                     onChange={(e) => setVersionNote(e.target.value)}
                     placeholder="Bu sürümde yapılan değişikliği kısaca not edin..."
-                    className="flex-1 px-3 py-2 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm"
+                    className="flex-1 px-3 py-2 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-body-sm disabled:opacity-60"
                   />
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm shrink-0"
+                    disabled={isReadOnlyViewer}
+                    className="px-4 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {t.saveProjectToVersionsBtn}
                   </button>
@@ -1195,12 +1596,14 @@ export default function CoDevelopmentPage() {
                       <div className="flex justify-end pt-1">
                         <button
                           type="button"
+                          disabled={isReadOnlyViewer}
                           onClick={() => {
+                            if (isReadOnlyViewer) return;
                             if (restoreVersionSnapshot(ver.id)) {
                               setActiveTab("manual_form");
                             }
                           }}
-                          className="px-3 py-1 rounded-sm bg-light-primary/10 border border-light-primary/40 text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors"
+                          className="px-3 py-1 rounded-sm bg-light-primary/10 border border-light-primary/40 text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {t.loadAndEditBtn}
                         </button>
