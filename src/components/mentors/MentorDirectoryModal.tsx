@@ -2,11 +2,13 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import {
   Award,
   Check,
   CheckCircle2,
   Clock,
+  CreditCard,
   Globe2,
   MessageSquare,
   Search,
@@ -94,6 +96,7 @@ export function MentorDirectoryModal({
   onAssigned,
 }: MentorDirectoryModalProps) {
   const titleId = useId();
+  const router = useRouter();
   const [mounted, setMounted] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -212,6 +215,31 @@ export function MentorDirectoryModal({
   const isGroup = scopeKind === "group";
   const ctaAssignLabel = isGroup ? "Mentörü Gruba Dahil Et" : "Mentörü Projeye Dahil Et";
   const alreadyAssignedLabel = isGroup ? "Gruba Dahil ✓" : "Projeye Dahil ✓";
+
+  const handleGoToPayment = () => {
+    const agreedFeeEur =
+      engagementType === "hourly"
+        ? selectedMentor.hourlyFeeEur
+        : selectedMentor.fullProjectFeeEur;
+    const returnTo =
+      typeof window !== "undefined"
+        ? `${window.location.pathname}${window.location.search}`
+        : scopeKind === "group"
+        ? `/gruplar/${encodeURIComponent(scopeKey.replace(/^group:/, ""))}`
+        : "/gelistirme?mode=manual";
+    const qs = new URLSearchParams({
+      mentorId: selectedMentor.id,
+      scopeKey,
+      scopeTitle,
+      scopeKind,
+      type: engagementType,
+      fee: String(agreedFeeEur),
+      note: scopeNote.trim(),
+      returnTo,
+    });
+    onClose();
+    router.push(`/odeme?${qs.toString()}`);
+  };
 
   const handleAssign = () => {
     if (selectedMentor.availability === "booked" && !selectedAssignment) return;
@@ -841,7 +869,7 @@ export function MentorDirectoryModal({
                       <CheckCircle2 className="h-4 w-4" />
                       {alreadyAssignedLabel}
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => {
@@ -856,10 +884,18 @@ export function MentorDirectoryModal({
                       <button
                         type="button"
                         onClick={handleAssign}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-blue-300 bg-white px-3.5 py-2 text-xs font-bold text-blue-700 transition hover:bg-blue-50"
                       >
                         <Check className="h-4 w-4" />
                         Paketi Güncelle
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleGoToPayment}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
+                      >
+                        <CreditCard className="h-4 w-4" />
+                        Ödeme Yap
                       </button>
                     </div>
                   </>
@@ -878,18 +914,18 @@ export function MentorDirectoryModal({
                     </span>
                     <button
                       type="button"
-                      onClick={handleAssign}
+                      onClick={handleGoToPayment}
                       disabled={selectedMentor.availability === "booked"}
                       className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-bold shadow-sm transition ${
                         selectedMentor.availability === "booked"
                           ? "cursor-not-allowed bg-slate-200 text-slate-500"
-                          : "bg-blue-600 text-white hover:bg-blue-700"
+                          : "bg-emerald-600 text-white hover:bg-emerald-700"
                       }`}
                     >
-                      <UserCheck className="h-4 w-4" />
+                      <CreditCard className="h-4 w-4" />
                       {selectedMentor.availability === "booked"
                         ? "Şu An Dolu"
-                        : ctaAssignLabel}
+                        : `Ödeme Yap ve ${ctaAssignLabel.replace(/^Mentörü /, "")}`}
                     </button>
                   </>
                 )}

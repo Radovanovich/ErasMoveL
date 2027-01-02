@@ -1,7 +1,16 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import { Check, Send, Trash2, X } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Check,
+  GripHorizontal,
+  MessageSquare,
+  Pin,
+  PinOff,
+  Send,
+  Trash2,
+  X,
+} from "lucide-react";
 import { FormSectionKey } from "@/lib/erasmus/form-workflow";
 
 export interface StepNoteBubbleItem {
@@ -24,8 +33,16 @@ export interface BubbleRecipientOption {
   subtitle?: string;
 }
 
+export interface BubblePinPosition {
+  x: number; // left px inside step card
+  y: number; // top px inside step card
+  pinned: boolean;
+}
+
 const BUBBLES_STORAGE_KEY = "erasmovel_note_bubbles_v1";
 const BUBBLES_CHANNEL = "erasmovel_note_bubbles_bc_v1";
+const PINS_STORAGE_KEY = "erasmovel_note_bubble_pins_v1";
+const PINS_CHANNEL = "erasmovel_note_bubble_pins_bc_v1";
 
 function normTr(value?: string | null): string {
   return (value || "").trim().toLocaleLowerCase("tr-TR");
@@ -90,6 +107,40 @@ export function subscribeBubblesChannel(
     window.removeEventListener("storage", onStorage);
     bc?.close();
   };
+}
+
+function loadAllPins(): Record<string, BubblePinPosition> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(PINS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object"
+      ? (parsed as Record<string, BubblePinPosition>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function savePinForStep(stepKey: FormSectionKey, pos: BubblePinPosition | null) {
+  if (typeof window === "undefined") return;
+  try {
+    const map = loadAllPins();
+    if (pos) {
+      map[stepKey] = pos;
+    } else {
+      delete map[stepKey];
+    }
+    window.localStorage.setItem(PINS_STORAGE_KEY, JSON.stringify(map));
+    if (typeof BroadcastChannel !== "undefined") {
+      const bc = new BroadcastChannel(PINS_CHANNEL);
+      bc.postMessage({ type: "PINS_SYNC", payload: map });
+      bc.close();
+    }
+  } catch {
+    // ignore storage errors
+  }
 }
 
 export function isBubbleVisibleToUser(
@@ -161,6 +212,7 @@ interface StepNoteBubbleDrawerProps {
   currentUserName: string;
   bubbles: StepNoteBubbleItem[];
   recipients: BubbleRecipientOption[];
+  onOpen?: () => void;
   onClose: () => void;
   onCreate: (targetUserName: string | null, text: string) => void;
   onMarkRead: (id: string) => void;
@@ -174,6 +226,7 @@ export function StepNoteBubbleDrawer({
   currentUserName,
   bubbles,
   recipients,
+  onOpen,
   onClose,
   onCreate,
   onMarkRead,
@@ -181,12 +234,46 @@ export function StepNoteBubbleDrawer({
 }: StepNoteBubbleDrawerProps) {
   const [target, setTarget] = useState<string>("__GENEL__");
   const [noteText, setNoteText] = useState("");
+  const [pinPos, setPinPos] = useState<BubblePinPosition | null>(null);
+  const [pinFeedback, setPinFeedback] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const dragStateRef = useRef<{
+    startClientX: number;
+    startClientY: number;
+    origX: number;
+    origY: number;
+    moved: boolean;
+  } | null>(null);
 
   const unreadCount = useMemo(
     () =>
       bubbles.filter((b) => isBubbleUnreadForUser(b, currentUserName)).length,
     [bubbles, currentUserName]
   );
+
+  // Adım değiştiğinde kaydedilmiş sabitleme konumunu yükle
+  useEffect(() => {
+    const map = loadAllPins();
+    setPinPos(map[stepKey] || null);
+    setPinFeedback(null);
+  }, [stepKey]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      bc = new BroadcastChannel(PINS_CHANNEL);
+      bc.onmessage = (ev) => {
+        if (ev.data?.type === "PINS_SYNC" && ev.data.payload) {
+          const updated = ev.data.payload[stepKey] as BubblePinPosition | undefined;
+          setPinPos(updated || null);
+        }
+      };
+    }
+    return () => bc?.close();
+  }, [stepKey]);
 
   useEffect(() => {
     if (!open) return;
@@ -197,7 +284,102 @@ export function StepNoteBubbleDrawer({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
+  const showBubblePin = !open && bubbles.length > 0;
+  if (!open && !showBubblePin) return null;
+
+  const startDrag = (e: React.PointerEvent<HTMLElement>) => {
+    if ((e.target as HTMLElement).closest("button, select, textarea, input")) {
+      return;
+    }
+    const el = rootRef.current;
+    const parent = el?.offsetParent as HTMLElement | null;
+    if (!el || !parent) return;
+
+    const elRect = el.getBoundingClientRect();
+    const parentRect = parent.getBoundingClientRect();
+
+    dragStateRef.current = {
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origX: pinPos ? pinPos.x : Math.max(8, elRect.left - parentRect.left),
+      origY: pinPos ? pinPos.y : Math.max(8, elRect.top - parentRect.top),
+      moved: false,
+    };
+    setIsDragging(true);
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const onDragMove = (e: React.PointerEvent<HTMLElement>) => {
+    const st = dragStateRef.current;
+    const parent = rootRef.current?.offsetParent as HTMLElement | null;
+    if (!st || !parent) return;
+
+    const dx = e.clientX - st.startClientX;
+    const dy = e.clientY - st.startClientY;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+      st.moved = true;
+    }
+
+    const maxX = Math.max(16, parent.clientWidth - (open ? 350 : 54));
+    const maxY = Math.max(16, parent.clientHeight - 54);
+    const nextX = Math.min(maxX, Math.max(8, Math.round(st.origX + dx)));
+    const nextY = Math.min(maxY, Math.max(8, Math.round(st.origY + dy)));
+
+    setPinPos({ x: nextX, y: nextY, pinned: Boolean(pinPos?.pinned) });
+  };
+
+  const endDrag = (e: React.PointerEvent<HTMLElement>, isCompactPin: boolean) => {
+    const st = dragStateRef.current;
+    if (!st) return;
+    try {
+      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore if not captured
+    }
+    dragStateRef.current = null;
+    setIsDragging(false);
+
+    if (st.moved && pinPos) {
+      // Taşıma bittiğinde yeni konumu kaydet
+      savePinForStep(stepKey, { x: pinPos.x, y: pinPos.y, pinned: true });
+      setPinPos({ x: pinPos.x, y: pinPos.y, pinned: true });
+    } else if (!st.moved && isCompactPin && onOpen) {
+      onOpen();
+    }
+  };
+
+  const handlePinHereAndCollapse = () => {
+    const el = rootRef.current;
+    const parent = el?.offsetParent as HTMLElement | null;
+    let nextPos = pinPos;
+    if (!nextPos && el && parent) {
+      const elRect = el.getBoundingClientRect();
+      const parentRect = parent.getBoundingClientRect();
+      nextPos = {
+        x: Math.max(8, Math.round(elRect.left - parentRect.left)),
+        y: Math.max(8, Math.round(elRect.top - parentRect.top)),
+        pinned: true,
+      };
+    } else if (nextPos) {
+      nextPos = { ...nextPos, pinned: true };
+    } else {
+      nextPos = { x: 24, y: 64, pinned: true };
+    }
+    setPinPos(nextPos);
+    savePinForStep(stepKey, nextPos);
+    setPinFeedback("Konuma sabitlendi ✓");
+    window.setTimeout(() => {
+      setPinFeedback(null);
+      onClose();
+    }, 550);
+  };
+
+  const handleResetPin = () => {
+    setPinPos(null);
+    savePinForStep(stepKey, null);
+    setPinFeedback("Varsayılan konuma alındı");
+    window.setTimeout(() => setPinFeedback(null), 1200);
+  };
 
   const submitCurrentNote = () => {
     const trimmed = noteText.trim();
@@ -212,23 +394,92 @@ export function StepNoteBubbleDrawer({
   };
 
   const currentInitials = getAuthorInitials(currentUserName);
+  const badgeCount = unreadCount > 0 ? unreadCount : bubbles.length;
 
+  // Konum stili: sabitlenmişse veya taşındıysa mutlak (left/top), yoksa sağ üst varsayılan
+  const positionStyle: React.CSSProperties | undefined = pinPos
+    ? { left: `${pinPos.x}px`, top: `${pinPos.y}px` }
+    : undefined;
+
+  // 1) KAPALI / SABİTLENMİŞ KOMPAKT MESAJ BALONCUĞU (üzerinde kırmızı nokta ile)
+  if (showBubblePin) {
+    return (
+      <div
+        ref={rootRef}
+        style={positionStyle}
+        onPointerDown={startDrag}
+        onPointerMove={onDragMove}
+        onPointerUp={(e) => endDrag(e, true)}
+        title="Mesajı görmek için tıklayın · Konumu değiştirmek için sürükleyin"
+        className={`absolute z-30 select-none touch-none ${
+          pinPos ? "" : "top-[60px] right-4"
+        } ${isDragging ? "cursor-grabbing scale-105" : "cursor-pointer"} transition-transform`}
+      >
+        <div
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onOpen?.();
+            }
+          }}
+          aria-label={`${stepTitle} — ${bubbles.length} not baloncuğu (${unreadCount} okunmamış). Açmak için tıklayın.`}
+          className="relative w-11 h-11 rounded-full bg-amber-400 hover:bg-amber-500 text-amber-950 border-2 border-white shadow-[0_8px_24px_rgba(180,83,9,0.38)] flex items-center justify-center transition-colors"
+        >
+          <MessageSquare className="w-5 h-5" aria-hidden="true" />
+          {/* Okunmamış / Mesaj sayısı kırmızı rozet */}
+          <span
+            className={`absolute -top-1 -right-1 min-w-[19px] h-[19px] px-1 rounded-full text-white font-mono text-[10px] font-bold flex items-center justify-center ring-2 ring-white shadow-sm ${
+              unreadCount > 0 ? "bg-red-600 animate-pulse" : "bg-red-500"
+            }`}
+          >
+            {badgeCount}
+          </span>
+          {pinPos?.pinned && (
+            <span
+              title="Bu konuma sabitlendi"
+              className="absolute -bottom-1 -left-1 w-4 h-4 rounded-full bg-light-primary text-white flex items-center justify-center ring-1 ring-white"
+            >
+              <Pin className="w-2.5 h-2.5" aria-hidden="true" />
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // 2) AÇIK, TAŞINABİLİR & SABİTLENEBİLİR WORD YORUM KUTUCUĞU
   return (
     <aside
+      ref={rootRef}
+      style={positionStyle}
       aria-label={`${stepTitle} yorum kutusu`}
       data-step-key={stepKey}
-      className="relative w-full sm:w-[340px] lg:w-[340px] sm:ml-auto"
+      className={`sm:absolute z-30 w-full sm:w-[348px] lg:w-[348px] ${
+        pinPos ? "" : "sm:top-[62px] sm:right-5 sm:ml-auto"
+      }`}
     >
-      {/* Word konuşma baloncuğu üst işaretçisi */}
-      <span
-        aria-hidden="true"
-        className="hidden sm:block absolute -top-1.5 right-6 w-3 h-3 bg-amber-50 border-t border-l border-amber-300/90 rotate-45 z-10 pointer-events-none"
-      />
-
-      <div className="rounded-lg bg-white border border-amber-300/90 border-l-4 border-l-amber-400 shadow-xl overflow-hidden flex flex-col">
-        {/* Kompakt Word Yorum Üst Çubuğu */}
-        <div className="px-3 py-2 bg-amber-50/80 border-b border-amber-200/80 flex items-center justify-between gap-1.5">
+      <div
+        className={`rounded-lg bg-white border border-amber-300/95 border-l-4 border-l-amber-400 shadow-2xl overflow-hidden flex flex-col ${
+          isDragging ? "ring-2 ring-amber-400/60" : ""
+        }`}
+      >
+        {/* Sürüklenebilir Word Yorum Üst Çubuğu */}
+        <div
+          onPointerDown={startDrag}
+          onPointerMove={onDragMove}
+          onPointerUp={(e) => endDrag(e, false)}
+          title="Bu kutuyu sayfanın istediğiniz noktasına sürükleyip sabitleyebilirsiniz"
+          className={`px-3 py-2 bg-amber-50/95 border-b border-amber-200/80 flex items-center justify-between gap-1.5 select-none touch-none ${
+            isDragging ? "cursor-grabbing" : "cursor-grab"
+          }`}
+        >
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
+            <GripHorizontal
+              className="w-4 h-4 text-amber-700/70 shrink-0"
+              aria-hidden="true"
+            />
             <span
               title={currentUserName}
               className="w-6 h-6 rounded-full bg-amber-500 text-white font-label text-[10px] font-bold inline-flex items-center justify-center shrink-0 shadow-xs"
@@ -244,7 +495,7 @@ export function StepNoteBubbleDrawer({
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
                 aria-label="Yorum alıcısı"
-                className="min-w-0 max-w-[195px] px-2 py-0.5 rounded-full border border-amber-300 bg-white text-[11.5px] font-medium text-light-on-surface outline-none focus:border-light-primary truncate cursor-pointer"
+                className="min-w-0 max-w-[140px] px-2 py-0.5 rounded-full border border-amber-300 bg-white text-[11.5px] font-medium text-light-on-surface outline-none focus:border-light-primary truncate cursor-pointer"
               >
                 <option value="__GENEL__">Tüm Ekip</option>
                 {recipients.map((r) => (
@@ -257,19 +508,31 @@ export function StepNoteBubbleDrawer({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
-            {unreadCount > 0 && (
-              <span
-                title={`${unreadCount} okunmamış yorum`}
-                className="min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white font-mono text-[9.5px] font-bold inline-flex items-center justify-center"
+            {pinPos && (
+              <button
+                type="button"
+                onClick={handleResetPin}
+                title="Sabitlemeyi kaldır (varsayılan konuma dön)"
+                aria-label="Sabitlemeyi kaldır"
+                className="w-6 h-6 rounded-full inline-flex items-center justify-center text-amber-800 hover:bg-amber-200/70 transition-colors"
               >
-                {unreadCount}
-              </span>
+                <PinOff className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
             )}
             <button
               type="button"
+              onClick={handlePinHereAndCollapse}
+              title="Bu konuma sabitle, kaydet ve baloncuk olarak küçült"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white font-label text-[10.5px] font-semibold transition-colors"
+            >
+              <Pin className="w-3 h-3" aria-hidden="true" />
+              <span>Sabitle</span>
+            </button>
+            <button
+              type="button"
               onClick={onClose}
-              aria-label="Yorum kutusunu kapat"
-              title="Kapat"
+              aria-label="Yorum kutusunu küçült"
+              title="Baloncuk olarak küçült"
               className="w-6 h-6 rounded-full inline-flex items-center justify-center text-light-on-surface-variant hover:bg-amber-200/60 hover:text-light-on-surface transition-colors"
             >
               <X className="w-3.5 h-3.5" />
@@ -277,10 +540,16 @@ export function StepNoteBubbleDrawer({
           </div>
         </div>
 
+        {pinFeedback && (
+          <div className="px-3 py-1 bg-emerald-50 border-b border-emerald-200 text-emerald-900 text-[11px] font-label text-center">
+            {pinFeedback}
+          </div>
+        )}
+
         {/* 2 Satırlık Kompakt Not Girişi */}
         <form
           onSubmit={handleSubmit}
-          className="p-2.5 bg-stone-50/50 border-b border-light-outline-variant/60 flex flex-col gap-1.5"
+          className="p-2.5 bg-stone-50/60 border-b border-light-outline-variant/60 flex flex-col gap-1.5"
         >
           <textarea
             rows={2}
@@ -316,7 +585,7 @@ export function StepNoteBubbleDrawer({
         {/* Mevcut Word Yorum Kartları */}
         {bubbles.length === 0 ? (
           <div className="px-3 py-2.5 text-[11.5px] text-light-on-surface-variant text-center">
-            Bu aşamada henüz düzenleme notu yok.
+            Üst çubuktan sürükleyip <strong>Sabitle</strong> diyerek istediğiniz noktaya bırakabilirsiniz.
           </div>
         ) : (
           <div className="max-h-[270px] overflow-y-auto divide-y divide-light-outline-variant/60">

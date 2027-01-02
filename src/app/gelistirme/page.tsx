@@ -5,15 +5,11 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
-  CheckSquare,
   Clock,
   Eye,
-  FileCheck2,
   FileUp,
   FolderKanban,
   GraduationCap,
-  History,
-  Layers,
   MessageSquarePlus,
   Plus,
   RefreshCw,
@@ -117,7 +113,6 @@ export default function CoDevelopmentPage() {
     draft,
     updateDraft,
     duplicateDraft,
-    resetDraftToTemplate,
     clearDraftToBlank,
     tasks,
     toggleTask,
@@ -392,6 +387,53 @@ export default function CoDevelopmentPage() {
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [mentorModalOpen, setMentorModalOpen] = useState(false);
+  const [newProjectSetupOpen, setNewProjectSetupOpen] = useState(false);
+  const [selectedNewAction, setSelectedNewAction] = useState<ActionCode>(
+    draft.actionCode
+  );
+  const [bottomReviewOpen, setBottomReviewOpen] = useState(false);
+
+  const NEW_PROJECT_CATEGORIES: Array<{
+    code: ActionCode;
+    title: string;
+    subtitle: string;
+  }> = [
+    {
+      code: "KA122-SCH",
+      title: "Okul Eğitimi Hareketliliği",
+      subtitle: "Kısa dönem öğrenci ve öğretmen hareketliliği (6–18 ay)",
+    },
+    {
+      code: "KA122-ADU",
+      title: "Yetişkin Eğitimi Hareketliliği",
+      subtitle: "Yetişkin öğreniciler ve eğitmenler için kısa dönem (6–18 ay)",
+    },
+    {
+      code: "KA121-VET",
+      title: "Akredite Mesleki Eğitim",
+      subtitle: "Mesleki eğitim akredite kurum hareketliliği",
+    },
+    {
+      code: "KA210-SCH",
+      title: "Küçük Ölçekli Okul Ortaklığı",
+      subtitle: "En az 2 ülkeden 30.000€ / 60.000€ götürü hibe ortaklığı",
+    },
+    {
+      code: "KA210-ADU",
+      title: "Küçük Ölçekli Yetişkin Ortaklığı",
+      subtitle: "Yetişkin eğitimi kurumları için sade ortaklık projesi",
+    },
+    {
+      code: "KA210-YOU",
+      title: "Küçük Ölçekli Gençlik Ortaklığı",
+      subtitle: "Gençlik dernek ve grupları için uluslararası ortaklık",
+    },
+    {
+      code: "KA220-SCH",
+      title: "İş Birliği Ortaklıkları",
+      subtitle: "En az 3 ülkeden 120.000€–400.000€ kapsamlı iş birliği (12–36 ay)",
+    },
+  ];
 
   const mentorScopeKey = `project:${draft.id || activeRoomCode}`;
   const { assigned: projectMentors } = useAssignedMentors(mentorScopeKey);
@@ -416,11 +458,18 @@ export default function CoDevelopmentPage() {
         joinRoomRef.current(roomParam);
       }
 
-      if (params.get("completed") === "1") {
-        setActiveTab("ai_review");
+      if (params.get("new") === "1") {
+        setNewProjectSetupOpen(true);
+        setActiveTab("manual_form");
+      } else if (params.get("completed") === "1") {
+        setNewProjectSetupOpen(false);
+        setActiveTab("manual_form");
+        setBottomReviewOpen(true);
       } else if (modeParam === "ai") {
+        setNewProjectSetupOpen(false);
         setActiveTab("ai_builder");
       } else if (modeParam === "manual" || openBubblesParam === "1") {
+        setNewProjectSetupOpen(false);
         setActiveTab("manual_form");
       }
 
@@ -490,31 +539,6 @@ export default function CoDevelopmentPage() {
     } finally {
       setBusyInviteProjectId(null);
     }
-  };
-
-  const handleChangeActionRulesOnly = (
-    nextAction: ActionCode,
-    nextYear: CallYear
-  ) => {
-    if (isReadOnlyViewer) return;
-    const spec = getActionRuleSpec(nextAction, nextYear);
-    const clampedDuration = Math.min(
-      spec.durationMonths.max,
-      Math.max(spec.durationMonths.min, draft.durationMonths)
-    );
-    const nextLump =
-      spec.budgetModel === "lump_sum"
-        ? spec.lumpSumTiersEur?.includes(draft.selectedLumpSumEur)
-          ? draft.selectedLumpSumEur
-          : spec.lumpSumTiersEur?.[0] ?? 60000
-        : draft.selectedLumpSumEur;
-
-    updateDraft({
-      actionCode: nextAction,
-      callYear: nextYear,
-      durationMonths: clampedDuration,
-      selectedLumpSumEur: nextLump,
-    });
   };
 
   const handleRunAiReview = async () => {
@@ -683,6 +707,7 @@ export default function CoDevelopmentPage() {
         normalized
       );
     }
+    setNewProjectSetupOpen(false);
     setActiveTab("manual_form");
     setActiveManualStep("call_context");
     setImportModalOpen(false);
@@ -827,24 +852,15 @@ export default function CoDevelopmentPage() {
         >
           <ActiveVariantBanner
             draft={draft}
-            onChangeActionRulesOnly={handleChangeActionRulesOnly}
-            onResetToActionTemplate={(ac, yr) => {
-              if (isReadOnlyViewer) return;
-              resetDraftToTemplate(ac, yr);
-            }}
-            onClearDraftToBlank={(ac, yr) => {
-              if (isReadOnlyViewer) return;
-              clearDraftToBlank(ac, yr);
-            }}
             onSaveSnapshot={() => {
               if (isReadOnlyViewer) return;
               saveVersionSnapshot(
                 `Resmî form kaydı (%${completeness.overallPct} dolu · ${draft.actionCode})`
               );
             }}
-            onOpenImport={() => {
-              if (isReadOnlyViewer) return;
-              setImportModalOpen(true);
+            onOpenNewProject={() => {
+              setSelectedNewAction(draft.actionCode);
+              setNewProjectSetupOpen(true);
             }}
             onSaveDraft={() => {
               if (isReadOnlyViewer) return;
@@ -929,100 +945,106 @@ export default function CoDevelopmentPage() {
           </div>
         )}
 
-        {/* Üst Mod Sekmeleri */}
-        <nav
-          aria-label="Proje Geliştirme Modları"
-          className="bg-light-surface-container-lowest border border-light-primary-container rounded-sm px-2 sm:px-4 pt-2 flex flex-wrap items-center gap-1.5"
-        >
-          <button
-            type="button"
-            onClick={() => setActiveTab("manual_form")}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 font-label text-label-md transition-colors ${
-              activeTab === "manual_form"
-                ? "border-light-primary text-light-primary"
-                : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
-            }`}
+        {/* Yeni Proje Başlangıç Ekranı (Kategori Seçimi + İçe Aktar) */}
+        {newProjectSetupOpen ? (
+          <section
+            aria-label="Yeni Proje Oluştur"
+            className="em-glass-panel bg-light-surface-container-lowest/95 border-2 border-light-primary-container rounded-md p-gutter-md sm:p-gutter-lg flex flex-col gap-5"
           >
-            <FileCheck2 className="w-4 h-4" aria-hidden="true" />
-            <span>{t.tabManualForm}</span>
-          </button>
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-light-outline-variant">
+              <div className="flex flex-col gap-1">
+                <h2 className="font-headline text-title-lg text-light-on-surface">
+                  Yeni Proje Geliştir
+                </h2>
+                <p className="text-body-sm text-light-on-surface-variant">
+                  Başlamak istediğiniz proje kategorisini seçin veya elinizdeki PDF / Word taslağını içeri aktarın.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNewProjectSetupOpen(false)}
+                className="px-3 py-1.5 rounded-sm border border-light-outline-variant bg-white hover:border-light-primary text-body-sm font-label text-light-on-surface-variant hover:text-light-primary"
+              >
+                Mevcut Projeye Dön
+              </button>
+            </div>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab("ai_builder")}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 font-label text-label-md transition-colors ${
-              activeTab === "ai_builder"
-                ? "border-light-primary text-light-primary"
-                : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
-            }`}
-          >
-            <Sparkles className="w-4 h-4" aria-hidden="true" />
-            <span>
-              {t.tabAiBuilder}
-              {hasPendingAiProposals ? " •" : ""}
-            </span>
-          </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {NEW_PROJECT_CATEGORIES.map((cat) => {
+                const selected = selectedNewAction === cat.code;
+                return (
+                  <button
+                    key={cat.code}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setSelectedNewAction(cat.code)}
+                    className={`text-left p-4 rounded-md border flex flex-col gap-1.5 transition-all ${
+                      selected
+                        ? "border-2 border-light-primary bg-light-primary/[0.07] shadow-sm"
+                        : "border-light-outline-variant bg-white hover:border-light-primary/60 hover:shadow-sm"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`font-mono text-[11px] font-bold px-2 py-0.5 rounded-sm ${
+                          selected
+                            ? "bg-light-primary text-white"
+                            : "bg-light-surface-container text-light-primary"
+                        }`}
+                      >
+                        {cat.code}
+                      </span>
+                      {selected && (
+                        <CheckCircle2
+                          className="w-4 h-4 text-light-primary shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </div>
+                    <strong className="font-headline text-title-md text-light-on-surface">
+                      {cat.title}
+                    </strong>
+                    <span className="text-[12px] text-light-on-surface-variant leading-snug">
+                      {cat.subtitle}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab("canvas")}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 font-label text-label-md transition-colors ${
-              activeTab === "canvas"
-                ? "border-light-primary text-light-primary"
-                : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
-            }`}
-          >
-            <Layers className="w-4 h-4" aria-hidden="true" />
-            <span>{t.tabCanvas}</span>
-          </button>
+            <div className="pt-3 border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-3">
+              <button
+                type="button"
+                disabled={isReadOnlyViewer}
+                onClick={() => setImportModalOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-sm border border-light-primary/60 bg-light-primary/10 text-light-primary hover:bg-light-primary hover:text-white font-label text-label-md transition-colors disabled:opacity-50"
+              >
+                <FileUp className="w-4 h-4" aria-hidden="true" />
+                <span>
+                  {(t as unknown as Record<string, string>).importProjectBtn ||
+                    "PDF / Word Proje İçe Aktar"}
+                </span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab("ai_review")}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 font-label text-label-md transition-colors ${
-              activeTab === "ai_review"
-                ? "border-light-secondary text-light-secondary"
-                : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
-            }`}
-          >
-            <TrendingUp className="w-4 h-4" aria-hidden="true" />
-            <span>{t.tabAiReview}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("tasks_calendar")}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 font-label text-label-md transition-colors ${
-              activeTab === "tasks_calendar"
-                ? "border-light-primary text-light-primary"
-                : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
-            }`}
-          >
-            <CheckSquare className="w-4 h-4" aria-hidden="true" />
-            <span>{t.tabTasks}</span>
-          </button>
-
-          <button
-            id="projelerim"
-            type="button"
-            onClick={() => setActiveTab("versions_approvals")}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 border-b-2 font-label text-label-md transition-colors ${
-              activeTab === "versions_approvals"
-                ? "border-light-primary text-light-primary"
-                : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
-            }`}
-          >
-            <History className="w-4 h-4" aria-hidden="true" />
-            <span>{t.tabVersions}</span>
-            {incomingProjectInvites.length > 0 && (
-              <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-light-secondary text-white font-mono text-[10px] font-bold">
-                {incomingProjectInvites.length}
-              </span>
-            )}
-          </button>
-        </nav>
-
-        {/* Ana Sekme İçerikleri + Alt Yorum Paneli (Tam genişlik, sıkışmasız) */}
+              <button
+                type="button"
+                onClick={() => {
+                  clearDraftToBlank(selectedNewAction, 2027);
+                  setActiveManualStep("call_context");
+                  setActiveTab("manual_form");
+                  setNewProjectSetupOpen(false);
+                  setDraftSavedBanner(
+                    `${selectedNewAction} kategorisinde yeni boş proje açıldı.`
+                  );
+                }}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-tertiary font-label text-label-md transition-colors"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                <span>{selectedNewAction} ile Yeni Proje Aç</span>
+              </button>
+            </div>
+          </section>
+        ) : (
         <div className="flex flex-col gap-gutter-md min-w-0">
           <div className="min-w-0">
             {activeTab === "manual_form" && (
@@ -1052,6 +1074,127 @@ export default function CoDevelopmentPage() {
                   onDeleteNoteBubble={handleDeleteNoteBubble}
                   openBubblesSignal={openBubblesSignal}
                 />
+
+                {/* Alt Bölüm: Projeyi Tamamlandıktan Sonra Yapay Zekâ Değerlendirmesi */}
+                <section className="mt-4 em-glass-panel bg-light-surface-container-lowest/95 border border-light-primary-container rounded-md p-4 flex flex-col gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <TrendingUp className="w-5 h-5 text-light-secondary shrink-0" />
+                      <div>
+                        <h3 className="font-headline text-title-md text-light-on-surface">
+                          Proje Değerlendirmesi (Kabul / Ret İncelemesi)
+                        </h3>
+                        <p className="text-[12px] text-light-on-surface-variant">
+                          Projenizi tamamladıktan sonra {draft.actionCode} ölçütlerine göre yapay zekâ değerlendirmesi alın.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={reviewLoading}
+                      onClick={() => {
+                        setBottomReviewOpen(true);
+                        void handleRunAiReview();
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-light-secondary text-white hover:opacity-95 font-label text-label-sm transition-opacity disabled:opacity-60"
+                    >
+                      {reviewLoading ? (
+                        <>
+                          <RefreshCw className="w-4 h-4 animate-spin" />
+                          <span>Değerlendiriliyor...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-4 h-4" />
+                          <span>
+                            {reviewResult ? "Yeniden Değerlendir" : "Projeyi Değerlendir"}
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {reviewError && (
+                    <div className="p-3 rounded-sm bg-red-50 border border-light-error text-red-950 text-body-sm flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 shrink-0" />
+                      <span>{reviewError}</span>
+                    </div>
+                  )}
+
+                  {bottomReviewOpen && reviewResult && (
+                    <div className="pt-2 border-t border-light-outline-variant flex flex-col gap-4">
+                      <div className="p-4 rounded-sm bg-light-surface-container-lowest border border-light-primary-container grid grid-cols-1 md:grid-cols-[180px_1fr] gap-4 items-center">
+                        <div className="flex flex-col items-center justify-center p-3 rounded-sm bg-light-surface-container-low border border-light-outline-variant text-center">
+                          <span className="font-mono text-[11px] uppercase text-light-on-surface-variant">
+                            Tahmini Kabul Uyumu
+                          </span>
+                          <span className="font-headline text-4xl font-bold mt-1 text-light-primary">
+                            %{reviewResult.estimatedAcceptancePct}
+                          </span>
+                          <span className="font-label text-label-sm text-light-on-surface mt-1">
+                            {reviewResult.verdictLabelTr}
+                          </span>
+                        </div>
+                        <div className="flex flex-col gap-2">
+                          <p className="text-body-sm text-light-on-surface">
+                            {reviewResult.summaryTr}
+                          </p>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {reviewResult.criterionBreakdown.map((item, i) => (
+                              <div
+                                key={i}
+                                className="p-2 rounded-sm bg-light-surface-container-low/70 border border-light-outline-variant flex flex-col gap-0.5"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-label text-label-sm">
+                                    {item.criterionTr}
+                                  </span>
+                                  <span className="font-mono text-mono-sm font-bold text-light-primary">
+                                    {item.estimatedPoints}/{item.maxPoints}
+                                  </span>
+                                </div>
+                                <span className="text-[11px] text-light-on-surface-variant">
+                                  {item.commentTr}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div className="p-3.5 rounded-sm bg-green-50/60 border border-green-700/30 flex flex-col gap-1.5">
+                          <strong className="font-label text-label-sm text-green-900 flex items-center gap-1.5">
+                            <ThumbsUp className="w-4 h-4" />
+                            <span>Güçlü Yönler</span>
+                          </strong>
+                          <ul className="flex flex-col gap-1 text-body-sm text-green-950">
+                            {reviewResult.pros.map((pro, idx) => (
+                              <li key={idx} className="flex items-start gap-1.5">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-green-700 shrink-0 mt-0.5" />
+                                <span>{pro}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                        <div className="p-3.5 rounded-sm bg-amber-50/70 border border-amber-600/40 flex flex-col gap-1.5">
+                          <strong className="font-label text-label-sm text-amber-950 flex items-center gap-1.5">
+                            <ThumbsDown className="w-4 h-4" />
+                            <span>Eksikler &amp; Ret Riskleri</span>
+                          </strong>
+                          <ul className="flex flex-col gap-1 text-body-sm text-amber-950">
+                            {reviewResult.cons.map((con, idx) => (
+                              <li key={idx} className="flex items-start gap-1.5">
+                                <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
+                                <span>{con}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </section>
               </div>
             )}
 
@@ -1761,6 +1904,7 @@ export default function CoDevelopmentPage() {
             </form>
           </section>
         </div>
+        )}
       </main>
 
       {/* Her Form Adımı İçin Erişilebilir Örnek Yan Çekmecesi */}

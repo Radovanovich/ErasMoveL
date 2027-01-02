@@ -1192,34 +1192,32 @@ export function ManualFormEditor({
           </div>
         </header>
 
-        {/* Microsoft Word Tarzı Sağ Üst Kenar Yorum Kutucuğu */}
-        {bubbleDrawerOpen &&
-          onCreateNoteBubble &&
+        {/* Taşınabilir, Sabitlenebilir Word Tarzı Yorum Kutucuğu & Kompakt Baloncuk İğnesi */}
+        {onCreateNoteBubble &&
           onMarkNoteBubbleRead &&
           onDeleteNoteBubble && (
-            <div className="sm:absolute sm:top-[62px] sm:right-5 z-30 w-full sm:w-[340px] lg:w-[340px] sm:ml-auto">
-              <StepNoteBubbleDrawer
-                open={bubbleDrawerOpen}
-                stepKey={currentStep.key}
-                stepTitle={currentStep.titleTr}
-                currentUserName={currentUserName}
-                bubbles={noteBubbles.filter(
-                  (b) => b.stepKey === currentStep.key
-                )}
-                recipients={noteRecipients}
-                onClose={() => setBubbleDrawerOpen(false)}
-                onCreate={(target, text) =>
-                  onCreateNoteBubble(
-                    currentStep.key,
-                    currentStep.titleTr,
-                    target,
-                    text
-                  )
-                }
-                onMarkRead={onMarkNoteBubbleRead}
-                onDelete={onDeleteNoteBubble}
-              />
-            </div>
+            <StepNoteBubbleDrawer
+              open={bubbleDrawerOpen}
+              stepKey={currentStep.key}
+              stepTitle={currentStep.titleTr}
+              currentUserName={currentUserName}
+              bubbles={noteBubbles.filter(
+                (b) => b.stepKey === currentStep.key
+              )}
+              recipients={noteRecipients}
+              onOpen={() => setBubbleDrawerOpen(true)}
+              onClose={() => setBubbleDrawerOpen(false)}
+              onCreate={(target, text) =>
+                onCreateNoteBubble(
+                  currentStep.key,
+                  currentStep.titleTr,
+                  target,
+                  text
+                )
+              }
+              onMarkRead={onMarkNoteBubbleRead}
+              onDelete={onDeleteNoteBubble}
+            />
           )}
 
         {/* ADIM 1: Çağrı ve Proje Bilgileri */}
