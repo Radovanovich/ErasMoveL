@@ -881,7 +881,7 @@ export function ManualFormEditor({
                         alignBottom ? "bottom-0" : "top-0"
                       }`}
                     >
-                      <div className="w-72 rounded-md bg-light-surface-container-lowest/98 backdrop-blur-md border border-light-primary-container shadow-xl p-3 flex flex-col gap-2 text-left">
+                      <div className="w-72 rounded-md bg-light-surface-container-lowest/90 backdrop-blur-md border border-light-primary-container shadow-xl p-3 flex flex-col gap-2 text-left">
                         <div className="flex items-center justify-between gap-2">
                           <button
                             type="button"

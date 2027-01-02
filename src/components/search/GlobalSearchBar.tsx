@@ -587,7 +587,7 @@ export function GlobalSearchBar({
           id={id}
           type="text"
           role="combobox"
-          aria-expanded={isOpen}
+          aria-expanded={isOpen && queryText.trim().length > 0}
           aria-controls={`${id}-listbox`}
           aria-autocomplete="list"
           autoComplete="off"
@@ -613,13 +613,13 @@ export function GlobalSearchBar({
         )}
       </form>
 
-      {/* Canlı Global Arama & Keşif Açılır Paneli */}
-      {isOpen && (
+      {/* Canlı Global Arama Açılır Paneli (yalnızca yazılmaya başlandığında açılır) */}
+      {isOpen && queryText.trim().length > 0 && (
         <div
           id={`${id}-listbox`}
           role="listbox"
           aria-label="Global arama sonuçları"
-          className={`absolute left-0 mt-1.5 z-50 rounded-md border border-light-primary-container/80 bg-white/98 backdrop-blur-xl shadow-[0_18px_48px_-12px_rgba(38,35,53,0.28)] flex flex-col overflow-hidden ${
+          className={`absolute left-0 mt-1.5 z-50 rounded-md border border-light-primary-container/90 bg-white/90 backdrop-blur-xl shadow-[0_18px_48px_-12px_rgba(38,35,53,0.32)] flex flex-col overflow-hidden ${
             variant === "desktop"
               ? "w-[min(490px,calc(100vw-24px))]"
               : "w-full"
