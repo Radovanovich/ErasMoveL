@@ -11,6 +11,7 @@ import {
   FileCheck2,
   FileUp,
   FolderKanban,
+  GraduationCap,
   History,
   Layers,
   MessageSquarePlus,
@@ -18,6 +19,7 @@ import {
   RefreshCw,
   ShieldAlert,
   Sparkles,
+  Star,
   ThumbsDown,
   ThumbsUp,
   TrendingUp,
@@ -27,6 +29,8 @@ import {
 import { AppShell } from "@/components/layout/AppShell";
 import { ActiveVariantBanner } from "@/components/erasmus/ActiveVariantBanner";
 import { ProjectShareModal } from "@/components/collaboration/ProjectShareModal";
+import { MentorDirectoryModal } from "@/components/mentors/MentorDirectoryModal";
+import { formatFeeEur, useAssignedMentors } from "@/lib/mentors/mentor-data";
 import {
   ProjectImportMeta,
   ProjectImportModal,
@@ -387,6 +391,10 @@ export default function CoDevelopmentPage() {
   );
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [mentorModalOpen, setMentorModalOpen] = useState(false);
+
+  const mentorScopeKey = `project:${draft.id || activeRoomCode}`;
+  const { assigned: projectMentors } = useAssignedMentors(mentorScopeKey);
 
   const activeRoomCodeRef = useRef(activeRoomCode);
   activeRoomCodeRef.current = activeRoomCode;
@@ -849,8 +857,64 @@ export default function CoDevelopmentPage() {
               if (isReadOnlyViewer) return;
               setShareModalOpen(true);
             }}
+            onOpenMentor={() => setMentorModalOpen(true)}
+            assignedMentorCount={projectMentors.length}
           />
         </div>
+
+        {/* Aktif Mentör Şeridi (yalnızca mentör atandığında gösterilir) */}
+        {projectMentors.length > 0 && (
+          <section
+            aria-label="Projeye Atanan Mentörler"
+            className="px-3.5 py-2 rounded-md border border-amber-300/80 bg-gradient-to-r from-amber-50/90 via-white to-violet-50/60 flex flex-wrap items-center justify-between gap-2.5 text-body-sm"
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
+              <span className="inline-flex items-center gap-1.5 text-amber-900 font-label text-label-sm shrink-0">
+                <GraduationCap className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+                <span>Mentör:</span>
+              </span>
+              {projectMentors.map((m) => (
+                <div
+                  key={m.id}
+                  className="inline-flex flex-wrap items-center gap-1.5 px-2 py-0.5 rounded-full bg-white border border-amber-200 text-[12px]"
+                >
+                  <strong className="text-light-on-surface">{m.mentorName}</strong>
+                  <span className="text-light-on-surface-variant">
+                    · {m.engagementType === "hourly" ? "Saatlik" : "Tam Proje Paketi"}
+                  </span>
+                  <span className="font-mono font-semibold text-amber-900">
+                    {formatFeeEur(m.agreedFeeEur)}
+                  </span>
+                  {typeof m.userRating === "number" && m.userRating > 0 && (
+                    <span
+                      className="inline-flex items-center gap-0.5 text-amber-500"
+                      aria-label={`Puan: ${m.userRating} / 5`}
+                    >
+                      {Array.from({ length: 5 }).map((_, idx) => (
+                        <Star
+                          key={idx}
+                          className={`w-3 h-3 ${
+                            idx < (m.userRating ?? 0)
+                              ? "fill-amber-400 text-amber-500"
+                              : "text-amber-200"
+                          }`}
+                          aria-hidden="true"
+                        />
+                      ))}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setMentorModalOpen(true)}
+              className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-sm border border-amber-500/70 bg-white hover:bg-amber-50 text-amber-900 font-label text-[11.5px] transition-colors"
+            >
+              <span>Mentörü Yönet / Puanla</span>
+            </button>
+          </section>
+        )}
 
         {draftSavedBanner && (
           <div className="p-2.5 rounded-sm bg-emerald-50 border border-emerald-700/30 text-emerald-950 text-body-sm flex items-center justify-between gap-2">
@@ -1723,6 +1787,20 @@ export default function CoDevelopmentPage() {
         defaultCallYear={draft.callYear}
         onClose={() => setImportModalOpen(false)}
         onImportProject={handleImportProject}
+      />
+
+      <MentorDirectoryModal
+        open={mentorModalOpen}
+        onClose={() => setMentorModalOpen(false)}
+        scopeKey={mentorScopeKey}
+        scopeTitle={draft.title || draft.actionCode}
+        scopeKind="project"
+        defaultActionCode={draft.actionCode}
+        onAssigned={(rec) =>
+          setDraftSavedBanner(
+            `${rec.mentorName} projeye mentör olarak dahil edildi (${formatFeeEur(rec.agreedFeeEur)}).`
+          )
+        }
       />
     </AppShell>
   );

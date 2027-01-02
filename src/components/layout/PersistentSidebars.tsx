@@ -12,6 +12,7 @@ import {
   ExternalLink,
   FileText,
   FolderKanban,
+  GraduationCap,
   LogIn,
   Map as MapIcon,
   MessageSquare,
@@ -22,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { MiniEuropeMapCard } from "@/components/map/MiniEuropeMapCard";
+import { MentorDirectoryModal } from "@/components/mentors/MentorDirectoryModal";
 import {
   CustomProjectGroup,
   FriendsAndGroupsModal,
@@ -132,6 +134,7 @@ export function PersistentWorkspaceShell({
   const router = useRouter();
   const {
     locale,
+    draft,
     versions,
     profile,
     colleagues,
@@ -153,6 +156,7 @@ export function PersistentWorkspaceShell({
   const [calendarMonth, setCalendarMonth] = useState<"feb" | "may">("feb");
   const [socialModalOpen, setSocialModalOpen] = useState(false);
   const [socialModalMode, setSocialModalMode] = useState<SocialModalMode>("friends");
+  const [mentorModalOpen, setMentorModalOpen] = useState(false);
   const [mobileDrawer, setMobileDrawer] = useState<"map" | "calendar" | null>(null);
   const [busyProjectInviteId, setBusyProjectInviteId] = useState<string | null>(null);
 
@@ -308,6 +312,15 @@ export function PersistentWorkspaceShell({
                 <MessageSquare className="w-4 h-4 text-light-tertiary shrink-0" aria-hidden="true" />
                 <span className="font-label text-label-md">{t.messages}</span>
               </Link>
+
+              <button
+                type="button"
+                onClick={() => setMentorModalOpen(true)}
+                className="w-full flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm border border-amber-200/80 bg-gradient-to-r from-amber-50/80 to-violet-50/70 text-amber-950 hover:from-amber-100/90 hover:to-violet-100/80 hover:border-amber-300 transition-colors text-left"
+              >
+                <GraduationCap className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+                <span className="font-label text-label-md">Mentör Desteği</span>
+              </button>
 
               <a
                 href="https://erasmus-plus.ec.europa.eu/erasmus-programme-guide"
@@ -777,6 +790,15 @@ export function PersistentWorkspaceShell({
           setSocialModalOpen(false);
           handleOpenGroupInEditor(grp);
         }}
+      />
+
+      <MentorDirectoryModal
+        open={mentorModalOpen}
+        onClose={() => setMentorModalOpen(false)}
+        scopeKey={`project:${draft.id || "main"}`}
+        scopeTitle={draft.title || draft.actionCode}
+        scopeKind="project"
+        defaultActionCode={draft.actionCode}
       />
     </>
   );

@@ -10,17 +10,20 @@ import {
   Copy,
   Crown,
   FolderPlus,
+  GraduationCap,
   Layers,
   MessageSquare,
   Plus,
   Search,
   ShieldCheck,
+  Star,
   Trash2,
   UserPlus,
   Users,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useSyncedGroups } from "@/components/layout/PersistentSidebars";
+import { MentorDirectoryModal } from "@/components/mentors/MentorDirectoryModal";
 import {
   ERASMUS_GROUP_ROLES,
   GroupMemberEntry,
@@ -29,8 +32,9 @@ import {
 } from "@/components/social/FriendsAndGroupsModal";
 import { useErasMoveL } from "@/context/ErasMoveLContext";
 import { ActionCode, CallYear } from "@/lib/erasmus/rules";
+import { formatFeeEur, useAssignedMentors } from "@/lib/mentors/mentor-data";
 
-type GroupTab = "projects" | "members" | "tasks";
+type GroupTab = "projects" | "members" | "tasks" | "mentor";
 
 const ACTION_CODES: ActionCode[] = [
   "KA122-SCH",
@@ -56,8 +60,11 @@ export default function GroupWorkspacePage() {
   } = useErasMoveL();
 
   const [tab, setTab] = useState<GroupTab>("projects");
+  const [mentorModalOpen, setMentorModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [memberQuery, setMemberQuery] = useState("");
+  const { assigned: groupMentors, remove: removeGroupMentor } =
+    useAssignedMentors(`group:${groupId}`);
 
   // New group project form (strictly separate from personal projects)
   const [projTitle, setProjTitle] = useState("");
@@ -363,6 +370,19 @@ export default function GroupWorkspacePage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMentorModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm font-label text-label-sm border border-amber-300 bg-gradient-to-r from-amber-50 to-violet-50 text-amber-950 hover:from-amber-100 hover:to-violet-100 hover:border-amber-400 transition-colors"
+                  >
+                    <GraduationCap className="w-4 h-4 text-amber-700" />
+                    <span>Mentör Dahil Et</span>
+                    {groupMentors.length > 0 && (
+                      <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-600 text-white font-mono text-[10px] leading-none">
+                        {groupMentors.length}
+                      </span>
+                    )}
+                  </button>
                   <Link
                     href={`/mesajlar?tab=group&group=${encodeURIComponent(group.id)}`}
                     className="em-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm font-label text-label-sm"
@@ -422,6 +442,18 @@ export default function GroupWorkspacePage() {
                 >
                   <ClipboardList className="w-4 h-4" />
                   <span>Görevler ({tasks.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab("mentor")}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm font-label text-label-sm border transition-colors ${
+                    tab === "mentor"
+                      ? "bg-amber-600 text-white border-amber-600"
+                      : "bg-white/85 text-amber-950 border-amber-300/80 hover:border-amber-500"
+                  }`}
+                >
+                  <GraduationCap className="w-4 h-4" />
+                  <span>Mentör ({groupMentors.length})</span>
                 </button>
               </div>
             </header>
@@ -820,6 +852,186 @@ export default function GroupWorkspacePage() {
                 )}
               </section>
             )}
+            {/* SEKME 4: MENTÖR */}
+            {tab === "mentor" && (
+              <section className="em-glass-panel rounded-md p-gutter-md sm:p-gutter-lg flex flex-col gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <GraduationCap className="w-5 h-5 text-amber-700" />
+                    <h2 className="font-title text-title-md text-light-on-surface">
+                      Grup Mentör Desteği ({groupMentors.length})
+                    </h2>
+                  </div>
+                  {groupMentors.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setMentorModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm font-label text-label-sm border border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 transition-colors"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Yeni Mentör Dahil Et</span>
+                    </button>
+                  )}
+                </div>
+
+                {groupMentors.length === 0 ? (
+                  <div className="rounded-md border border-dashed border-amber-300 bg-gradient-to-br from-amber-50/70 via-white to-violet-50/50 p-gutter-lg text-center flex flex-col items-center gap-3">
+                    <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center">
+                      <GraduationCap className="w-6 h-6" />
+                    </div>
+                    <div className="max-w-lg flex flex-col gap-1">
+                      <h3 className="font-title text-title-md text-light-on-surface">
+                        Bu gruba henüz bir mentör dahil edilmedi
+                      </h3>
+                      <p className="text-body-sm text-light-on-surface-variant">
+                        Proje grupları; başvuru metni yazımı, bütçe planlaması ve
+                        kalite kontrol süreçlerinde rehberlik almak için ücretli
+                        Erasmus+ mentörlerini gruba davet edebilir.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setMentorModalOpen(true)}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-sm font-label text-label-sm bg-gradient-to-r from-amber-600 to-violet-600 text-white hover:from-amber-700 hover:to-violet-700 transition-colors shadow-sm"
+                    >
+                      <GraduationCap className="w-4 h-4" />
+                      <span>Mentörleri İncele ve Dahil Et</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {groupMentors.map((m) => {
+                      const statusLabel =
+                        m.status === "active"
+                          ? "Aktif"
+                          : m.status === "completed"
+                            ? "Tamamlandı"
+                            : "Talep Gönderildi";
+                      const statusClass =
+                        m.status === "active"
+                          ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                          : m.status === "completed"
+                            ? "bg-slate-100 text-slate-700 border-slate-200"
+                            : "bg-amber-50 text-amber-800 border-amber-200";
+
+                      return (
+                        <div
+                          key={m.id}
+                          className="p-4 rounded-md bg-white/95 border border-light-outline-variant shadow-sm flex flex-col gap-3"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <strong className="font-label text-label-md text-light-on-surface">
+                                  {m.mentorName}
+                                </strong>
+                                <span className="font-mono text-[10.5px] px-1.5 py-0.5 rounded-sm bg-light-surface-container text-light-on-surface-variant">
+                                  {m.mentorCountryIso2}
+                                </span>
+                              </div>
+                              <p className="text-[12px] text-light-on-surface-variant mt-0.5">
+                                {m.mentorTitle}
+                              </p>
+                            </div>
+                            <span
+                              className={`shrink-0 px-2 py-0.5 rounded-full border font-label text-[10.5px] ${statusClass}`}
+                            >
+                              {statusLabel}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 p-2.5 rounded-sm bg-amber-50/50 border border-amber-200/60 text-[12px]">
+                            <div className="flex flex-col">
+                              <span className="text-[10.5px] text-light-on-surface-variant">
+                                Çalışma Modeli
+                              </span>
+                              <span className="font-label text-light-on-surface">
+                                {m.engagementType === "package"
+                                  ? "Tam Proje Paketi"
+                                  : "Saatlik Danışmanlık"}
+                              </span>
+                            </div>
+                            <div className="flex flex-col">
+                              <span className="text-[10.5px] text-light-on-surface-variant">
+                                Anlaşılan Ücret
+                              </span>
+                              <span className="font-mono font-semibold text-amber-900">
+                                {formatFeeEur(m.agreedFeeEur)}
+                              </span>
+                            </div>
+                          </div>
+
+                          {m.scopeNote && (
+                            <p className="text-body-sm text-light-on-surface-variant bg-light-surface-container-low/70 p-2 rounded-sm border border-light-outline-variant/60">
+                              {m.scopeNote}
+                            </p>
+                          )}
+
+                          {typeof m.userRating === "number" && (
+                            <div className="flex items-center gap-1.5 text-[12px] text-amber-700">
+                              <div className="inline-flex items-center gap-0.5">
+                                {[1, 2, 3, 4, 5].map((star) => (
+                                  <Star
+                                    key={star}
+                                    className={`w-3.5 h-3.5 ${
+                                      star <= (m.userRating || 0)
+                                        ? "fill-amber-500 text-amber-500"
+                                        : "text-slate-300"
+                                    }`}
+                                  />
+                                ))}
+                              </div>
+                              <span className="font-mono font-medium">
+                                {m.userRating.toFixed(1)}
+                              </span>
+                              {m.userReview && (
+                                <span className="text-light-on-surface-variant truncate">
+                                  · {m.userReview}
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-light-outline-variant/60 mt-auto">
+                            <button
+                              type="button"
+                              onClick={() => setMentorModalOpen(true)}
+                              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-sm font-label text-label-sm bg-light-primary text-white hover:opacity-95 transition-opacity"
+                            >
+                              <Star className="w-3.5 h-3.5" />
+                              <span>Detay / Puan Ver</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                removeGroupMentor(m.mentorId);
+                                showToast(`${m.mentorName} gruptan çıkarıldı.`);
+                              }}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-light-outline-variant text-light-error hover:bg-red-50 font-label text-label-sm transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Mentörü Çıkar</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
+
+            <MentorDirectoryModal
+              open={mentorModalOpen}
+              onClose={() => setMentorModalOpen(false)}
+              scopeKey={`group:${groupId}`}
+              scopeTitle={group.title}
+              scopeKind="group"
+              defaultActionCode={group.actionCode}
+              onAssigned={(rec) =>
+                showToast(`${rec.mentorName} gruba mentör olarak dahil edildi.`)
+              }
+            />
           </>
         )}
       </main>

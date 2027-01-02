@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import {
   FileUp,
+  GraduationCap,
   RotateCcw,
   Save,
   ShieldAlert,
@@ -37,6 +38,8 @@ interface ActiveVariantBannerProps {
   onOpenImport?: () => void;
   onSaveDraft?: () => void;
   onOpenShare?: () => void;
+  onOpenMentor?: () => void;
+  assignedMentorCount?: number;
 }
 
 export function ActiveVariantBanner({
@@ -48,6 +51,8 @@ export function ActiveVariantBanner({
   onOpenImport,
   onSaveDraft,
   onOpenShare,
+  onOpenMentor,
+  assignedMentorCount = 0,
 }: ActiveVariantBannerProps) {
   const { locale } = useErasMoveL();
   const t = getUiStrings(locale);
@@ -160,6 +165,20 @@ export function ActiveVariantBanner({
           >
             <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Projeye Dahil Et</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenMentor?.()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-amber-500/70 bg-amber-50/80 text-amber-900 hover:bg-amber-100 hover:border-amber-600 font-label text-label-sm transition-colors"
+          >
+            <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Mentör Dahil Et</span>
+            {assignedMentorCount > 0 && (
+              <span className="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-amber-600 text-white font-mono text-[10px] font-bold leading-none">
+                {assignedMentorCount}
+              </span>
+            )}
           </button>
         </div>
       </div>
