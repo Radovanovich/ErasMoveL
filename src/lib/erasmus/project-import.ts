@@ -635,10 +635,137 @@ function decodePdfLiteralString(raw: string): string {
   return out;
 }
 
-function decodePdfHexString(hexRaw: string): string {
-  const clean = hexRaw.replace(/[^0-9a-fA-F]/g, "");
+function decodeHexToUtf16(hexStr: string): string {
+  const clean = hexStr.replace(/[^0-9a-fA-F]/g, "");
   if (!clean) return "";
   const padded = clean.length % 2 === 1 ? `${clean}0` : clean;
+  const bytes = Buffer.from(padded, "hex");
+  if (bytes.length === 1) return String.fromCharCode(bytes[0]);
+  if (bytes.length >= 2) {
+    let out = "";
+    const start = bytes[0] === 0xfe && bytes[1] === 0xff ? 2 : 0;
+    for (let i = start; i + 1 < bytes.length; i += 2) {
+      out += String.fromCharCode((bytes[i] << 8) | bytes[i + 1]);
+    }
+    return out;
+  }
+  return "";
+}
+
+function parseToUnicodeCMap(cmapText: string, map: Map<string, string>) {
+  // 1) beginbfchar ... endbfchar
+  const bfCharBlocks = cmapText.matchAll(/beginbfchar([\s\S]*?)endbfchar/g);
+  for (const blk of bfCharBlocks) {
+    const pairs = blk[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g);
+    for (const p of pairs) {
+      const codeHex = p[1].toUpperCase();
+      const unicode = decodeHexToUtf16(p[2]);
+      if (unicode && !map.has(codeHex)) {
+        map.set(codeHex, unicode);
+      }
+    }
+  }
+
+  // 2) beginbfrange ... endbfrange
+  const bfRangeBlocks = cmapText.matchAll(/beginbfrange([\s\S]*?)endbfrange/g);
+  for (const blk of bfRangeBlocks) {
+    // Form A: <start> <end> <dstStart>
+    const simpleRanges = blk[1].matchAll(
+      /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g
+    );
+    for (const r of simpleRanges) {
+      const width = r[1].length;
+      const start = parseInt(r[1], 16);
+      const end = parseInt(r[2], 16);
+      const dstStart = parseInt(r[3], 16);
+      if (
+        !Number.isFinite(start) ||
+        !Number.isFinite(end) ||
+        end < start ||
+        end - start > 512
+      ) {
+        continue;
+      }
+      for (let c = start; c <= end; c++) {
+        const key = c.toString(16).toUpperCase().padStart(width, "0");
+        if (!map.has(key)) {
+          map.set(key, String.fromCodePoint(dstStart + (c - start)));
+        }
+      }
+    }
+
+    // Form B: <start> <end> [<dst1> <dst2> ...]
+    const arrayRanges = blk[1].matchAll(
+      /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*\[([\s\S]*?)\]/g
+    );
+    for (const r of arrayRanges) {
+      const width = r[1].length;
+      const start = parseInt(r[1], 16);
+      const end = parseInt(r[2], 16);
+      if (
+        !Number.isFinite(start) ||
+        !Number.isFinite(end) ||
+        end < start ||
+        end - start > 512
+      ) {
+        continue;
+      }
+      const dstTokens = Array.from(r[3].matchAll(/<([0-9a-fA-F]+)>/g));
+      for (let idx = 0; idx < dstTokens.length && start + idx <= end; idx++) {
+        const key = (start + idx).toString(16).toUpperCase().padStart(width, "0");
+        const unicode = decodeHexToUtf16(dstTokens[idx][1]);
+        if (unicode && !map.has(key)) {
+          map.set(key, unicode);
+        }
+      }
+    }
+  }
+}
+
+function decodePdfHexString(hexRaw: string, cmap?: Map<string, string>): string {
+  const clean = hexRaw.replace(/[^0-9a-fA-F]/g, "").toUpperCase();
+  if (!clean) return "";
+  const padded = clean.length % 2 === 1 ? `${clean}0` : clean;
+
+  if (cmap && cmap.size > 0) {
+    let mapped = "";
+    let hits = 0;
+    let total = 0;
+    if (padded.length % 4 === 0) {
+      for (let i = 0; i < padded.length; i += 4) {
+        const key = padded.slice(i, i + 4);
+        total += 1;
+        const ch = cmap.get(key);
+        if (ch !== undefined) {
+          mapped += ch;
+          hits += 1;
+        } else {
+          const code = parseInt(key, 16);
+          if (code >= 0x20 && code <= 0x7e) mapped += String.fromCharCode(code);
+        }
+      }
+    }
+    if (hits === 0) {
+      mapped = "";
+      total = 0;
+      for (let i = 0; i < padded.length; i += 2) {
+        const key = padded.slice(i, i + 2);
+        total += 1;
+        const ch = cmap.get(key);
+        if (ch !== undefined) {
+          mapped += ch;
+          hits += 1;
+        } else {
+          const code = parseInt(key, 16);
+          if (code >= 0x20 && code <= 0x7e) mapped += String.fromCharCode(code);
+        }
+      }
+    }
+    if (hits > 0 && hits >= total * 0.4) {
+      return mapped;
+    }
+  }
+
   const bytes = Buffer.from(padded, "hex");
   // UTF-16BE BOM
   if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
@@ -651,7 +778,10 @@ function decodePdfHexString(hexRaw: string): string {
   return bytes.toString("latin1");
 }
 
-function extractTextFromPdfContentStream(content: string): string[] {
+function extractTextFromPdfContentStream(
+  content: string,
+  cmap?: Map<string, string>
+): string[] {
   const lines: string[] = [];
   const btRegex = /BT\b([\s\S]*?)\bET/g;
   let match: RegExpExecArray | null;
@@ -693,7 +823,7 @@ function extractTextFromPdfContentStream(content: string): string[] {
       if (ch === "<" && block[i + 1] !== "<") {
         const end = block.indexOf(">", i + 1);
         if (end !== -1) {
-          currentLine += decodePdfHexString(block.slice(i + 1, end));
+          currentLine += decodePdfHexString(block.slice(i + 1, end), cmap);
           i = end + 1;
           continue;
         }
@@ -750,17 +880,19 @@ export function extractTextFromPdfFallback(buffer: Buffer): {
 } {
   const warnings: string[] = [];
   const extractedLines: string[] = [];
+  const decodedStreams: string[] = [];
+  const cmap = new Map<string, string>();
   let totalInflated = 0;
 
   const streamMarker = Buffer.from("stream");
   const endStreamMarker = Buffer.from("endstream");
 
+  // Pass 1: Decompress all streams & collect ToUnicode CMap tables (EU Webgate / Apache FOP PDFs)
   let pos = 0;
   while (pos < buffer.length && totalInflated < MAX_PDF_TOTAL_UNCOMPRESSED_BYTES) {
     const startIdx = buffer.indexOf(streamMarker, pos);
     if (startIdx === -1) break;
 
-    // Ensure "stream" is not part of "endstream"
     if (startIdx >= 3 && buffer.toString("latin1", startIdx - 3, startIdx) === "end") {
       pos = startIdx + streamMarker.length;
       continue;
@@ -816,11 +948,24 @@ export function extractTextFromPdfFallback(buffer: Buffer): {
       decodedContent = streamSlice.toString("latin1");
     }
 
-    if (decodedContent && decodedContent.includes("BT")) {
-      const lines = extractTextFromPdfContentStream(decodedContent);
-      for (const l of lines) {
-        if (l.trim().length > 0) extractedLines.push(l);
-      }
+    if (!decodedContent) continue;
+
+    if (
+      decodedContent.includes("beginbfchar") ||
+      decodedContent.includes("beginbfrange")
+    ) {
+      parseToUnicodeCMap(decodedContent, cmap);
+    }
+    if (decodedContent.includes("BT")) {
+      decodedStreams.push(decodedContent);
+    }
+  }
+
+  // Pass 2: Extract readable text lines using the assembled ToUnicode CMap
+  for (const content of decodedStreams) {
+    const lines = extractTextFromPdfContentStream(content, cmap);
+    for (const l of lines) {
+      if (l.trim().length > 0) extractedLines.push(l);
     }
   }
 
@@ -933,14 +1078,31 @@ export function detectActionCode(
   const upper = text.toUpperCase();
   const upperTr = text.toLocaleUpperCase("tr-TR");
   const hay = `${upper}\n${upperTr}`;
+  // 1) Explicit official Form ID / Action Type header ALWAYS wins over boilerplate text
+  //    (Official KA122-SCH PDFs mention "adult education, vocational education, or school education" in boilerplate!)
+  const formIdMatch = upper.match(
+    /FORM\s*ID\s*[:\-]?\s*(KA(?:122|121|210|220)[\s\-–—_]?(?:SCH|ADU|VET|YOU))/i
+  );
+  if (formIdMatch) {
+    const normalized = formIdMatch[1]
+      .replace(/[\s\-–—_]+/g, "-")
+      .toUpperCase() as ActionCode;
+    if (VALID_ACTION_CODES.includes(normalized)) return normalized;
+  }
+
   for (const code of VALID_ACTION_CODES) {
     const flexPattern = new RegExp(code.replace("-", "[\\s\\-–—_]?"), "i");
     if (flexPattern.test(upper)) return code;
   }
 
-  // Contextual clues when explicit code is missing
+  // Contextual clues ONLY when explicit code is missing
   if (/KA122/i.test(upper)) {
-    if (/ADULT|YETİŞKİN|YETISKIN|HALK EĞİTİM|ADU\b/.test(hay)) return "KA122-ADU";
+    if (/SHORT-TERM PROJECTS.*ADULT EDUCATION|YETİŞKİN EĞİTİMİ HAREKETLİLİĞİ/i.test(hay)) {
+      return "KA122-ADU";
+    }
+    if (/SHORT-TERM PROJECTS.*SCHOOL EDUCATION|OKUL EĞİTİMİ HAREKETLİLİĞİ/i.test(hay)) {
+      return "KA122-SCH";
+    }
     return "KA122-SCH";
   }
   if (/KA121|KA120|ACCREDITED|AKREDİTE|AKREDITE/.test(hay)) {

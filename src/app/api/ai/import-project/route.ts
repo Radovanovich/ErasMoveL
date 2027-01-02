@@ -23,6 +23,7 @@ import {
 } from "@/lib/erasmus/rules";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const GEMINI_MAX_TEXT_CHARS = 60_000;
 
@@ -540,17 +541,22 @@ export async function POST(req: NextRequest) {
 
       if (apiKey) {
         try {
+          // Prefer clean extracted ToUnicode text for speed & reliability on Vercel (avoids 31-page binary PDF timeouts);
+          // fall back to raw PDF inlineData only when extracted text is sparse (e.g. scanned/image PDF).
+          const useExtractedText = fallbackPdf.text.length >= 600;
           const geminiRes = await runGeminiImport({
             apiKey,
             fileName,
-            pdfBuffer: fileBuffer,
+            ...(useExtractedText
+              ? { textContent: fallbackPdf.text }
+              : { pdfBuffer: fileBuffer }),
             actionChoice,
             preferredCallYear,
             manualTitle,
             manualAcronym,
-            // Pass empty verification text if fallback extracted very little (e.g. CID font PDF)
-            sourceVerificationText:
-              fallbackPdf.text.length >= 200 ? fallbackPdf.text : "",
+            sourceVerificationText: useExtractedText
+              ? `${fileName}\n${fallbackPdf.text}`
+              : fileName,
             initialWarnings: [],
           });
           if (geminiRes) {
@@ -574,9 +580,9 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const combinedText = rawText
-        ? `${rawText}\n\n${fallbackPdf.text}`
-        : fallbackPdf.text;
+      const combinedText = [fileName, rawText, fallbackPdf.text]
+        .filter(Boolean)
+        .join("\n\n");
       const result = parseRawProjectTextToDraft(combinedText, {
         fileName,
         actionMode,
